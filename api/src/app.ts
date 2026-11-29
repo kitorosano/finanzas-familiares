@@ -5,10 +5,18 @@ import jwt from '@fastify/jwt';
 import rateLimit from '@fastify/rate-limit';
 
 import { env } from './config/env.js';
-import { db } from './db.js';
+import { db } from './db/pool.js';
 import { registerApiErrorHandler } from './errors/error-handler.js';
-import { authenticateRequest } from './modules/auth/authenticate.js';
+import { accountRoutes } from './modules/accounts/account.routes.js';
+import { auditRoutes } from './modules/audit/audit.routes.js';
 import { authRoutes } from './modules/auth/auth.routes.js';
+import { authenticateRequest } from './modules/auth/authenticate.js';
+import { budgetRoutes } from './modules/budgets/budget.routes.js';
+import { categoryRoutes } from './modules/categories/category.routes.js';
+import { creditCardRoutes } from './modules/credit-cards/credit-card.routes.js';
+import { recurringTransactionRoutes } from './modules/recurring-transactions/recurring-transaction.routes.js';
+import { savingsGoalRoutes } from './modules/savings-goals/savings-goal.routes.js';
+import { transactionRoutes } from './modules/transactions/transaction.routes.js';
 
 export function buildApp(): FastifyInstance {
   const app = Fastify({
@@ -53,6 +61,38 @@ export function buildApp(): FastifyInstance {
 
   app.register(authRoutes, {
     prefix: '/auth',
+  });
+
+  app.register(auditRoutes, {
+    prefix: '/audit',
+  });
+
+  app.register(transactionRoutes, {
+    prefix: '/transactions',
+  });
+
+  app.register(creditCardRoutes, {
+    prefix: '/credit-cards',
+  });
+
+  app.register(accountRoutes, {
+    prefix: '/accounts',
+  });
+
+  app.register(categoryRoutes, {
+    prefix: '/categories',
+  });
+
+  app.register(budgetRoutes, {
+    prefix: '/budgets',
+  });
+
+  app.register(savingsGoalRoutes, {
+    prefix: '/savings-goals',
+  });
+
+  app.register(recurringTransactionRoutes, {
+    prefix: '/recurring-transactions',
   });
 
   app.get('/health', async () => ({
