@@ -9,6 +9,7 @@ import {
   RECURRING_TRANSACTION_UPDATE_SCHEMA,
 } from './recurring-transaction.schema.js';
 
+import { executeDueRecurringTransactions } from './execution/recurring-transaction-execution.service.js';
 import {
   createRecurringTransaction,
   getRecurringTransactionById,
@@ -39,6 +40,27 @@ export const recurringTransactionRoutes: FastifyPluginAsync = async (app) => {
       const scope = getHouseholdScope(request);
 
       return listRecurringTransactions(scope, request.query);
+    },
+  );
+
+  // =======================================================
+  // POST /recurring-transactions/execute
+  // Ejecutar movimientos recurrentes vencidos
+  // =======================================================
+
+  app.post(
+    '/execute',
+    {
+      preHandler: [app.authenticate],
+    },
+    async (request) => {
+      const scope = getHouseholdScope(request);
+
+      const result = await executeDueRecurringTransactions(scope);
+
+      return {
+        data: result,
+      };
     },
   );
 
