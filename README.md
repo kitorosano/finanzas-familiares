@@ -78,6 +78,18 @@ API backend para gestionar las finanzas de un hogar, con soporte multiusuario, m
 - Creación de transacciones reales, incluyendo compras con tarjeta cuando corresponda.
 - Desactivación automática al superar la fecha de fin.
 
+### Cotizaciones y tipos de cambio
+
+- Listado de cotizaciones históricas.
+- Filtros por moneda de origen y destino.
+- Filtros por rango de fechas.
+- Paginación de resultados.
+- Registro de nuevas cotizaciones.
+- Validación de pares de monedas y valores.
+- Prevención de registros duplicados.
+- Auditoría de creación de cotizaciones.
+- Consulta de cotizaciones para conversión a moneda base, incluyendo tasas inversas.
+
 ### Infraestructura y calidad
 
 - Migraciones SQL versionadas.
@@ -92,7 +104,8 @@ API backend para gestionar las finanzas de un hogar, con soporte multiusuario, m
 
 ### Prioridad alta
 
-- [ ] API de administración de cotizaciones: consultar, registrar y actualizar cotizaciones históricas.
+- [ ] Completar administración de cotizaciones: edición y actualización de cotizaciones históricas.
+- [ ] Importación automática de cotizaciones desde fuentes externas.
 - [ ] API para consultar el historial de ejecuciones recurrentes (éxitos, fallos y reintentos).
 - [ ] Completar administración de cuentas: creación, edición y activación/desactivación.
 - [ ] Dashboard financiero: resumen de ingresos, gastos, balance, patrimonio, saldos, deuda de tarjetas y próximos vencimientos.
