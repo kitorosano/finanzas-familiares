@@ -17,6 +17,7 @@ import { creditCardRoutes } from './modules/credit-cards/credit-card.routes.js';
 import { recurringTransactionRoutes } from './modules/recurring-transactions/recurring-transaction.routes.js';
 import { savingsGoalRoutes } from './modules/savings-goals/savings-goal.routes.js';
 import { transactionRoutes } from './modules/transactions/transaction.routes.js';
+import { exchangeRateRoutes } from './modules/exchange-rates/exchange-rate.routes.js';
 
 export function buildApp(): FastifyInstance {
   const app = Fastify({
@@ -77,6 +78,10 @@ export function buildApp(): FastifyInstance {
 
   app.register(accountRoutes, {
     prefix: '/accounts',
+  });
+
+  app.register(exchangeRateRoutes, {
+    prefix: '/exchange-rates',
   });
 
   app.register(categoryRoutes, {
