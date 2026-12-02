@@ -55,3 +55,27 @@ export interface AccountRow {
   createdAt: Date;
   updatedAt: Date;
 }
+
+export interface CreateAccountBody {
+  name: string;
+  accountType: AccountType;
+  currencyCode: CurrencyCode;
+  institution?: string | null;
+  holderUserId?: string | null;
+  openingBalance?: number;
+  openingBalanceDate?: string;
+  creditLimit?: number | null;
+  includeInNetWorth?: boolean;
+  statementClosingDay?: number | null;
+  paymentDueDay?: number | null;
+  paymentDueMonthOffset?: number | null;
+  notes?: string | null;
+}
+
+export interface AccountHolderRow {
+  id: string;
+}
+
+export interface AccountCurrencyRow {
+  code: CurrencyCode;
+}

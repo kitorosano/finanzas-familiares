@@ -1,10 +1,13 @@
 import type { PoolClient } from 'pg';
 
 import { db } from '../../db/pool.js';
-
+import { CurrencyCode } from '../../types/money.js';
 import type {
+  AccountCurrencyRow,
+  AccountHolderRow,
   AccountLockRow,
   AccountRow,
+  CreateAccountBody,
   ListAccountsQuery,
 } from './account.types.js';
 
@@ -89,6 +92,47 @@ const ACCOUNT_QUERIES = {
 
     FOR UPDATE
   `,
+
+  getHouseholdMember: `
+    SELECT user_id::text AS id
+    FROM household_members
+    WHERE household_id = $1
+      AND user_id = $2
+    FOR SHARE
+  `,
+
+  getActiveCurrency: `
+    SELECT code
+    FROM currencies
+    WHERE code = $1
+      AND is_active = TRUE
+    FOR SHARE
+  `,
+
+  create: `
+    INSERT INTO accounts (
+      household_id,
+      name,
+      account_type,
+      currency_code,
+      institution,
+      holder_user_id,
+      opening_balance,
+      opening_balance_date,
+      credit_limit,
+      include_in_net_worth,
+      statement_closing_day,
+      payment_due_day,
+      payment_due_month_offset,
+      notes
+    )
+    VALUES (
+      $1, $2, $3, $4, $5, $6,
+      $7, COALESCE($8::date, CURRENT_DATE),
+      $9, $10, $11, $12, $13, $14
+    )
+    RETURNING id::text AS id
+  `,
 } as const;
 
 export async function lockAccounts(
@@ -128,4 +172,70 @@ export async function getAccountById(
   ]);
 
   return result.rows[0];
+}
+
+export async function getAccountByIdWithClient(
+  client: PoolClient,
+  householdId: string,
+  accountId: string,
+): Promise<AccountRow | undefined> {
+  const result = await client.query<AccountRow>(ACCOUNT_QUERIES.getById, [
+    householdId,
+    accountId,
+  ]);
+
+  return result.rows[0];
+}
+
+export async function getHouseholdMember(
+  client: PoolClient,
+  householdId: string,
+  userId: string,
+): Promise<AccountHolderRow | undefined> {
+  const result = await client.query<AccountHolderRow>(
+    ACCOUNT_QUERIES.getHouseholdMember,
+    [householdId, userId],
+  );
+
+  return result.rows[0];
+}
+
+export async function getActiveCurrency(
+  client: PoolClient,
+  currencyCode: CurrencyCode,
+): Promise<AccountCurrencyRow | undefined> {
+  const result = await client.query<AccountCurrencyRow>(
+    ACCOUNT_QUERIES.getActiveCurrency,
+    [currencyCode],
+  );
+
+  return result.rows[0];
+}
+
+export async function createAccount(
+  client: PoolClient,
+  householdId: string,
+  body: CreateAccountBody,
+): Promise<AccountRow | undefined> {
+  const result = await client.query<{ id: string }>(ACCOUNT_QUERIES.create, [
+    householdId,
+    body.name,
+    body.accountType,
+    body.currencyCode,
+    body.institution ?? null,
+    body.holderUserId ?? null,
+    body.openingBalance ?? 0,
+    body.openingBalanceDate ?? null,
+    body.creditLimit ?? null,
+    body.includeInNetWorth ?? true,
+    body.statementClosingDay ?? null,
+    body.paymentDueDay ?? null,
+    body.paymentDueMonthOffset ?? null,
+    body.notes ?? null,
+  ]);
+
+  const accountId = result.rows[0]?.id;
+  if (!accountId) return undefined;
+
+  return getAccountByIdWithClient(client, householdId, accountId);
 }
