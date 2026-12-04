@@ -84,10 +84,10 @@ API backend para gestionar las finanzas de un hogar, con soporte multiusuario, m
 - Filtros por moneda de origen y destino.
 - Filtros por rango de fechas.
 - Paginación de resultados.
-- Registro de nuevas cotizaciones.
+- Registro, consulta de detalle y actualización de cotizaciones históricas.
 - Validación de pares de monedas y valores.
 - Prevención de registros duplicados.
-- Auditoría de creación de cotizaciones.
+- Auditoría de creación y actualización de cotizaciones.
 - Consulta de cotizaciones para conversión a moneda base, incluyendo tasas inversas.
 
 ### Infraestructura y calidad
@@ -104,7 +104,6 @@ API backend para gestionar las finanzas de un hogar, con soporte multiusuario, m
 
 ### Prioridad alta
 
-- [ ] Completar administración de cotizaciones: edición y actualización de cotizaciones históricas.
 - [ ] Importación automática de cotizaciones desde fuentes externas.
 - [ ] API para consultar el historial de ejecuciones recurrentes (éxitos, fallos y reintentos).
 - [ ] Completar administración de cuentas: creación, edición y activación/desactivación.
