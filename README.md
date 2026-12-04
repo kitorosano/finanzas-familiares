@@ -24,8 +24,11 @@ API backend para gestionar las finanzas de un hogar, con soporte multiusuario, m
 ### Cuentas
 
 - Listado y detalle de cuentas.
+- Creación, edición y activación/desactivación de cuentas.
 - Saldos y datos de cuentas.
 - Soporte para cuentas en distintas monedas.
+- Validación de titular en el hogar y configuración de tarjetas de crédito.
+- Auditoría de creación y actualización de cuentas.
 
 ### Categorías
 
@@ -106,7 +109,6 @@ API backend para gestionar las finanzas de un hogar, con soporte multiusuario, m
 
 - [ ] Importación automática de cotizaciones desde fuentes externas.
 - [ ] API para consultar el historial de ejecuciones recurrentes (éxitos, fallos y reintentos).
-- [ ] Completar administración de cuentas: creación, edición y activación/desactivación.
 - [ ] Dashboard financiero: resumen de ingresos, gastos, balance, patrimonio, saldos, deuda de tarjetas y próximos vencimientos.
 
 ### Prioridad media

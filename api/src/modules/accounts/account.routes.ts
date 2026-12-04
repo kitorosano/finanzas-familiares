@@ -5,15 +5,21 @@ import {
   ACCOUNT_CREATE_SCHEMA,
   ACCOUNT_DETAIL_SCHEMA,
   ACCOUNT_LIST_SCHEMA,
+  ACCOUNT_UPDATE_SCHEMA,
 } from './account.schema.js';
 
 import {
   createAccount,
   getAccountById,
   listAccounts,
+  updateAccount,
 } from './account.service.js';
 
-import type { CreateAccountBody, ListAccountsQuery } from './account.types.js';
+import type {
+  CreateAccountBody,
+  ListAccountsQuery,
+  UpdateAccountBody,
+} from './account.types.js';
 
 interface AccountParams {
   accountId: string;
@@ -64,6 +70,25 @@ export const accountRoutes: FastifyPluginAsync = async (app) => {
       return reply.code(201).send({
         data: account,
       });
+    },
+  );
+
+  app.patch<{ Params: AccountParams; Body: UpdateAccountBody }>(
+    '/:accountId',
+    {
+      preHandler: [app.authenticate],
+      schema: ACCOUNT_UPDATE_SCHEMA,
+    },
+    async (request) => {
+      const scope = getHouseholdScope(request);
+
+      return {
+        data: await updateAccount(
+          scope,
+          request.params.accountId,
+          request.body,
+        ),
+      };
     },
   );
 };

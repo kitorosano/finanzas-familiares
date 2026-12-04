@@ -120,3 +120,63 @@ export const ACCOUNT_CREATE_SCHEMA = {
     },
   },
 } satisfies FastifySchema;
+
+export const ACCOUNT_UPDATE_SCHEMA = {
+  params: {
+    type: 'object',
+    additionalProperties: SCHEMA_ADDITIONAL_PROPERTIES,
+    required: ['accountId'],
+    properties: {
+      accountId: uuidSchema,
+    },
+  },
+  body: {
+    type: 'object',
+    additionalProperties: SCHEMA_ADDITIONAL_PROPERTIES,
+    minProperties: 1,
+    properties: {
+      name: {
+        type: 'string',
+        minLength: ACCOUNT_NAME_MIN_LENGTH,
+        maxLength: ACCOUNT_NAME_MAX_LENGTH,
+      },
+      institution: {
+        type: ['string', 'null'],
+        maxLength: ACCOUNT_INSTITUTION_MAX_LENGTH,
+      },
+      holderUserId: {
+        type: ['string', 'null'],
+        pattern: UUID_PATTERN,
+      },
+      creditLimit: {
+        type: ['number', 'null'],
+        minimum: ACCOUNT_CREDIT_LIMIT_MINIMUM,
+      },
+      includeInNetWorth: {
+        type: 'boolean',
+      },
+      isActive: {
+        type: 'boolean',
+      },
+      statementClosingDay: {
+        type: ['integer', 'null'],
+        minimum: ACCOUNT_STATEMENT_CLOSING_DAY_MIN,
+        maximum: ACCOUNT_STATEMENT_CLOSING_DAY_MAX,
+      },
+      paymentDueDay: {
+        type: ['integer', 'null'],
+        minimum: ACCOUNT_PAYMENT_DUE_DAY_MIN,
+        maximum: ACCOUNT_PAYMENT_DUE_DAY_MAX,
+      },
+      paymentDueMonthOffset: {
+        type: ['integer', 'null'],
+        minimum: ACCOUNT_PAYMENT_DUE_MONTH_OFFSET_MIN,
+        maximum: ACCOUNT_PAYMENT_DUE_MONTH_OFFSET_MAX,
+      },
+      notes: {
+        type: ['string', 'null'],
+        maxLength: ACCOUNT_NOTES_MAX_LENGTH,
+      },
+    },
+  },
+} satisfies FastifySchema;

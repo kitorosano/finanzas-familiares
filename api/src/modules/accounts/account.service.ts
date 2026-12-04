@@ -10,15 +10,20 @@ import type { HouseholdScope } from '../authorization/authorization.types.js';
 import {
   createAccount as createAccountInDb,
   getAccountById as getAccountByIdFromDb,
+  getAccountByIdWithClient,
   getActiveCurrency,
   getHouseholdMember,
   listAccounts as listAccountsFromDb,
+  lockAccounts,
+  updateAccount as updateAccountInDb,
 } from './account.db.js';
 
 import type {
   AccountRow,
+  AccountType,
   CreateAccountBody,
   ListAccountsQuery,
+  UpdateAccountBody,
 } from './account.types.js';
 
 function normalizeOptionalText(
@@ -47,19 +52,25 @@ function validateAccountName(name: string): string {
   return normalized;
 }
 
-function validateCreditCardConfiguration(body: CreateAccountBody): void {
-  const isCreditCard = body.accountType === 'credit_card';
+function validateCreditCardConfiguration(config: {
+  accountType: AccountType;
+  creditLimit?: number | string | null;
+  statementClosingDay?: number | null;
+  paymentDueDay?: number | null;
+  paymentDueMonthOffset?: number | null;
+}): void {
+  const isCreditCard = config.accountType === 'credit_card';
 
   const hasBillingConfiguration =
-    body.statementClosingDay != null ||
-    body.paymentDueDay != null ||
-    body.paymentDueMonthOffset != null;
+    config.statementClosingDay != null ||
+    config.paymentDueDay != null ||
+    config.paymentDueMonthOffset != null;
 
   if (isCreditCard) {
     if (
-      body.statementClosingDay == null ||
-      body.paymentDueDay == null ||
-      body.paymentDueMonthOffset == null
+      config.statementClosingDay == null ||
+      config.paymentDueDay == null ||
+      config.paymentDueMonthOffset == null
     ) {
       throw new AppError(
         400,
@@ -71,7 +82,7 @@ function validateCreditCardConfiguration(body: CreateAccountBody): void {
     return;
   }
 
-  if (hasBillingConfiguration || body.creditLimit != null) {
+  if (hasBillingConfiguration || config.creditLimit != null) {
     throw new AppError(
       400,
       ERROR_CODES.INVALID_ACCOUNT_CREDIT_CARD_CONFIGURATION,
@@ -181,5 +192,142 @@ export async function createAccount(
     });
 
     return account;
+  });
+}
+
+export async function updateAccount(
+  scope: HouseholdScope,
+  accountId: string,
+  body: UpdateAccountBody,
+): Promise<AccountRow> {
+  return withTransaction(async (client) => {
+    await setAuditActor(client, scope.userId);
+
+    const locked = await lockAccounts(client, scope.householdId, [accountId]);
+
+    if (locked.length === 0) {
+      throw new AppError(
+        404,
+        ERROR_CODES.ACCOUNT_NOT_FOUND,
+        'No se encontró la cuenta en el hogar',
+      );
+    }
+
+    const existing = await getAccountByIdWithClient(
+      client,
+      scope.householdId,
+      accountId,
+    );
+
+    if (!existing) {
+      throw new AppError(
+        404,
+        ERROR_CODES.ACCOUNT_NOT_FOUND,
+        'No se encontró la cuenta en el hogar',
+      );
+    }
+
+    const name =
+      body.name !== undefined ? validateAccountName(body.name) : existing.name;
+
+    const institution =
+      body.institution !== undefined
+        ? normalizeOptionalText(body.institution)
+        : existing.institution;
+
+    const notes =
+      body.notes !== undefined
+        ? normalizeOptionalText(body.notes)
+        : existing.notes;
+
+    const holderUserId =
+      body.holderUserId !== undefined
+        ? body.holderUserId
+        : existing.holderUserId;
+
+    if (body.holderUserId != null) {
+      const holder = await getHouseholdMember(
+        client,
+        scope.householdId,
+        body.holderUserId,
+      );
+
+      if (!holder) {
+        throw new AppError(
+          400,
+          ERROR_CODES.ACCOUNT_HOLDER_NOT_FOUND,
+          'El titular seleccionado no pertenece al hogar',
+        );
+      }
+    }
+
+    const creditLimit =
+      body.creditLimit !== undefined
+        ? body.creditLimit
+        : existing.creditLimit !== null
+          ? Number(existing.creditLimit)
+          : null;
+
+    const statementClosingDay =
+      body.statementClosingDay !== undefined
+        ? body.statementClosingDay
+        : existing.statementClosingDay;
+
+    const paymentDueDay =
+      body.paymentDueDay !== undefined
+        ? body.paymentDueDay
+        : existing.paymentDueDay;
+
+    const paymentDueMonthOffset =
+      body.paymentDueMonthOffset !== undefined
+        ? body.paymentDueMonthOffset
+        : existing.paymentDueMonthOffset;
+
+    validateCreditCardConfiguration({
+      accountType: existing.accountType,
+      creditLimit,
+      statementClosingDay,
+      paymentDueDay,
+      paymentDueMonthOffset,
+    });
+
+    const updated = await updateAccountInDb(
+      client,
+      scope.householdId,
+      accountId,
+      {
+        name,
+        institution,
+        holderUserId,
+        creditLimit,
+        includeInNetWorth:
+          body.includeInNetWorth ?? existing.includeInNetWorth,
+        isActive: body.isActive ?? existing.isActive,
+        statementClosingDay,
+        paymentDueDay,
+        paymentDueMonthOffset,
+        notes,
+      },
+    );
+
+    if (!updated) {
+      throw new Error('Account update did not return a row');
+    }
+
+    await writeAuditLog(client, scope, {
+      action: 'update',
+      entityName: 'accounts',
+      entityId: updated.id,
+      oldValues: {
+        ...getAccountAuditValues(existing),
+        isActive: existing.isActive,
+      },
+      newValues: {
+        ...getAccountAuditValues(updated),
+        isActive: updated.isActive,
+      },
+    });
+
+    return updated;
   });
 }

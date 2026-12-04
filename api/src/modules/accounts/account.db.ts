@@ -9,6 +9,7 @@ import type {
   AccountRow,
   CreateAccountBody,
   ListAccountsQuery,
+  UpdateAccountBody,
 } from './account.types.js';
 
 const ACCOUNT_SELECT = `
@@ -133,6 +134,25 @@ const ACCOUNT_QUERIES = {
     )
     RETURNING id::text AS id
   `,
+
+  update: `
+    UPDATE accounts
+    SET
+      name = $3,
+      institution = $4,
+      holder_user_id = $5,
+      credit_limit = $6,
+      include_in_net_worth = $7,
+      is_active = $8,
+      statement_closing_day = $9,
+      payment_due_day = $10,
+      payment_due_month_offset = $11,
+      notes = $12,
+      updated_at = NOW()
+    WHERE household_id = $1
+      AND id = $2
+    RETURNING id::text AS id
+  `,
 } as const;
 
 export async function lockAccounts(
@@ -236,6 +256,32 @@ export async function createAccount(
 
   const accountId = result.rows[0]?.id;
   if (!accountId) return undefined;
+
+  return getAccountByIdWithClient(client, householdId, accountId);
+}
+
+export async function updateAccount(
+  client: PoolClient,
+  householdId: string,
+  accountId: string,
+  body: Required<UpdateAccountBody>,
+): Promise<AccountRow | undefined> {
+  const result = await client.query<{ id: string }>(ACCOUNT_QUERIES.update, [
+    householdId,
+    accountId,
+    body.name,
+    body.institution,
+    body.holderUserId,
+    body.creditLimit,
+    body.includeInNetWorth,
+    body.isActive,
+    body.statementClosingDay,
+    body.paymentDueDay,
+    body.paymentDueMonthOffset,
+    body.notes,
+  ]);
+
+  if (!result.rows[0]?.id) return undefined;
 
   return getAccountByIdWithClient(client, householdId, accountId);
 }

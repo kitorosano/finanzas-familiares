@@ -72,6 +72,19 @@ export interface CreateAccountBody {
   notes?: string | null;
 }
 
+export interface UpdateAccountBody {
+  name?: string;
+  institution?: string | null;
+  holderUserId?: string | null;
+  creditLimit?: number | null;
+  includeInNetWorth?: boolean;
+  isActive?: boolean;
+  statementClosingDay?: number | null;
+  paymentDueDay?: number | null;
+  paymentDueMonthOffset?: number | null;
+  notes?: string | null;
+}
+
 export interface AccountHolderRow {
   id: string;
 }
