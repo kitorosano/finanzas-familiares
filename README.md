@@ -94,6 +94,16 @@ API backend para gestionar las finanzas de un hogar, con soporte multiusuario, m
 - Auditoría de creación y actualización de cotizaciones.
 - Consulta de cotizaciones para conversión a moneda base, incluyendo tasas inversas.
 
+### Dashboard financiero
+
+- Resumen financiero consolidado del hogar (`GET /dashboard/summary`).
+- Flujo de caja del período (ingresos, gastos y balance en moneda base usando `amount_base` histórico).
+- Período configurable (`from`/`to`) o mes calendario actual según la zona horaria del hogar.
+- Patrimonio neto (activos, pasivos, total parcial y estado de conversión).
+- Saldos actuales de cuentas activas con conversión a moneda base.
+- Deuda actual de tarjetas de crédito y estado de conversión.
+- Próximos vencimientos de estados de cuenta pendientes o parcialmente pagados dentro de los siguientes 30 días.
+
 ### Infraestructura y calidad
 
 - Migraciones SQL versionadas.
@@ -109,7 +119,6 @@ API backend para gestionar las finanzas de un hogar, con soporte multiusuario, m
 ### Prioridad alta
 
 - [ ] Importación automática de cotizaciones desde fuentes externas.
-- [ ] Dashboard financiero: resumen de ingresos, gastos, balance, patrimonio, saldos, deuda de tarjetas y próximos vencimientos.
 
 ### Prioridad media
 
