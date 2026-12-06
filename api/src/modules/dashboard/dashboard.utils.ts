@@ -37,9 +37,9 @@ function parseDecimal(value: string): { digits: bigint; scale: number } {
   };
 }
 
-function roundHalfUpScaledToCents(digits: bigint, scale: number): number {
+function roundHalfUpScaledToCents(digits: bigint, scale: number): bigint {
   if (scale <= 2) {
-    return Number(digits * 10n ** BigInt(2 - scale));
+    return digits * 10n ** BigInt(2 - scale);
   }
 
   const divisor = 10n ** BigInt(scale - 2);
@@ -48,24 +48,28 @@ function roundHalfUpScaledToCents(digits: bigint, scale: number): number {
   const half = divisor / 2n;
 
   if (remainder >= half) {
-    return Number(quotient + 1n);
+    return quotient + 1n;
   }
-  return Number(quotient);
+  return quotient;
 }
 
-export function toCents(decimalText: string): number {
+export function toCents(decimalText: string): bigint {
   const { digits, scale } = parseDecimal(decimalText);
   return roundHalfUpScaledToCents(digits, scale);
 }
 
-function multiplyToCents(amountText: string, rateText: string): number {
+function multiplyToCents(amountText: string, rateText: string): bigint {
   const a = parseDecimal(amountText);
   const b = parseDecimal(rateText);
   return roundHalfUpScaledToCents(a.digits * b.digits, a.scale + b.scale);
 }
 
-export function fromCents(cents: number): string {
-  return (cents / 100).toFixed(2);
+export function fromCents(cents: bigint): string {
+  const negative = cents < 0n;
+  const abs = negative ? -cents : cents;
+  const intPart = abs / 100n;
+  const fracPart = (abs % 100n).toString().padStart(2, '0');
+  return `${negative ? '-' : ''}${intPart.toString()}.${fracPart}`;
 }
 
 export function validatePeriodQuery(query: DashboardSummaryQuery): {
@@ -131,8 +135,8 @@ export function buildCreditCardsSummary(
     : null;
   const hasZeroDebtOnly = cardsWithDebt.length === 0;
 
-  let totalDebtCents = 0;
-  let totalDebtBaseCents = 0;
+  let totalDebtCents = 0n;
+  let totalDebtBaseCents = 0n;
   let unconvertedCardCount = 0;
 
   for (const card of cards) {
