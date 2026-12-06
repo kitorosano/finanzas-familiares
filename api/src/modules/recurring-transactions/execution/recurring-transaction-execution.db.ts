@@ -57,7 +57,12 @@ const RECURRING_TRANSACTION_EXECUTION_QUERIES = {
     JOIN households h
       ON h.id = rt.household_id
 
+    JOIN accounts a
+      ON a.id = rt.account_id
+      AND a.household_id = rt.household_id
+
     WHERE rt.is_active = TRUE
+      AND a.is_active = TRUE
       AND rt.household_id = $1
 
       -- Only occurrences due according to household-local date.

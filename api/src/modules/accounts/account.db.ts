@@ -285,3 +285,23 @@ export async function updateAccount(
 
   return getAccountByIdWithClient(client, householdId, accountId);
 }
+
+export async function deactivateRecurringTransactionsByAccountId(
+  client: PoolClient,
+  householdId: string,
+  accountId: string,
+): Promise<string[]> {
+  const result = await client.query<{ id: string }>(
+    `
+      UPDATE recurring_transactions
+      SET is_active = FALSE
+      WHERE household_id = $1
+        AND account_id = $2
+        AND is_active = TRUE
+      RETURNING id::text AS id
+    `,
+    [householdId, accountId],
+  );
+
+  return result.rows.map((row) => row.id);
+}

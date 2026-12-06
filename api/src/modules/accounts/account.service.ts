@@ -9,6 +9,7 @@ import type { HouseholdScope } from '../authorization/authorization.types.js';
 
 import {
   createAccount as createAccountInDb,
+  deactivateRecurringTransactionsByAccountId,
   getAccountById as getAccountByIdFromDb,
   getAccountByIdWithClient,
   getActiveCurrency,
@@ -327,6 +328,25 @@ export async function updateAccount(
         isActive: updated.isActive,
       },
     });
+
+    if (existing.isActive && !updated.isActive) {
+      const deactivatedRecurringIds =
+        await deactivateRecurringTransactionsByAccountId(
+          client,
+          scope.householdId,
+          updated.id,
+        );
+
+      for (const recurringTransactionId of deactivatedRecurringIds) {
+        await writeAuditLog(client, scope, {
+          action: 'update',
+          entityName: 'recurring_transactions',
+          entityId: recurringTransactionId,
+          oldValues: { isActive: true },
+          newValues: { isActive: false },
+        });
+      }
+    }
 
     return updated;
   });
