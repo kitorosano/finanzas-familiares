@@ -11,6 +11,7 @@ import {
   RECURRING_TRANSACTION_AMOUNT_EXCLUSIVE_MINIMUM,
   RECURRING_TRANSACTION_DESCRIPTION_MAX_LENGTH,
   RECURRING_TRANSACTION_DESCRIPTION_MIN_LENGTH,
+  RECURRING_TRANSACTION_EXECUTION_STATUSES,
   RECURRING_TRANSACTION_FREQUENCIES,
   RECURRING_TRANSACTION_INCLUDE_INACTIVE_DEFAULT,
   RECURRING_TRANSACTION_INTERVAL_MAX,
@@ -171,6 +172,59 @@ export const RECURRING_TRANSACTION_UPDATE_SCHEMA = {
       isActive: {
         type: 'boolean',
       },
+    },
+  },
+} satisfies FastifySchema;
+
+const executionStatusSchema = {
+  type: 'string',
+  enum: [...RECURRING_TRANSACTION_EXECUTION_STATUSES],
+} as const;
+
+const executionListQuerystringProperties = {
+  status: executionStatusSchema,
+  scheduledDateFrom: dateSchema,
+  scheduledDateTo: dateSchema,
+  limit: {
+    type: 'integer',
+    minimum: RECURRING_TRANSACTION_LIST_LIMIT_MIN,
+    maximum: RECURRING_TRANSACTION_LIST_LIMIT_MAX,
+    default: RECURRING_TRANSACTION_LIST_LIMIT_DEFAULT,
+  },
+  offset: {
+    type: 'integer',
+    minimum: RECURRING_TRANSACTION_LIST_OFFSET_MIN,
+    default: RECURRING_TRANSACTION_LIST_OFFSET_DEFAULT,
+  },
+} as const;
+
+export const RECURRING_TRANSACTION_EXECUTION_LIST_SCHEMA = {
+  querystring: {
+    type: 'object',
+    additionalProperties: SCHEMA_ADDITIONAL_PROPERTIES,
+    properties: {
+      recurringTransactionId: uuidSchema,
+      ...executionListQuerystringProperties,
+    },
+  },
+} satisfies FastifySchema;
+
+export const RECURRING_TRANSACTION_EXECUTION_HISTORY_BY_ID_SCHEMA = {
+  params: recurringTransactionParamsSchema,
+  querystring: {
+    type: 'object',
+    additionalProperties: SCHEMA_ADDITIONAL_PROPERTIES,
+    properties: executionListQuerystringProperties,
+  },
+} satisfies FastifySchema;
+
+export const RECURRING_TRANSACTION_EXECUTION_DETAIL_SCHEMA = {
+  params: {
+    type: 'object',
+    additionalProperties: SCHEMA_ADDITIONAL_PROPERTIES,
+    required: ['executionId'],
+    properties: {
+      executionId: uuidSchema,
     },
   },
 } satisfies FastifySchema;

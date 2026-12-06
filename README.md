@@ -75,6 +75,7 @@ API backend para gestionar las finanzas de un hogar, con soporte multiusuario, m
 - Pausar y reactivar recurrencias.
 - Frecuencias diaria, semanal, mensual y anual.
 - Ejecución de recurrencias vencidas.
+- Consulta del historial de ejecuciones recurrentes (éxitos, fallos y reintentos).
 - Idempotencia por ocurrencia programada.
 - Registro de ejecuciones exitosas y fallidas.
 - Reintentos con backoff exponencial.
@@ -108,7 +109,6 @@ API backend para gestionar las finanzas de un hogar, con soporte multiusuario, m
 ### Prioridad alta
 
 - [ ] Importación automática de cotizaciones desde fuentes externas.
-- [ ] API para consultar el historial de ejecuciones recurrentes (éxitos, fallos y reintentos).
 - [ ] Dashboard financiero: resumen de ingresos, gastos, balance, patrimonio, saldos, deuda de tarjetas y próximos vencimientos.
 
 ### Prioridad media

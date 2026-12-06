@@ -92,3 +92,33 @@ export interface RecurringTransactionExecutionResult {
   failed: number;
   skipped: number;
 }
+
+export interface RecurringTransactionExecutionParams {
+  executionId: string;
+}
+
+export interface ListRecurringTransactionExecutionsQuery {
+  recurringTransactionId?: string;
+  status?: RecurringTransactionExecutionStatus;
+  scheduledDateFrom?: string;
+  scheduledDateTo?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface RecurringTransactionExecutionHistoryRow
+  extends RecurringTransactionExecutionRow {
+  recurringTransactionDescription: string;
+  transactionType: RecurringTransactionType;
+  amount: string;
+  currencyCode: CurrencyCode;
+}
+
+export interface RecurringTransactionExecutionsListResult {
+  data: RecurringTransactionExecutionHistoryRow[];
+  pagination: {
+    limit: number;
+    offset: number;
+    total: number;
+  };
+}
