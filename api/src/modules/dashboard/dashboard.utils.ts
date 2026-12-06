@@ -87,9 +87,13 @@ export function buildCreditCardsSummary(
     };
   }
 
-  const currencies = new Set(cards.map((card) => card.currency_code));
+  const cardsWithDebt = cards.filter((card) => toCents(card.debt_balance) > 0);
+  const currencies = new Set(cardsWithDebt.map((card) => card.currency_code));
   const sameCurrency = currencies.size === 1;
-  const singleCurrencyCode = sameCurrency ? cards[0]!.currency_code : null;
+  const singleCurrencyCode = sameCurrency
+    ? cardsWithDebt[0]!.currency_code
+    : null;
+  const hasZeroDebtOnly = cardsWithDebt.length === 0;
 
   let totalDebtCents = 0;
   let totalDebtBaseCents = 0;
@@ -114,7 +118,11 @@ export function buildCreditCardsSummary(
   }
 
   return {
-    totalDebt: sameCurrency ? fromCents(totalDebtCents) : null,
+    totalDebt: hasZeroDebtOnly
+      ? '0.00'
+      : sameCurrency
+        ? fromCents(totalDebtCents)
+        : null,
     totalDebtCurrencyCode: singleCurrencyCode,
     totalDebtBase: fromCents(totalDebtBaseCents),
     conversionStatus: unconvertedCardCount === 0 ? 'complete' : 'partial',

@@ -116,6 +116,7 @@ upcoming_due_dates_rows AS (
    AND ab.household_id = csb.household_id
   CROSS JOIN period_context pc
   WHERE csb.household_id = $1
+    AND ab.is_active = TRUE
     AND csb.outstanding_amount > 0
     AND csb.due_date >= pc.today
     AND csb.due_date <= (pc.today + 30)
@@ -180,6 +181,7 @@ SELECT
           'payment_status', udd.payment_status,
           'conversion_status', udd.conversion_status
         )
+        ORDER BY udd.due_date ASC, udd.account_name ASC
       )
       FROM upcoming_due_dates_rows udd
     ),
