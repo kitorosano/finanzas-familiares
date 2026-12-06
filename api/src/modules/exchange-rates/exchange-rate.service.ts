@@ -9,13 +9,17 @@ import type { HouseholdScope } from '../authorization/authorization.types.js';
 
 import {
   createExchangeRate as createExchangeRateInDb,
+  getExchangeRateById as getExchangeRateByIdFromDb,
+  getExchangeRateForUpdate,
   listExchangeRates as listExchangeRatesFromDb,
+  updateExchangeRate as updateExchangeRateInDb,
 } from './exchange-rate.db.js';
 
 import type {
   CreateExchangeRateBody,
   ExchangeRateRow,
   ListExchangeRatesQuery,
+  UpdateExchangeRateBody,
 } from './exchange-rate.types.js';
 
 function validateCurrencyPair(
@@ -89,6 +93,18 @@ function isExchangeRateConflict(error: unknown): boolean {
   );
 }
 
+function throwIfExchangeRateConflict(error: unknown): never {
+  if (isExchangeRateConflict(error)) {
+    throw new AppError(
+      409,
+      ERROR_CODES.EXCHANGE_RATE_ALREADY_EXISTS,
+      'Ya existe una cotización para ese par de monedas, fecha y fuente',
+    );
+  }
+
+  throw error;
+}
+
 export async function listExchangeRates(
   _scope: HouseholdScope,
   filters: ListExchangeRatesQuery,
@@ -96,6 +112,23 @@ export async function listExchangeRates(
   validateDateRange(filters.effectiveFrom, filters.effectiveTo);
 
   return listExchangeRatesFromDb(filters);
+}
+
+export async function getExchangeRateById(
+  _scope: HouseholdScope,
+  exchangeRateId: string,
+): Promise<ExchangeRateRow> {
+  const exchangeRate = await getExchangeRateByIdFromDb(exchangeRateId);
+
+  if (!exchangeRate) {
+    throw new AppError(
+      404,
+      ERROR_CODES.EXCHANGE_RATE_NOT_FOUND,
+      'No se encontró la cotización',
+    );
+  }
+
+  return exchangeRate;
 }
 
 export async function createExchangeRate(
@@ -131,14 +164,66 @@ export async function createExchangeRate(
       return exchangeRate;
     });
   } catch (error) {
-    if (isExchangeRateConflict(error)) {
-      throw new AppError(
-        409,
-        ERROR_CODES.EXCHANGE_RATE_ALREADY_EXISTS,
-        'Ya existe una cotización para ese par de monedas, fecha y fuente',
-      );
-    }
+    throwIfExchangeRateConflict(error);
+  }
+}
 
-    throw error;
+export async function updateExchangeRate(
+  scope: HouseholdScope,
+  exchangeRateId: string,
+  body: UpdateExchangeRateBody,
+): Promise<ExchangeRateRow> {
+  try {
+    return await withTransaction(async (client) => {
+      await setAuditActor(client, scope.userId);
+
+      const current = await getExchangeRateForUpdate(client, exchangeRateId);
+
+      if (!current) {
+        throw new AppError(
+          404,
+          ERROR_CODES.EXCHANGE_RATE_NOT_FOUND,
+          'No se encontró la cotización',
+        );
+      }
+
+      const fromCurrencyCode =
+        body.fromCurrencyCode ?? current.fromCurrencyCode;
+      const toCurrencyCode = body.toCurrencyCode ?? current.toCurrencyCode;
+
+      validateCurrencyPair(fromCurrencyCode, toCurrencyCode);
+
+      const effectiveDate = body.effectiveDate ?? current.effectiveDate;
+      const rate = body.rate !== undefined ? body.rate : current.rate;
+      const source =
+        body.source !== undefined ? normalizeSource(body.source) : current.source;
+      const notes =
+        body.notes !== undefined ? normalizeNotes(body.notes) : current.notes;
+
+      const updated = await updateExchangeRateInDb(client, exchangeRateId, {
+        fromCurrencyCode,
+        toCurrencyCode,
+        effectiveDate,
+        rate,
+        source,
+        notes,
+      });
+
+      if (!updated) {
+        throw new Error('Exchange rate update did not affect a row');
+      }
+
+      await writeAuditLog(client, scope, {
+        action: 'update',
+        entityName: 'exchange_rates',
+        entityId: updated.id,
+        oldValues: getExchangeRateAuditValues(current),
+        newValues: getExchangeRateAuditValues(updated),
+      });
+
+      return updated;
+    });
+  } catch (error) {
+    throwIfExchangeRateConflict(error);
   }
 }

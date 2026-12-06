@@ -5,11 +5,23 @@ import { getHouseholdScope } from '../authorization/household-context.js';
 import {
   RECURRING_TRANSACTION_CREATE_SCHEMA,
   RECURRING_TRANSACTION_DETAIL_SCHEMA,
+  RECURRING_TRANSACTION_EXECUTION_DETAIL_SCHEMA,
+  RECURRING_TRANSACTION_EXECUTION_HISTORY_BY_ID_SCHEMA,
+  RECURRING_TRANSACTION_EXECUTION_LIST_SCHEMA,
   RECURRING_TRANSACTION_LIST_SCHEMA,
   RECURRING_TRANSACTION_UPDATE_SCHEMA,
 } from './recurring-transaction.schema.js';
 
-import { executeDueRecurringTransactions } from './execution/recurring-transaction-execution.service.js';
+import {
+  executeDueRecurringTransactions,
+  getRecurringTransactionExecutionById,
+  listRecurringTransactionExecutions,
+  listRecurringTransactionExecutionsById,
+} from './execution/recurring-transaction-execution.service.js';
+import type {
+  ListRecurringTransactionExecutionsQuery,
+  RecurringTransactionExecutionParams,
+} from './execution/recurring-transaction-execution.types.js';
 import {
   createRecurringTransaction,
   getRecurringTransactionById,
@@ -61,6 +73,75 @@ export const recurringTransactionRoutes: FastifyPluginAsync = async (app) => {
       return {
         data: result,
       };
+    },
+  );
+
+  // =======================================================
+  // GET /recurring-transactions/executions
+  // Listar historial de ejecuciones recurrentes
+  // =======================================================
+
+  app.get<{ Querystring: ListRecurringTransactionExecutionsQuery }>(
+    '/executions',
+    {
+      preHandler: [app.authenticate],
+      schema: RECURRING_TRANSACTION_EXECUTION_LIST_SCHEMA,
+    },
+    async (request) => {
+      const scope = getHouseholdScope(request);
+
+      return listRecurringTransactionExecutions(scope, request.query);
+    },
+  );
+
+  // =======================================================
+  // GET /recurring-transactions/executions/:executionId
+  // Consultar detalle de una ejecución recurrente
+  // =======================================================
+
+  app.get<{ Params: RecurringTransactionExecutionParams }>(
+    '/executions/:executionId',
+    {
+      preHandler: [app.authenticate],
+      schema: RECURRING_TRANSACTION_EXECUTION_DETAIL_SCHEMA,
+    },
+    async (request) => {
+      const scope = getHouseholdScope(request);
+
+      return {
+        data: await getRecurringTransactionExecutionById(
+          scope,
+          request.params.executionId,
+        ),
+      };
+    },
+  );
+
+  // =======================================================
+  // GET /recurring-transactions/:recurringTransactionId/executions
+  // Listar historial de ejecuciones de un movimiento recurrente
+  // =======================================================
+
+  app.get<{
+    Params: RecurringTransactionParams;
+    Querystring: Omit<
+      ListRecurringTransactionExecutionsQuery,
+      'recurringTransactionId'
+    >;
+  }>(
+    '/:recurringTransactionId/executions',
+    {
+      preHandler: [app.authenticate],
+      schema: RECURRING_TRANSACTION_EXECUTION_HISTORY_BY_ID_SCHEMA,
+    },
+    async (request) => {
+      const scope = getHouseholdScope(request);
+
+      return listRecurringTransactionExecutionsById(
+        scope,
+        request.params.recurringTransactionId,
+        request.query,
+      );
     },
   );
 

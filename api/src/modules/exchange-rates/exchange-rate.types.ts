@@ -29,6 +29,10 @@ export interface ExchangeRatesListResult {
   };
 }
 
+export interface ExchangeRateParams {
+  exchangeRateId: string;
+}
+
 export interface CreateExchangeRateBody {
   fromCurrencyCode: CurrencyCode;
   toCurrencyCode: CurrencyCode;
@@ -36,4 +40,22 @@ export interface CreateExchangeRateBody {
   rate: number;
   source: string;
   notes?: string | null;
+}
+
+export interface UpdateExchangeRateBody {
+  fromCurrencyCode?: CurrencyCode;
+  toCurrencyCode?: CurrencyCode;
+  effectiveDate?: string;
+  rate?: number;
+  source?: string;
+  notes?: string | null;
+}
+
+export interface UpdateExchangeRateInput {
+  fromCurrencyCode: CurrencyCode;
+  toCurrencyCode: CurrencyCode;
+  effectiveDate: string;
+  rate: number | string;
+  source: string | null;
+  notes: string | null;
 }

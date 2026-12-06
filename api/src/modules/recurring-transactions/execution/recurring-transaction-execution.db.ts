@@ -1,8 +1,17 @@
 import type { PoolClient } from 'pg';
 
+import { db } from '../../../db/pool.js';
+import {
+  RECURRING_TRANSACTION_LIST_LIMIT_DEFAULT,
+  RECURRING_TRANSACTION_LIST_OFFSET_DEFAULT,
+} from '../recurring-transaction.constants.js';
+
 import type {
   DueRecurringTransactionRow,
+  ListRecurringTransactionExecutionsQuery,
   RecurringTransactionExecutionForUpdateRow,
+  RecurringTransactionExecutionHistoryRow,
+  RecurringTransactionExecutionsListResult,
 } from './recurring-transaction-execution.types.js';
 
 // =======================================================
@@ -48,7 +57,12 @@ const RECURRING_TRANSACTION_EXECUTION_QUERIES = {
     JOIN households h
       ON h.id = rt.household_id
 
+    JOIN accounts a
+      ON a.id = rt.account_id
+      AND a.household_id = rt.household_id
+
     WHERE rt.is_active = TRUE
+      AND a.is_active = TRUE
       AND rt.household_id = $1
 
       -- Only occurrences due according to household-local date.
@@ -327,4 +341,115 @@ export async function advanceRecurringTransactionOccurrence(
   );
 
   return result.rows.length > 0;
+}
+
+const EXECUTION_HISTORY_SELECT = `
+  SELECT
+    rte.id::text AS id,
+    rte.recurring_transaction_id::text AS "recurringTransactionId",
+    rte.scheduled_date::text AS "scheduledDate",
+    rte.status,
+    rte.transaction_id::text AS "transactionId",
+    rte.attempt_count AS "attemptCount",
+    rte.last_attempt_at AS "lastAttemptAt",
+    rte.next_retry_at AS "nextRetryAt",
+    rte.executed_at AS "executedAt",
+    rte.error_code AS "errorCode",
+    rte.error_message AS "errorMessage",
+    rte.created_at AS "createdAt",
+    rte.updated_at AS "updatedAt",
+    rt.description AS "recurringTransactionDescription",
+    rt.transaction_type AS "transactionType",
+    rt.amount::text AS amount,
+    rt.currency_code AS "currencyCode"
+  FROM recurring_transaction_executions rte
+  JOIN recurring_transactions rt
+    ON rt.id = rte.recurring_transaction_id
+  WHERE rt.household_id = $1
+`;
+
+const EXECUTION_HISTORY_FILTERS = `
+  AND (
+    $2::uuid IS NULL
+    OR rte.recurring_transaction_id = $2
+  )
+  AND (
+    $3::varchar IS NULL
+    OR rte.status = $3
+  )
+  AND (
+    $4::date IS NULL
+    OR rte.scheduled_date >= $4
+  )
+  AND (
+    $5::date IS NULL
+    OR rte.scheduled_date <= $5
+  )
+`;
+
+export async function listRecurringTransactionExecutions(
+  householdId: string,
+  filters: ListRecurringTransactionExecutionsQuery,
+): Promise<RecurringTransactionExecutionsListResult> {
+  const limit = filters.limit ?? RECURRING_TRANSACTION_LIST_LIMIT_DEFAULT;
+  const offset = filters.offset ?? RECURRING_TRANSACTION_LIST_OFFSET_DEFAULT;
+
+  const filterValues = [
+    householdId,
+    filters.recurringTransactionId ?? null,
+    filters.status ?? null,
+    filters.scheduledDateFrom ?? null,
+    filters.scheduledDateTo ?? null,
+  ];
+
+  const [dataResult, countResult] = await Promise.all([
+    db.query<RecurringTransactionExecutionHistoryRow>(
+      `
+        ${EXECUTION_HISTORY_SELECT}
+        ${EXECUTION_HISTORY_FILTERS}
+        ORDER BY
+          rte.scheduled_date DESC,
+          rte.last_attempt_at DESC,
+          rte.id DESC
+        LIMIT $6
+        OFFSET $7
+      `,
+      [...filterValues, limit, offset],
+    ),
+    db.query<{ total: number }>(
+      `
+        SELECT COUNT(*)::int AS total
+        FROM recurring_transaction_executions rte
+        JOIN recurring_transactions rt
+          ON rt.id = rte.recurring_transaction_id
+        WHERE rt.household_id = $1
+        ${EXECUTION_HISTORY_FILTERS}
+      `,
+      filterValues,
+    ),
+  ]);
+
+  return {
+    data: dataResult.rows,
+    pagination: {
+      limit,
+      offset,
+      total: countResult.rows[0]?.total ?? 0,
+    },
+  };
+}
+
+export async function getRecurringTransactionExecutionById(
+  householdId: string,
+  executionId: string,
+): Promise<RecurringTransactionExecutionHistoryRow | null> {
+  const result = await db.query<RecurringTransactionExecutionHistoryRow>(
+    `
+      ${EXECUTION_HISTORY_SELECT}
+        AND rte.id = $2
+    `,
+    [householdId, executionId],
+  );
+
+  return result.rows[0] ?? null;
 }

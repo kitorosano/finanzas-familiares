@@ -14,11 +14,34 @@ import type {
   ExchangeRateRow,
   ExchangeRatesListResult,
   ListExchangeRatesQuery,
+  UpdateExchangeRateInput,
 } from './exchange-rate.types.js';
 
 interface ExchangeRateToBaseRow {
   rate_to_base: string;
 }
+
+const EXCHANGE_RATE_RETURNING_COLUMNS = `
+  id::text AS id,
+  from_currency_code AS "fromCurrencyCode",
+  to_currency_code AS "toCurrencyCode",
+  effective_date::text AS "effectiveDate",
+  rate::text AS rate,
+  source,
+  notes,
+  created_at AS "createdAt"
+`;
+
+const EXCHANGE_RATE_SELECT_COLUMNS = `
+  er.id::text AS id,
+  er.from_currency_code AS "fromCurrencyCode",
+  er.to_currency_code AS "toCurrencyCode",
+  er.effective_date::text AS "effectiveDate",
+  er.rate::text AS rate,
+  er.source,
+  er.notes,
+  er.created_at AS "createdAt"
+`;
 
 const EXCHANGE_RATE_QUERIES = {
   getToBase: `
@@ -57,14 +80,7 @@ const EXCHANGE_RATE_QUERIES = {
 
   list: `
     SELECT
-      er.id::text AS id,
-      er.from_currency_code AS "fromCurrencyCode",
-      er.to_currency_code AS "toCurrencyCode",
-      er.effective_date::text AS "effectiveDate",
-      er.rate::text AS rate,
-      er.source,
-      er.notes,
-      er.created_at AS "createdAt"
+      ${EXCHANGE_RATE_SELECT_COLUMNS}
 
     FROM exchange_rates er
 
@@ -111,6 +127,26 @@ const EXCHANGE_RATE_QUERIES = {
         OR er.effective_date <= $4)
   `,
 
+  getById: `
+    SELECT
+      ${EXCHANGE_RATE_SELECT_COLUMNS}
+
+    FROM exchange_rates er
+
+    WHERE er.id = $1
+  `,
+
+  getByIdForUpdate: `
+    SELECT
+      ${EXCHANGE_RATE_SELECT_COLUMNS}
+
+    FROM exchange_rates er
+
+    WHERE er.id = $1
+
+    FOR UPDATE
+  `,
+
   insert: `
     INSERT INTO exchange_rates (
       from_currency_code,
@@ -130,14 +166,24 @@ const EXCHANGE_RATE_QUERIES = {
     )
 
     RETURNING
-      id::text AS id,
-      from_currency_code AS "fromCurrencyCode",
-      to_currency_code AS "toCurrencyCode",
-      effective_date::text AS "effectiveDate",
-      rate::text AS rate,
-      source,
-      notes,
-      created_at AS "createdAt"
+      ${EXCHANGE_RATE_RETURNING_COLUMNS}
+  `,
+
+  update: `
+    UPDATE exchange_rates
+
+    SET
+      from_currency_code = $2,
+      to_currency_code = $3,
+      effective_date = $4::date,
+      rate = $5,
+      source = $6,
+      notes = $7
+
+    WHERE id = $1
+
+    RETURNING
+      ${EXCHANGE_RATE_RETURNING_COLUMNS}
   `,
 } as const;
 
@@ -224,6 +270,50 @@ export async function createExchangeRate(
       body.rate,
       body.source,
       body.notes ?? null,
+    ],
+  );
+
+  return result.rows[0];
+}
+
+export async function getExchangeRateById(
+  exchangeRateId: string,
+): Promise<ExchangeRateRow | undefined> {
+  const result = await db.query<ExchangeRateRow>(
+    EXCHANGE_RATE_QUERIES.getById,
+    [exchangeRateId],
+  );
+
+  return result.rows[0];
+}
+
+export async function getExchangeRateForUpdate(
+  client: PoolClient,
+  exchangeRateId: string,
+): Promise<ExchangeRateRow | undefined> {
+  const result = await client.query<ExchangeRateRow>(
+    EXCHANGE_RATE_QUERIES.getByIdForUpdate,
+    [exchangeRateId],
+  );
+
+  return result.rows[0];
+}
+
+export async function updateExchangeRate(
+  client: PoolClient,
+  exchangeRateId: string,
+  input: UpdateExchangeRateInput,
+): Promise<ExchangeRateRow | undefined> {
+  const result = await client.query<ExchangeRateRow>(
+    EXCHANGE_RATE_QUERIES.update,
+    [
+      exchangeRateId,
+      input.fromCurrencyCode,
+      input.toCurrencyCode,
+      input.effectiveDate,
+      input.rate,
+      input.source,
+      input.notes,
     ],
   );
 

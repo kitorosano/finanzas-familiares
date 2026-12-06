@@ -14,9 +14,12 @@ import {
   MAX_RETRY_DELAY_MS,
 } from './recurring-transaction-execution.constants.js';
 
+import { getRecurringTransactionById } from '../recurring-transaction.service.js';
 import {
   advanceRecurringTransactionOccurrence,
+  getRecurringTransactionExecutionById as getRecurringTransactionExecutionByIdFromDb,
   getRecurringTransactionExecutionForUpdate,
+  listRecurringTransactionExecutions as listRecurringTransactionExecutionsFromDb,
   lockNextDueRecurringTransaction,
   markRecurringTransactionExecutionFailed,
   markRecurringTransactionExecutionSucceeded,
@@ -24,8 +27,11 @@ import {
 
 import type {
   DueRecurringTransactionRow,
+  ListRecurringTransactionExecutionsQuery,
+  RecurringTransactionExecutionHistoryRow,
   RecurringTransactionExecutionProcessResult,
   RecurringTransactionExecutionResult,
+  RecurringTransactionExecutionsListResult,
 } from './recurring-transaction-execution.types.js';
 
 import { calculateNextRecurringOccurrence } from './recurring-transaction-execution.utils.js';
@@ -248,4 +254,59 @@ export async function executeDueRecurringTransactions(
   }
 
   return result;
+}
+
+export async function listRecurringTransactionExecutions(
+  scope: HouseholdScope,
+  filters: ListRecurringTransactionExecutionsQuery,
+): Promise<RecurringTransactionExecutionsListResult> {
+  if (
+    filters.scheduledDateFrom !== undefined &&
+    filters.scheduledDateTo !== undefined &&
+    filters.scheduledDateFrom > filters.scheduledDateTo
+  ) {
+    throw new AppError(
+      400,
+      ERROR_CODES.INVALID_RECURRING_TRANSACTION_DATE_RANGE,
+      'La fecha inicial del filtro no puede ser posterior a la fecha final',
+    );
+  }
+
+  return listRecurringTransactionExecutionsFromDb(scope.householdId, filters);
+}
+
+export async function listRecurringTransactionExecutionsById(
+  scope: HouseholdScope,
+  recurringTransactionId: string,
+  filters: Omit<
+    ListRecurringTransactionExecutionsQuery,
+    'recurringTransactionId'
+  >,
+): Promise<RecurringTransactionExecutionsListResult> {
+  await getRecurringTransactionById(scope, recurringTransactionId);
+
+  return listRecurringTransactionExecutions(scope, {
+    ...filters,
+    recurringTransactionId,
+  });
+}
+
+export async function getRecurringTransactionExecutionById(
+  scope: HouseholdScope,
+  executionId: string,
+): Promise<RecurringTransactionExecutionHistoryRow> {
+  const execution = await getRecurringTransactionExecutionByIdFromDb(
+    scope.householdId,
+    executionId,
+  );
+
+  if (!execution) {
+    throw new AppError(
+      404,
+      ERROR_CODES.RECURRING_TRANSACTION_NOT_FOUND,
+      'No se encontró la ejecución del movimiento recurrente en el hogar',
+    );
+  }
+
+  return execution;
 }
