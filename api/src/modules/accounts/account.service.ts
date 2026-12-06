@@ -21,94 +21,17 @@ import {
 
 import type {
   AccountRow,
-  AccountType,
   CreateAccountBody,
   ListAccountsQuery,
   UpdateAccountBody,
 } from './account.types.js';
 
-function normalizeOptionalText(
-  value: string | null | undefined,
-): string | null {
-  if (value == null) {
-    return null;
-  }
-
-  const normalized = value.trim();
-
-  return normalized.length > 0 ? normalized : null;
-}
-
-function validateAccountName(name: string): string {
-  const normalized = name.trim();
-
-  if (!normalized) {
-    throw new AppError(
-      400,
-      ERROR_CODES.INVALID_ACCOUNT_NAME,
-      'El nombre de la cuenta no puede estar vacío',
-    );
-  }
-
-  return normalized;
-}
-
-function validateCreditCardConfiguration(config: {
-  accountType: AccountType;
-  creditLimit?: number | string | null;
-  statementClosingDay?: number | null;
-  paymentDueDay?: number | null;
-  paymentDueMonthOffset?: number | null;
-}): void {
-  const isCreditCard = config.accountType === 'credit_card';
-
-  const hasBillingConfiguration =
-    config.statementClosingDay != null ||
-    config.paymentDueDay != null ||
-    config.paymentDueMonthOffset != null;
-
-  if (isCreditCard) {
-    if (
-      config.statementClosingDay == null ||
-      config.paymentDueDay == null ||
-      config.paymentDueMonthOffset == null
-    ) {
-      throw new AppError(
-        400,
-        ERROR_CODES.INVALID_ACCOUNT_CREDIT_CARD_CONFIGURATION,
-        'Las tarjetas requieren día de cierre, día de vencimiento y meses de desplazamiento',
-      );
-    }
-
-    return;
-  }
-
-  if (hasBillingConfiguration || config.creditLimit != null) {
-    throw new AppError(
-      400,
-      ERROR_CODES.INVALID_ACCOUNT_CREDIT_CARD_CONFIGURATION,
-      'La configuración de crédito y facturación solo aplica a tarjetas de crédito',
-    );
-  }
-}
-
-function getAccountAuditValues(account: AccountRow) {
-  return {
-    name: account.name,
-    accountType: account.accountType,
-    currencyCode: account.currencyCode,
-    institution: account.institution,
-    holderUserId: account.holderUserId,
-    openingBalance: account.openingBalance,
-    openingBalanceDate: account.openingBalanceDate,
-    creditLimit: account.creditLimit,
-    includeInNetWorth: account.includeInNetWorth,
-    statementClosingDay: account.statementClosingDay,
-    paymentDueDay: account.paymentDueDay,
-    paymentDueMonthOffset: account.paymentDueMonthOffset,
-    notes: account.notes,
-  };
-}
+import {
+  getAccountAuditValues,
+  normalizeOptionalText,
+  validateAccountName,
+  validateCreditCardConfiguration,
+} from './account.utils.js';
 
 export async function listAccounts(
   scope: HouseholdScope,
@@ -301,8 +224,7 @@ export async function updateAccount(
         institution,
         holderUserId,
         creditLimit,
-        includeInNetWorth:
-          body.includeInNetWorth ?? existing.includeInNetWorth,
+        includeInNetWorth: body.includeInNetWorth ?? existing.includeInNetWorth,
         isActive: body.isActive ?? existing.isActive,
         statementClosingDay,
         paymentDueDay,

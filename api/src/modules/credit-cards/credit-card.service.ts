@@ -3,7 +3,6 @@ import type { FastifyRequest } from 'fastify';
 import { withTransaction } from '../../db/transaction.js';
 import { AppError } from '../../errors/app-error.js';
 import { ERROR_CODES } from '../../errors/error-codes.js';
-import type { CurrencyCode } from '../../types/money.js';
 import { isPositiveFiniteNumber } from '../../utils/validation.js';
 
 import { setAuditActor } from '../audit/audit-context.js';
@@ -12,6 +11,7 @@ import type { HouseholdScope } from '../authorization/authorization.types.js';
 import { getHouseholdScope } from '../authorization/household-context.js';
 
 import {
+  countStatements as countCreditCardStatements,
   getAllocationSummary as getAllocationSummaryFromDb,
   getHouseholdBaseCurrency as getHouseholdBaseCurrencyFromDb,
   getPaymentTransaction as getPaymentTransactionFromDb,
@@ -21,12 +21,12 @@ import {
   listPaymentAllocations as listPaymentAllocationsFromDb,
   listStatementInstallments,
   listStatementPayments,
+  listStatements,
   lockCardAccount,
   lockSourceAccount,
   payCreditCard as payCreditCardInDb,
-  countStatements as countCreditCardStatements,
-  listStatements,
 } from './credit-card.db.js';
+
 import type {
   CreditCardPaymentResult,
   CreditCardPosition,
@@ -39,33 +39,7 @@ import type {
   PayCreditCardParams,
 } from './credit-card.types.js';
 
-function resolveExchangeRate(
-  suppliedRate: number | undefined,
-  currencyCode: CurrencyCode,
-  baseCurrencyCode: CurrencyCode,
-): number {
-  if (currencyCode === baseCurrencyCode) {
-    if (suppliedRate !== undefined && suppliedRate !== 1) {
-      throw new AppError(
-        400,
-        ERROR_CODES.INVALID_EXCHANGE_RATE,
-        `La tasa de cambio debe ser 1 para la moneda base (${baseCurrencyCode})`,
-      );
-    }
-
-    return 1;
-  }
-
-  if (suppliedRate === undefined || !isPositiveFiniteNumber(suppliedRate)) {
-    throw new AppError(
-      400,
-      ERROR_CODES.EXCHANGE_RATE_REQUIRED,
-      `Se requiere una tasa de cambio válida para ${currencyCode}`,
-    );
-  }
-
-  return suppliedRate;
-}
+import { resolveExchangeRate } from './credit-card.utils.js';
 
 export async function payCreditCard(
   request: FastifyRequest<{
@@ -91,7 +65,11 @@ export async function payCreditCard(
     }
 
     // 2. Lock and validate the credit card within the authenticated household.
-    const card = await lockCardAccount(client, cardAccountId, scope.householdId);
+    const card = await lockCardAccount(
+      client,
+      cardAccountId,
+      scope.householdId,
+    );
 
     if (!card) {
       throw new AppError(
@@ -376,10 +354,7 @@ export async function getCreditCardStatementDetail(
     statementId,
   );
 
-  const payments = await listStatementPayments(
-    scope.householdId,
-    statementId,
-  );
+  const payments = await listStatementPayments(scope.householdId, statementId);
 
   return {
     statement,
