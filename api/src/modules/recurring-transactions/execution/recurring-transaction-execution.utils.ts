@@ -1,4 +1,11 @@
+import { AppError } from '../../../errors/app-error.js';
+import { CreateTransactionBody } from '../../transactions/transaction.types.js';
 import { RecurringTransactionFrequency } from '../recurring-transaction.types.js';
+import {
+  BASE_RETRY_DELAY_MS,
+  MAX_RETRY_DELAY_MS,
+} from './recurring-transaction-execution.constants.js';
+import { DueRecurringTransactionRow } from './recurring-transaction-execution.types.js';
 
 interface CalculateNextOccurrenceParams {
   startDate: string;
@@ -202,4 +209,50 @@ export function isRecurringOccurrenceWithinEndDate(
 
   // ISO YYYY-MM-DD dates can be compared lexicographically.
   return occurrenceDate <= endDate;
+}
+
+export function getRetryDelayMs(attemptNumber: number): number {
+  const exponent = Math.min(Math.max(attemptNumber - 1, 0), 20);
+
+  return Math.min(BASE_RETRY_DELAY_MS * 2 ** exponent, MAX_RETRY_DELAY_MS);
+}
+
+export function getErrorDetails(error: unknown): {
+  errorCode: string;
+  errorMessage: string;
+} {
+  if (error instanceof AppError) {
+    return {
+      errorCode: error.code,
+      errorMessage: error.message.slice(0, 2000),
+    };
+  }
+
+  if (error instanceof Error) {
+    return {
+      errorCode: 'RECURRING_TRANSACTION_EXECUTION_FAILED',
+      errorMessage: error.message.slice(0, 2000),
+    };
+  }
+
+  return {
+    errorCode: 'RECURRING_TRANSACTION_EXECUTION_FAILED',
+    errorMessage: String(error).slice(0, 2000),
+  };
+}
+
+export function buildTransactionBody(
+  recurring: DueRecurringTransactionRow,
+  exchangeRateToBase: number,
+): CreateTransactionBody {
+  return {
+    transactionType: recurring.transaction_type,
+    status: 'posted',
+    accountId: recurring.account_id,
+    categoryId: recurring.category_id,
+    amount: Number(recurring.amount),
+    description: recurring.description,
+    occurredAt: recurring.scheduled_at.toISOString(),
+    exchangeRateToBase,
+  };
 }

@@ -94,6 +94,17 @@ API backend para gestionar las finanzas de un hogar, con soporte multiusuario, m
 - Auditoría de creación y actualización de cotizaciones.
 - Consulta de cotizaciones para conversión a moneda base, incluyendo tasas inversas.
 
+### Dashboard financiero
+
+- Resumen financiero consolidado del hogar (`GET /dashboard/summary`).
+- Flujo de caja del período: ingresos, gastos y balance en moneda base, utilizando los importes convertidos registrados históricamente en cada transacción (`amount_base`).
+- Período configurable mediante `from`/`to`, o mes calendario actual según la zona horaria del hogar.
+- Patrimonio neto: activos, pasivos, total y estado de conversión a moneda base.
+- Saldos actuales de cuentas activas, con conversión a moneda base cuando existe una cotización disponible.
+- Deuda actual de tarjetas de crédito, diferenciada por moneda y con conversión a moneda base cuando existe una cotización disponible.
+- Identificación del estado de conversión de los importes, incluyendo aquellos que no pueden convertirse por falta de cotización.
+- Próximos vencimientos de estados de cuenta pendientes o parcialmente pagados, dentro de los siguientes 30 días.
+
 ### Infraestructura y calidad
 
 - Migraciones SQL versionadas.
@@ -109,7 +120,6 @@ API backend para gestionar las finanzas de un hogar, con soporte multiusuario, m
 ### Prioridad alta
 
 - [ ] Importación automática de cotizaciones desde fuentes externas.
-- [ ] Dashboard financiero: resumen de ingresos, gastos, balance, patrimonio, saldos, deuda de tarjetas y próximos vencimientos.
 
 ### Prioridad media
 
@@ -117,6 +127,7 @@ API backend para gestionar las finanzas de un hogar, con soporte multiusuario, m
 - [ ] Importación de movimientos desde CSV/Excel y extractos.
 - [ ] Detección de posibles duplicados y flujo de revisión de importaciones.
 - [ ] API de configuración del hogar y administración de miembros/roles, según necesidades de la aplicación.
+- [ ] Optimización del Dashboard para volúmenes crecientes de datos: límites de consulta, timeouts, control de concurrencia y monitoreo de rendimiento.
 
 ### Integraciones
 
