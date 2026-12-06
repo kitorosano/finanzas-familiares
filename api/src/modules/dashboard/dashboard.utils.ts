@@ -25,9 +25,43 @@ export function isValidCalendarDate(value: string): boolean {
   );
 }
 
+function parseDecimal(value: string): { digits: bigint; scale: number } {
+  const trimmed = value.trim();
+  const negative = trimmed.startsWith('-');
+  const unsigned = negative || trimmed.startsWith('+') ? trimmed.slice(1) : trimmed;
+  const [intPart = '0', fracPart = ''] = unsigned.split('.');
+  const digits = BigInt(`${intPart}${fracPart}` || '0');
+  return {
+    digits: negative ? -digits : digits,
+    scale: fracPart.length,
+  };
+}
+
+function roundHalfUpScaledToCents(digits: bigint, scale: number): number {
+  if (scale <= 2) {
+    return Number(digits * 10n ** BigInt(2 - scale));
+  }
+
+  const divisor = 10n ** BigInt(scale - 2);
+  const quotient = digits / divisor;
+  const remainder = digits % divisor;
+  const half = divisor / 2n;
+
+  if (remainder >= half) {
+    return Number(quotient + 1n);
+  }
+  return Number(quotient);
+}
+
 export function toCents(decimalText: string): number {
-  const parsed = Number(decimalText);
-  return Math.round(parsed * 100);
+  const { digits, scale } = parseDecimal(decimalText);
+  return roundHalfUpScaledToCents(digits, scale);
+}
+
+function multiplyToCents(amountText: string, rateText: string): number {
+  const a = parseDecimal(amountText);
+  const b = parseDecimal(rateText);
+  return roundHalfUpScaledToCents(a.digits * b.digits, a.scale + b.scale);
 }
 
 export function fromCents(cents: number): string {
@@ -87,7 +121,9 @@ export function buildCreditCardsSummary(
     };
   }
 
-  const cardsWithDebt = cards.filter((card) => toCents(card.debt_balance) > 0);
+  const cardsWithDebt = cards.filter(
+    (card) => parseDecimal(card.debt_balance).digits > 0n,
+  );
   const currencies = new Set(cardsWithDebt.map((card) => card.currency_code));
   const sameCurrency = currencies.size === 1;
   const singleCurrencyCode = sameCurrency
@@ -100,18 +136,21 @@ export function buildCreditCardsSummary(
   let unconvertedCardCount = 0;
 
   for (const card of cards) {
-    const debtCents = toCents(card.debt_balance);
-    totalDebtCents += debtCents;
-
-    if (debtCents === 0) {
+    const debtRaw = parseDecimal(card.debt_balance);
+    if (debtRaw.digits <= 0n) {
       continue;
     }
+
+    const debtCents = toCents(card.debt_balance);
+    totalDebtCents += debtCents;
 
     if (card.conversion_status === 'base_currency') {
       totalDebtBaseCents += debtCents;
     } else if (card.exchange_rate_to_base !== null) {
-      const rate = Number(card.exchange_rate_to_base);
-      totalDebtBaseCents += Math.round(debtCents * rate);
+      totalDebtBaseCents += multiplyToCents(
+        card.debt_balance,
+        card.exchange_rate_to_base,
+      );
     } else {
       unconvertedCardCount += 1;
     }

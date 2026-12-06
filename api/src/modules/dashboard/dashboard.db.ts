@@ -106,7 +106,11 @@ upcoming_due_dates_rows AS (
       ELSE NULL
     END AS outstanding_amount_base,
     csb.payment_status,
-    ab.conversion_status
+    CASE
+      WHEN ab.currency_code = ab.base_currency_code THEN 'base_currency'
+      WHEN ab.exchange_rate_to_base IS NOT NULL THEN 'converted'
+      ELSE 'missing_rate'
+    END AS conversion_status
   FROM credit_card_statement_balances csb
   JOIN accounts a
     ON a.id = csb.account_id
@@ -158,7 +162,7 @@ SELECT
         json_build_object(
           'account_id', ccr.account_id,
           'currency_code', ccr.currency_code,
-          'debt_balance', ROUND(ccr.debt_balance, 2)::text,
+          'debt_balance', ccr.debt_balance::text,
           'exchange_rate_to_base', CASE WHEN ccr.exchange_rate_to_base IS NOT NULL THEN ccr.exchange_rate_to_base::text ELSE NULL END,
           'conversion_status', ccr.conversion_status
         )
