@@ -1,0 +1,192 @@
+# Roadmap — Finanzas Familiares
+
+Este documento describe los pasos pendientes para completar el backend v1 y construir la experiencia completa de Finanzas Familiares.
+
+El objetivo es mantener una separación clara entre la API, la base de datos y los distintos canales desde los que se utilizará el sistema.
+
+## 1. Cierre del backend v1
+
+El backend ya cuenta con los módulos principales para gestionar las finanzas del hogar. Antes de considerarlo estable, quedan las siguientes tareas:
+
+- [ ] Revisión integral de seguridad, autenticación, autorización y aislamiento por hogar.
+- [ ] Revisión de consistencia financiera y concurrencia.
+- [ ] Revisión de migraciones y procedimiento de despliegue.
+- [ ] Verificación final de `npm run typecheck` y `npm run build`.
+- [ ] Documentación de endpoints, payloads y errores.
+- [ ] Preparación de versión v1 y despliegue estable.
+
+El objetivo de esta etapa es cerrar el alcance actual, no seguir agregando funcionalidades que puedan postergarse.
+
+## 2. Arquitectura general del producto
+
+La arquitectura prevista utiliza PostgreSQL como fuente única de verdad y la API como punto central de acceso a los datos.
+
+```text
+                 ┌──────────────────┐
+                 │    PostgreSQL    │
+                 │  Fuente única    │
+                 └────────┬─────────┘
+                          │
+                 ┌────────▼─────────┐
+                 │    API Fastify   │
+                 │ Lógica financiera│
+                 └────────┬─────────┘
+                          │
+          ┌───────────────┼────────────────┐
+          │               │                │
+   ┌──────▼──────┐ ┌──────▼──────┐ ┌───────▼────────┐
+   │ WhatsApp    │ │ Aplicación  │ │ Integraciones  │
+   │    n8n      │ │    Web     │ │  y reportes    │
+   └─────────────┘ └─────────────┘ └────────────────┘
+```
+
+Los distintos canales no deben implementar lógica financiera por su cuenta. Deben comunicarse con la API, que será responsable de validar y registrar las operaciones.
+
+### Componentes
+
+- **PostgreSQL:** almacenamiento central de cuentas, movimientos, presupuestos y demás información.
+- **API:** lógica de negocio, validaciones, permisos y operaciones financieras.
+- **WhatsApp + n8n:** registro conversacional de movimientos y automatizaciones.
+- **Aplicación web:** interfaz principal para consultar, administrar y analizar las finanzas.
+- **Reportes:** visualizaciones y análisis complementarios.
+
+## 3. Despliegue de la API
+
+- [ ] Preparar entorno de producción en el VPS.
+- [ ] Configurar variables de entorno y secretos.
+- [ ] Configurar PostgreSQL y persistencia.
+- [ ] Desplegar la API mediante Docker Compose.
+- [ ] Configurar dominio y HTTPS mediante proxy inverso.
+- [ ] Verificar health check, readiness y conectividad.
+- [ ] Definir estrategia de backups y recuperación.
+
+## 4. Integración con WhatsApp
+
+**Objetivo:** poder registrar movimientos financieros desde una conversación de WhatsApp, sin necesidad de abrir la aplicación.
+
+La integración utilizará n8n como orquestador entre WhatsApp y la API.
+
+### Modalidad de interacción
+
+Se propone un sistema híbrido que combine lenguaje natural y flujo guiado.
+
+**A. Registro mediante lenguaje natural**
+
+El usuario puede escribir mensajes como:
+
+- "Gasté 350 pesos en combustible con Itaú".
+- "Hoy cobré 25.000 pesos de sueldo".
+- "Transferí 2.000 pesos desde Prex a BROU".
+- "Compré algo de 40 dólares con la tarjeta".
+
+El sistema interpreta el mensaje e identifica los datos de la operación.
+
+**B. Completar información faltante**
+
+Si el mensaje contiene información incompleta, el sistema no debe descartar lo que ya entendió ni obligar al usuario a comenzar de nuevo.
+
+Debe conservar un borrador de la operación y preguntar únicamente por los datos que falten.
+
+Ejemplo:
+
+Usuario: "Gasté 350 pesos".
+
+Bot: "¿Desde qué cuenta realizaste el gasto?"
+
+Usuario: "Itaú débito".
+
+Bot: "¿En qué categoría lo registramos?"
+
+Usuario: "Combustible".
+
+Bot: "Voy a registrar un gasto de $350 desde Itaú Débito, categoría Combustible. ¿Confirmás?"
+
+**C. Flujo guiado explícito**
+
+También debe existir una forma de iniciar un registro paso a paso, sin tener que redactar una descripción completa.
+
+Por ejemplo, mediante comandos o palabras clave:
+
+- `registrar`
+- `nuevo gasto`
+- `nuevo ingreso`
+- `transferencia`
+
+El flujo guiado solicita los datos en un orden definido.
+
+### Comportamiento recomendado
+
+- [ ] Interpretar mensajes en lenguaje natural.
+- [ ] Detectar el tipo de operación: ingreso, gasto o transferencia.
+- [ ] Extraer los datos identificables.
+- [ ] Consultar la API para obtener cuentas, categorías y opciones válidas.
+- [ ] Detectar qué campos obligatorios faltan.
+- [ ] Preguntar solamente por los campos faltantes.
+- [ ] Mantener el estado de la operación mientras se completa.
+- [ ] Mostrar un resumen antes de confirmar.
+- [ ] Registrar la operación únicamente después de la confirmación.
+- [ ] Informar el resultado del registro al usuario.
+- [ ] Permitir cancelar o corregir una operación en curso.
+
+La palabra clave debe servir como una forma explícita de iniciar el flujo guiado, no como requisito para utilizar lenguaje natural.
+
+### Consideraciones técnicas
+
+- n8n recibe y procesa los mensajes.
+- La API proporciona cuentas, categorías y datos necesarios para validar la operación.
+- El estado de una conversación debe persistirse para poder continuar un registro incompleto.
+- La API sigue siendo responsable de validar y guardar las transacciones.
+- Deben evitarse registros duplicados por reintentos o mensajes repetidos.
+
+## 5. Aplicación web
+
+**Objetivo:** disponer de una interfaz central para administrar y consultar las finanzas del hogar.
+
+Funcionalidades previstas:
+
+- [ ] Autenticación de usuarios.
+- [ ] Dashboard financiero.
+- [ ] Gestión de cuentas.
+- [ ] Registro y consulta de transacciones.
+- [ ] Administración de categorías.
+- [ ] Gestión de tarjetas y estados de cuenta.
+- [ ] Presupuestos.
+- [ ] Objetivos de ahorro.
+- [ ] Administración de transacciones recurrentes.
+- [ ] Historial de cotizaciones.
+- [ ] Configuración del hogar y sus miembros.
+
+La aplicación debe consumir exclusivamente la API para las operaciones financieras.
+
+## 6. Reportes e integraciones complementarias
+
+Estas funcionalidades pueden desarrollarse una vez que los canales principales estén operativos.
+
+- [ ] Reportes y estadísticas por período, categoría y cuenta.
+- [ ] Evolución de ingresos, gastos y patrimonio.
+- [ ] Evaluar integración con Looker Studio.
+- [ ] Notificaciones y automatizaciones mediante n8n.
+- [ ] Importación de movimientos desde CSV, Excel o extractos bancarios.
+- [ ] Detección de posibles transacciones duplicadas.
+- [ ] Importación automática de cotizaciones desde fuentes externas.
+
+## 7. Orden de trabajo recomendado
+
+1. **Cerrar backend v1:** revisar seguridad, integridad financiera, migraciones y documentación.
+2. **Desplegar la API:** dejar un entorno estable y accesible desde internet.
+3. **Integrar WhatsApp + n8n:** construir y probar el registro conversacional de movimientos.
+4. **Desarrollar la aplicación web:** implementar la interfaz de administración y consulta.
+5. **Agregar reportes y automatizaciones:** ampliar el sistema una vez que los canales principales estén funcionando.
+
+## 8. Criterio de alcance
+
+No todas las funcionalidades de este roadmap son necesarias para lanzar la primera versión utilizable del producto.
+
+La prioridad es contar con:
+
+- Un backend estable.
+- Una base de datos consistente.
+- Un canal confiable para registrar movimientos.
+- Una interfaz para consultar y administrar las finanzas.
+
+Las importaciones bancarias, reportes avanzados y automatizaciones adicionales pueden incorporarse progresivamente.
