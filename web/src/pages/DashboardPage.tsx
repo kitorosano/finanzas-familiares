@@ -1,18 +1,51 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { AccountBalancesCard } from '../components/dashboard/AccountBalancesCard';
+import { BudgetExecutionChart } from '../components/dashboard/BudgetExecutionChart';
+import { CashFlowComparisonChart } from '../components/dashboard/CashFlowComparisonChart';
 import { CashFlowRow } from '../components/dashboard/CashFlowRow';
+import { ExpenseByCategoryChart } from '../components/dashboard/ExpenseByCategoryChart';
 import { MonthSelector } from '../components/dashboard/MonthSelector';
 import { NetWorthCard } from '../components/dashboard/NetWorthCard';
+import { SavingsGoalsPreviewCard } from '../components/dashboard/SavingsGoalsPreviewCard';
 import { UpcomingDueDatesCard } from '../components/dashboard/UpcomingDueDatesCard';
 import { ErrorAlert } from '../components/ui/ErrorAlert';
 import { api } from '../lib/api';
 import { monthRange } from '../lib/format';
-import type { DashboardSummary, NavTab } from '../types/models';
+import type {
+  Budget,
+  DashboardSummary,
+  MoreSection,
+  NavTab,
+  SavingsGoal,
+  Transaction,
+} from '../types/models';
 
 export interface DashboardPageProps {
   refreshKey: number;
-  onNavigate: (tab: NavTab) => void;
+  onNavigate: (tab: NavTab, section?: MoreSection) => void;
   onQuickAdd: () => void;
+}
+
+async function fetchMonthlyExpenses(from: string, to: string): Promise<Transaction[]> {
+  const limit = 100;
+  const maxItems = 500;
+  const collected: Transaction[] = [];
+  let offset = 0;
+
+  while (offset < maxItems) {
+    const res = await api.listTransactions({
+      transactionType: 'expense',
+      status: 'posted',
+      occurredFrom: from,
+      occurredTo: to,
+      limit,
+      offset,
+    });
+    collected.push(...res.data);
+    offset += res.data.length;
+    if (res.data.length < limit || offset >= res.pagination.total) break;
+  }
+
+  return collected;
 }
 
 export default function DashboardPage({
@@ -26,6 +59,9 @@ export default function DashboardPage({
     month: now.getMonth(),
   });
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [expenses, setExpenses] = useState<Transaction[]>([]);
+  const [budgets, setBudgets] = useState<Budget[]>([]);
+  const [goals, setGoals] = useState<SavingsGoal[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -38,12 +74,28 @@ export default function DashboardPage({
     selectedMonth.year === now.getFullYear() &&
     selectedMonth.month === now.getMonth();
 
-  const loadSummary = useCallback(async () => {
+  const loadDashboard = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const data = await api.getDashboardSummary(range.from, range.to);
-      setSummary(data);
+      const [summaryData, expenseList, budgetsRes, goalsRes] = await Promise.all([
+        api.getDashboardSummary(range.from, range.to),
+        fetchMonthlyExpenses(range.from, range.to).catch(() => [] as Transaction[]),
+        api
+          .listBudgets({
+            periodFrom: range.from,
+            periodTo: range.to,
+            limit: 50,
+          })
+          .catch(() => ({ data: [] as Budget[] })),
+        api
+          .listSavingsGoals({ status: 'active', limit: 20 })
+          .catch(() => ({ data: [] as SavingsGoal[] })),
+      ]);
+      setSummary(summaryData);
+      setExpenses(expenseList);
+      setBudgets(budgetsRes.data);
+      setGoals(goalsRes.data);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'No se pudo cargar el resumen.',
@@ -54,8 +106,8 @@ export default function DashboardPage({
   }, [range.from, range.to]);
 
   useEffect(() => {
-    void loadSummary();
-  }, [loadSummary, refreshKey]);
+    void loadDashboard();
+  }, [loadDashboard, refreshKey]);
 
   const shiftMonth = (delta: number) => {
     setSelectedMonth((prev) => {
@@ -86,7 +138,7 @@ export default function DashboardPage({
         <ErrorAlert
           message={error}
           onRetry={() => {
-            void loadSummary();
+            void loadDashboard();
           }}
         />
       )}
@@ -99,7 +151,7 @@ export default function DashboardPage({
             <div className="h-20 animate-pulse rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800" />
             <div className="h-20 animate-pulse rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800" />
           </div>
-          <div className="h-56 animate-pulse rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800" />
+          <div className="h-64 animate-pulse rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800" />
         </div>
       ) : summary ? (
         <>
@@ -107,7 +159,7 @@ export default function DashboardPage({
             <NetWorthCard
               netWorth={summary.netWorth}
               baseCurrency={baseCurrency}
-              onManageRates={() => onNavigate('more')}
+              onManageRates={() => onNavigate('more', 'rates')}
             />
             <CashFlowRow
               cashFlow={summary.cashFlow}
@@ -116,17 +168,37 @@ export default function DashboardPage({
           </div>
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <AccountBalancesCard
+            <ExpenseByCategoryChart
+              transactions={expenses}
+              baseCurrency={baseCurrency}
+              onQuickAdd={onQuickAdd}
+            />
+            <CashFlowComparisonChart
+              cashFlow={summary.cashFlow}
+              netWorth={summary.netWorth}
               accountBalances={summary.accountBalances}
               baseCurrency={baseCurrency}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <BudgetExecutionChart
+              budgets={budgets}
+              baseCurrency={baseCurrency}
               hasDueDates={summary.upcomingDueDates.length > 0}
-              onViewAccounts={() => onNavigate('accounts')}
+              onOpenBudgets={() => onNavigate('more', 'budgets')}
             />
             <UpcomingDueDatesCard
               dueDates={summary.upcomingDueDates}
               baseCurrency={baseCurrency}
+              onOpenCards={() => onNavigate('more', 'credit-cards')}
             />
           </div>
+
+          <SavingsGoalsPreviewCard
+            goals={goals}
+            onOpenGoals={() => onNavigate('more', 'savings-goals')}
+          />
         </>
       ) : null}
     </div>
