@@ -9,7 +9,9 @@ import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { inputWhiteClass } from '../ui/FormFields';
-import { LoadMoreButton } from '../ui/LoadMoreButton';
+import { PaginationBar } from '../ui/PaginationBar';
+
+const PAGE_SIZE = 10;
 
 export interface AuditSectionProps {
   refreshKey: number;
@@ -46,10 +48,9 @@ export function AuditSection({ refreshKey }: AuditSectionProps) {
   const [createdFrom, setCreatedFrom] = useState('');
   const [createdTo, setCreatedTo] = useState('');
   const [rows, setRows] = useState<AuditLogRow[]>([]);
-  const [nextCursor, setNextCursor] = useState<string | null>(null);
-  const [hasMore, setHasMore] = useState(false);
+  const [page, setPage] = useState(0);
+  const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -57,39 +58,31 @@ export function AuditSection({ refreshKey }: AuditSectionProps) {
     action || entityName || createdFrom || createdTo,
   );
 
-  const loadPage = useCallback(
-    async (cursor?: string) => {
-      if (cursor) {
-        setLoadingMore(true);
-      } else {
-        setLoading(true);
-      }
-      setError(null);
-      try {
-        const res = await api.listAuditLog({
-          limit: 30,
-          cursor,
-          action: action || undefined,
-          entityName: entityName || undefined,
-          createdFrom: createdFrom || undefined,
-          createdTo: createdTo || undefined,
-        });
-        setRows((prev) => (cursor ? [...prev, ...res.data] : res.data));
-        setHasMore(res.pagination.hasMore);
-        setNextCursor(res.pagination.nextCursor);
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'No se pudo cargar el registro de auditoría.',
-        );
-      } finally {
-        setLoading(false);
-        setLoadingMore(false);
-      }
-    },
-    [action, entityName, createdFrom, createdTo],
-  );
+  const loadPage = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.listAuditLog({
+        limit: PAGE_SIZE,
+        offset: page * PAGE_SIZE,
+        action: action || undefined,
+        entityName: entityName || undefined,
+        createdFrom: createdFrom || undefined,
+        createdTo: createdTo || undefined,
+      });
+      setRows(res.data);
+      setTotal(res.pagination.total ?? res.data.length);
+      setExpandedId(null);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo cargar el registro de auditoría.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [action, entityName, createdFrom, createdTo, page]);
 
   useEffect(() => {
     void loadPage();
@@ -105,6 +98,7 @@ export function AuditSection({ refreshKey }: AuditSectionProps) {
     setEntityName('');
     setCreatedFrom('');
     setCreatedTo('');
+    setPage(0);
   };
 
   return (
@@ -113,7 +107,10 @@ export function AuditSection({ refreshKey }: AuditSectionProps) {
         <select
           aria-label="Filtrar por acción"
           value={action}
-          onChange={(e) => setAction(e.target.value as '' | AuditAction)}
+          onChange={(e) => {
+            setAction(e.target.value as '' | AuditAction);
+            setPage(0);
+          }}
           className={inputWhiteClass}
         >
           {ACTION_OPTIONS.map((opt) => (
@@ -126,7 +123,10 @@ export function AuditSection({ refreshKey }: AuditSectionProps) {
         <select
           aria-label="Filtrar por entidad"
           value={entityName}
-          onChange={(e) => setEntityName(e.target.value)}
+          onChange={(e) => {
+            setEntityName(e.target.value);
+            setPage(0);
+          }}
           className={inputWhiteClass}
         >
           {ENTITY_OPTIONS.map((opt) => (
@@ -141,7 +141,10 @@ export function AuditSection({ refreshKey }: AuditSectionProps) {
           aria-label="Fecha desde"
           title="Fecha desde"
           value={createdFrom}
-          onChange={(e) => setCreatedFrom(e.target.value)}
+          onChange={(e) => {
+            setCreatedFrom(e.target.value);
+            setPage(0);
+          }}
           className={inputWhiteClass}
         />
 
@@ -150,7 +153,10 @@ export function AuditSection({ refreshKey }: AuditSectionProps) {
           aria-label="Fecha hasta"
           title="Fecha hasta"
           value={createdTo}
-          onChange={(e) => setCreatedTo(e.target.value)}
+          onChange={(e) => {
+            setCreatedTo(e.target.value);
+            setPage(0);
+          }}
           className={inputWhiteClass}
         />
       </div>
@@ -293,12 +299,13 @@ export function AuditSection({ refreshKey }: AuditSectionProps) {
         )}
       </Card>
 
-      {hasMore && nextCursor && (
-        <LoadMoreButton
-          loading={loadingMore}
-          onClick={() => void loadPage(nextCursor)}
-        />
-      )}
+      <PaginationBar
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={total}
+        loading={loading}
+        onPageChange={setPage}
+      />
     </div>
   );
 }

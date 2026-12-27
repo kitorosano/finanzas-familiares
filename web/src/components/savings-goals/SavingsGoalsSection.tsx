@@ -101,18 +101,6 @@ export function SavingsGoalsSection({
           value={statusFilter}
           onChange={setStatusFilter}
         />
-
-        <IconButton
-          label="Nuevo objetivo"
-          variant="primary"
-          size="md"
-          onClick={() => {
-            setEditingGoal(null);
-            setFormOpen(true);
-          }}
-        >
-          <Plus className="h-4 w-4" />
-        </IconButton>
       </div>
 
       {error && (

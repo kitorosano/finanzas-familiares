@@ -5,9 +5,6 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
-  Pencil,
-  Plus,
-  Power,
   Target,
 } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -107,20 +104,6 @@ export function BudgetsSection({
     });
   };
 
-  const toggleActive = async (budget: Budget) => {
-    try {
-      await api.updateBudget(budget.id, { isActive: !budget.isActive });
-      void loadBudgets();
-      onChanged();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo actualizar el presupuesto.',
-      );
-    }
-  };
-
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white px-3 py-2 shadow-sm dark:border-gray-700 dark:bg-gray-800">
@@ -168,17 +151,6 @@ export function BudgetsSection({
               <EyeOff className="h-4 w-4" />
             )}
           </IconButton>
-          <IconButton
-            label="Nuevo presupuesto"
-            variant="primary"
-            size="md"
-            onClick={() => {
-              setEditing(null);
-              setModalOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-          </IconButton>
         </div>
       </div>
 
@@ -218,9 +190,17 @@ export function BudgetsSection({
               return (
                 <li
                   key={b.id}
-                  className={cn('p-4', !b.isActive && 'opacity-60')}
+                  className={cn(!b.isActive && 'opacity-60')}
                 >
-                  <div className="flex items-start justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.currentTarget.blur();
+                      setEditing(b);
+                      setModalOpen(true);
+                    }}
+                    className="block w-full p-4 text-left transition-colors hover:bg-gray-50/80 focus:outline-none focus-visible:bg-blue-50/50 dark:hover:bg-gray-700/40"
+                  >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-1.5">
                         <span className="truncate text-sm font-semibold text-gray-900 dark:text-white">
@@ -234,62 +214,43 @@ export function BudgetsSection({
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-0.5">
-                      <IconButton
-                        label="Editar presupuesto"
-                        onClick={() => {
-                          setEditing(b);
-                          setModalOpen(true);
-                        }}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </IconButton>
-                      <IconButton
-                        label={b.isActive ? 'Desactivar' : 'Reactivar'}
-                        variant={b.isActive ? 'danger' : 'success'}
-                        onClick={() => void toggleActive(b)}
-                      >
-                        <Power className="h-3.5 w-3.5" />
-                      </IconButton>
-                    </div>
-                  </div>
-
-                  {b.conversionStatus === 'missing_rate' ? (
-                    <div className="mt-2 inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
-                      <AlertTriangle className="h-3 w-3" />
-                      <span>Falta cotización para {b.currencyCode}</span>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
-                        <div
-                          className={cn(
-                            'h-full rounded-full transition-all',
-                            barColor,
-                          )}
-                          style={{
-                            width: `${hasPct ? Math.min(Math.max(pct, 0), 100) : 0}%`,
-                          }}
-                        />
+                    {b.conversionStatus === 'missing_rate' ? (
+                      <div className="mt-2 inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                        <AlertTriangle className="h-3 w-3" />
+                        <span>Falta cotización para {b.currencyCode}</span>
                       </div>
-                      <div className="mt-1.5 flex items-center justify-between text-xs tabular-nums">
-                        <span className="text-gray-600 dark:text-gray-300">
-                          {formatMoney(b.spentAmountBase, baseCurrencyCode)} /{' '}
-                          {formatMoney(b.amountBase ?? b.amount, b.amountBase ? baseCurrencyCode : b.currencyCode)}
-                        </span>
-                        <span className="font-semibold text-gray-900 dark:text-white">
-                          {hasPct ? formatPercent(pct, 0) : '—'}
-                        </span>
-                      </div>
-                      {b.remainingAmountBase !== null && (
-                        <div className="mt-0.5 text-[11px] text-gray-500 tabular-nums dark:text-gray-400">
-                          {Number(b.remainingAmountBase) >= 0
-                            ? `Disponible: ${formatMoney(b.remainingAmountBase, baseCurrencyCode)}`
-                            : `Excedido por: ${formatMoney(Math.abs(Number(b.remainingAmountBase)), baseCurrencyCode)}`}
+                    ) : (
+                      <>
+                        <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
+                          <div
+                            className={cn(
+                              'h-full rounded-full transition-all',
+                              barColor,
+                            )}
+                            style={{
+                              width: `${hasPct ? Math.min(Math.max(pct, 0), 100) : 0}%`,
+                            }}
+                          />
                         </div>
-                      )}
-                    </>
-                  )}
+                        <div className="mt-1.5 flex items-center justify-between text-xs tabular-nums">
+                          <span className="text-gray-600 dark:text-gray-300">
+                            {formatMoney(b.spentAmountBase, baseCurrencyCode)} /{' '}
+                            {formatMoney(b.amountBase ?? b.amount, b.amountBase ? baseCurrencyCode : b.currencyCode)}
+                          </span>
+                          <span className="font-semibold text-gray-900 dark:text-white">
+                            {hasPct ? formatPercent(pct, 0) : '—'}
+                          </span>
+                        </div>
+                        {b.remainingAmountBase !== null && (
+                          <div className="mt-0.5 text-[11px] text-gray-500 tabular-nums dark:text-gray-400">
+                            {Number(b.remainingAmountBase) >= 0
+                              ? `Disponible: ${formatMoney(b.remainingAmountBase, baseCurrencyCode)}`
+                              : `Excedido por: ${formatMoney(Math.abs(Number(b.remainingAmountBase)), baseCurrencyCode)}`}
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </button>
                 </li>
               );
             })}

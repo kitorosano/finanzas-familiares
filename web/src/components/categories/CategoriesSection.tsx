@@ -137,12 +137,6 @@ export function CategoriesSection({
     [categories],
   );
 
-  const openCreate = (type: CategoryType = 'expense') => {
-    setEditing(null);
-    setDefaultType(type);
-    setModalOpen(true);
-  };
-
   const openEdit = (cat: Category) => {
     setEditing(cat);
     setDefaultType(cat.categoryType);
@@ -236,14 +230,6 @@ export function CategoriesSection({
           )}
           title={title}
           count={items.length}
-          action={
-            <IconButton
-              label={`Nueva categoría de ${title.toLowerCase()}`}
-              onClick={() => openCreate(type)}
-            >
-              <Plus className="h-4 w-4" />
-            </IconButton>
-          }
         />
 
         {items.length === 0 ? (
@@ -344,15 +330,6 @@ export function CategoriesSection({
           ) : (
             <EyeOff className="h-4 w-4" />
           )}
-        </IconButton>
-
-        <IconButton
-          label="Nueva categoría"
-          variant="primary"
-          size="md"
-          onClick={() => openCreate('expense')}
-        >
-          <Plus className="h-4 w-4" />
         </IconButton>
       </div>
 
