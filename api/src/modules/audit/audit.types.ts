@@ -17,6 +17,8 @@ export interface AuditQuerystring {
   cursor?: string;
   action?: AuditAction;
   entityName?: string;
+  createdFrom?: string;
+  createdTo?: string;
 }
 
 export interface AuditLogRow {

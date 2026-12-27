@@ -26,28 +26,32 @@ const AUDIT_QUERIES = {
   `,
   list: `
     SELECT
-      id::text AS id,
-      user_id::text AS user_id,
-      action,
-      entity_name,
-      entity_id::text AS entity_id,
-      old_values,
-      new_values,
-      created_at
+      al.id::text AS id,
+      al.user_id::text AS user_id,
+      al.action,
+      al.entity_name,
+      al.entity_id::text AS entity_id,
+      al.old_values,
+      al.new_values,
+      al.created_at
 
-    FROM audit_log
+    FROM audit_log al
+    INNER JOIN households h
+      ON h.id = al.household_id
 
-    WHERE household_id = $1
-      AND ($2::varchar IS NULL OR action = $2)
-      AND ($3::varchar IS NULL OR entity_name = $3)
+    WHERE al.household_id = $1
+      AND ($2::varchar IS NULL OR al.action = $2)
+      AND ($3::varchar IS NULL OR al.entity_name = $3)
       AND (
         $4::timestamptz IS NULL
-        OR (created_at, id) < ($4::timestamptz, $5::bigint)
+        OR (al.created_at, al.id) < ($4::timestamptz, $5::bigint)
       )
+      AND ($6::date IS NULL OR al.created_at >= ($6::date::timestamp AT TIME ZONE h.time_zone))
+      AND ($7::date IS NULL OR al.created_at < (($7::date + 1)::timestamp AT TIME ZONE h.time_zone))
 
-    ORDER BY created_at DESC, id DESC
+    ORDER BY al.created_at DESC, al.id DESC
 
-    LIMIT $6
+    LIMIT $8
   `,
 } as const;
 
@@ -73,6 +77,8 @@ export async function listAuditLogRows(
     action: AuditAction | undefined;
     entityName: string | undefined;
     cursor: AuditCursor | null;
+    createdFrom?: string | undefined;
+    createdTo?: string | undefined;
     limit: number;
   },
 ): Promise<AuditLogRow[]> {
@@ -82,6 +88,8 @@ export async function listAuditLogRows(
     filters.entityName ?? null,
     filters.cursor?.createdAt ?? null,
     filters.cursor?.id ?? null,
+    filters.createdFrom ?? null,
+    filters.createdTo ?? null,
     filters.limit,
   ]);
 

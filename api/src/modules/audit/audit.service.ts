@@ -1,3 +1,6 @@
+import { AppError } from '../../errors/app-error.js';
+import { ERROR_CODES } from '../../errors/error-codes.js';
+
 import type { HouseholdScope } from '../authorization/authorization.types.js';
 
 import { listAuditLogRows } from './audit.db.js';
@@ -9,6 +12,18 @@ export async function listAuditLog(
   scope: HouseholdScope,
   query: AuditQuerystring,
 ): Promise<AuditLogResult> {
+  if (
+    query.createdFrom &&
+    query.createdTo &&
+    query.createdFrom > query.createdTo
+  ) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      'La fecha inicial no puede ser posterior a la fecha final',
+    );
+  }
+
   const limit = query.limit ?? 50;
   const cursor = decodeAuditCursor(query.cursor);
 
@@ -16,6 +31,8 @@ export async function listAuditLog(
     action: query.action,
     entityName: query.entityName,
     cursor,
+    createdFrom: query.createdFrom,
+    createdTo: query.createdTo,
     limit: limit + 1,
   });
 
