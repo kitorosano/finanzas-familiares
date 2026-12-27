@@ -8,12 +8,12 @@ El objetivo es mantener una separación clara entre la API, la base de datos y l
 
 El backend ya cuenta con los módulos principales para gestionar las finanzas del hogar. Antes de considerarlo estable, quedan las siguientes tareas:
 
-- [ ] Revisión integral de seguridad, autenticación, autorización y aislamiento por hogar.
-- [ ] Revisión de consistencia financiera y concurrencia.
-- [ ] Revisión de migraciones y procedimiento de despliegue.
-- [ ] Verificación final de `npm run typecheck` y `npm run build`.
+- [x] Revisión integral de seguridad, autenticación, autorización y aislamiento por hogar.
+- [x] Revisión de consistencia financiera y concurrencia.
+- [x] Revisión de migraciones y procedimiento de despliegue (`scripts/apply-migrations.sh`, 22/22 aplicadas).
+- [x] Verificación final de `npm run typecheck` y `npm run build`.
 - [x] Documentación de endpoints, payloads y errores ([docs/api-v1.md](./docs/api-v1.md) y [docs/backend-v1-scope.md](./docs/backend-v1-scope.md)).
-- [ ] Preparación de versión v1 y despliegue estable.
+- [x] Preparación de versión v1 y despliegue estable (`v1.0.0`).
 
 El objetivo de esta etapa es cerrar el alcance actual, no seguir agregando funcionalidades que puedan postergarse.
 
@@ -58,7 +58,7 @@ Los distintos canales no deben implementar lógica financiera por su cuenta. Deb
 - [x] Desplegar la API mediante Docker Compose (red interna con n8n).
 - [ ] Configurar dominio y HTTPS mediante proxy inverso (Traefik, requerido para el panel web).
 - [x] Verificar health check, readiness y conectividad.
-- [ ] Definir estrategia de backups y recuperación.
+- [x] Definir estrategia de backups y recuperación (`scripts/backup-db.sh`, `scripts/restore-db.sh` y cron diario).
 
 ## 4. Integración con WhatsApp
 
@@ -167,10 +167,10 @@ Estas funcionalidades pueden desarrollarse una vez que los canales principales e
 - [ ] Reportes y estadísticas por período, categoría y cuenta.
 - [ ] Evolución de ingresos, gastos y patrimonio.
 - [ ] Evaluar integración con Looker Studio.
-- [ ] Notificaciones y automatizaciones mediante n8n.
+- [x] Notificaciones y automatizaciones mediante n8n (crons diarios de cotizaciones y recurrentes en `integrations/n8n-crons/`).
 - [ ] Importación de movimientos desde CSV, Excel o extractos bancarios.
 - [ ] Detección de posibles transacciones duplicadas.
-- [ ] Importación automática de cotizaciones desde fuentes externas.
+- [x] Importación automática de cotizaciones desde fuentes externas (`open.er-api.com` vía n8n).
 
 ## 7. Orden de trabajo recomendado
 

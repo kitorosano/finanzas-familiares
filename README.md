@@ -130,3 +130,4 @@ npm run dev
 - [Referencia de API v1 (endpoints, payloads y errores)](./docs/api-v1.md)
 - [Contrato de integración WhatsApp Cloud API + n8n](./docs/whatsapp-n8n-contract.md)
 - [Guía de puesta en marcha de WhatsApp + n8n](./integrations/whatsapp-n8n/README.md)
+- [Workflows cron en n8n (cotizaciones y recurrentes)](./integrations/n8n-crons/README.md)

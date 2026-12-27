@@ -83,13 +83,13 @@ Quedan explícitamente postergados para etapas posteriores:
 ### Migraciones y despliegue
 - [x] 22 migraciones SQL ordenadas (`001` a `022`).
 - [x] Completar variables de entorno en `api/compose.yml`.
-- [ ] Definir procedimiento reproducible de aplicación de migraciones y backups periódicos de `finanzas_pgdata`.
+- [x] Definir procedimiento reproducible de aplicación de migraciones (`scripts/apply-migrations.sh`) y backups periódicos de `finanzas_pgdata` (`scripts/backup-db.sh` + cron diario).
 - [ ] Configurar exposición HTTPS por Traefik (solo si la aplicación web o clientes externos requieren acceso público; n8n puede consumir la API internamente en `http://finanzas-api:3000`).
 
 ### Calidad y documentación
 - [x] Documentación de endpoints, payloads y códigos de error en [api-v1.md](./api-v1.md).
 - [x] Contrato de integración WhatsApp Cloud API + n8n en [whatsapp-n8n-contract.md](./whatsapp-n8n-contract.md).
-- [ ] Ejecutar verificación final en entorno con Node 26 / Docker:
+- [x] Ejecutar verificación final en entorno con Node 26 / Docker:
   ```bash
   cd finanzas/api
   npm run typecheck
