@@ -41,7 +41,7 @@ export interface TransactionModalProps {
 const TX_TYPE_TABS = [
   { id: 'expense' as const, label: 'Gasto', icon: ArrowUpRight, active: 'bg-rose-600 text-white shadow-sm' },
   { id: 'income' as const, label: 'Ingreso', icon: ArrowDownLeft, active: 'bg-emerald-600 text-white shadow-sm' },
-  { id: 'transfer' as const, label: 'Transf.', icon: ArrowLeftRight, active: 'bg-blue-600 text-white shadow-sm' },
+  { id: 'transfer' as const, label: 'Transferencia', icon: ArrowLeftRight, active: 'bg-blue-600 text-white shadow-sm' },
 ];
 
 export function TransactionModal({
@@ -271,13 +271,13 @@ export function TransactionModal({
                 disabled={isEditing && !active}
                 onClick={() => handleTypeChange(item.id)}
                 className={cn(
-                  'flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 text-xs font-semibold transition-colors',
+                  'flex items-center justify-center gap-1 rounded-lg px-1.5 py-2 text-[11px] font-semibold transition-colors sm:gap-1.5 sm:px-2 sm:text-xs',
                   active
                     ? item.active
                     : 'text-gray-600 hover:text-gray-900 disabled:opacity-40 dark:text-gray-300 dark:hover:text-white',
                 )}
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                <Icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
                 <span>{item.label}</span>
               </button>
             );
