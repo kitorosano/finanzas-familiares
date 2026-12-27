@@ -51,3 +51,22 @@
 .bottom-safe-nav {
   bottom: calc(4.5rem + env(safe-area-inset-bottom, 0px));
 }
+
+@keyframes fab-context-pop {
+  0% {
+    opacity: 0.6;
+    transform: rotate(-18deg) scale(0.86);
+  }
+  60% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: rotate(0deg) scale(1);
+  }
+}
+
+.animate-fab-pop {
+  animation: fab-context-pop 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}

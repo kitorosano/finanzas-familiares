@@ -185,6 +185,12 @@ const EXCHANGE_RATE_QUERIES = {
     RETURNING
       ${EXCHANGE_RATE_RETURNING_COLUMNS}
   `,
+
+  deleteById: `
+    DELETE FROM exchange_rates
+    WHERE id = $1
+    RETURNING id::text AS id
+  `,
 } as const;
 
 export async function getExchangeRateToBase(
@@ -318,4 +324,16 @@ export async function updateExchangeRate(
   );
 
   return result.rows[0];
+}
+
+export async function deleteExchangeRate(
+  client: PoolClient,
+  exchangeRateId: string,
+): Promise<boolean> {
+  const result = await client.query<{ id: string }>(
+    EXCHANGE_RATE_QUERIES.deleteById,
+    [exchangeRateId],
+  );
+
+  return (result.rowCount ?? 0) > 0;
 }

@@ -1,65 +1,236 @@
-import type { MoreSection, NavTab } from '../types/models';
+import type { ComponentType } from 'react';
+import {
+  ArrowLeftRight,
+  Calculator,
+  Coins,
+  CreditCard,
+  Palette,
+  PiggyBank,
+  Repeat,
+  Settings,
+  ShieldCheck,
+  Tag,
+  Target,
+  TrendingUp,
+  Wallet,
+} from 'lucide-react';
+import type { AppSection, PinnableSection } from '../types/models';
 
-const TAB_PATHS: Record<NavTab, string> = {
-  dashboard: '/',
-  transactions: '/movimientos',
-  accounts: '/cuentas',
-  more: '/mas',
-};
-
-const MORE_SECTION_SLUGS: Record<MoreSection, string> = {
-  'available-balance': 'disponible',
-  'credit-cards': 'tarjetas',
-  budgets: 'presupuestos',
-  'savings-goals': 'objetivos',
-  recurring: 'recurrentes',
-  categories: 'categorias',
-  rates: 'cotizaciones',
-  audit: 'auditoria',
-  household: 'hogar',
-};
-
-const SLUG_TO_MORE_SECTION: Record<string, MoreSection> = Object.fromEntries(
-  Object.entries(MORE_SECTION_SLUGS).map(([section, slug]) => [
-    slug,
-    section as MoreSection,
-  ]),
-) as Record<string, MoreSection>;
-
-export interface ParsedRoute {
-  tab: NavTab;
-  section: MoreSection | null;
+export interface SectionMeta {
+  id: PinnableSection;
+  title: string;
+  shortLabel: string;
+  subtitle: string;
+  icon: ComponentType<{ className?: string }>;
+  badgeClass: string;
+  path: string;
 }
 
-export function parseRoute(pathname: string): ParsedRoute {
+export const SECTION_ORDER: PinnableSection[] = [
+  'historics',
+  'transactions',
+  'accounts',
+  'available-balance',
+  'credit-cards',
+  'budgets',
+  'savings-goals',
+  'recurring',
+  'categories',
+  'rates',
+  'audit',
+  'household',
+  'appearance',
+];
+
+export const SECTION_REGISTRY: Record<PinnableSection, SectionMeta> = {
+  historics: {
+    id: 'historics',
+    title: 'Históricos',
+    shortLabel: 'Históricos',
+    subtitle: 'Evolución y comparativas',
+    icon: TrendingUp,
+    badgeClass:
+      'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400',
+    path: '/historicos',
+  },
+  transactions: {
+    id: 'transactions',
+    title: 'Movimientos',
+    shortLabel: 'Movs.',
+    subtitle: 'Ingresos, gastos y transferencias',
+    icon: ArrowLeftRight,
+    badgeClass:
+      'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400',
+    path: '/movimientos',
+  },
+  accounts: {
+    id: 'accounts',
+    title: 'Cuentas',
+    shortLabel: 'Cuentas',
+    subtitle: 'Saldos y tarjetas',
+    icon: Wallet,
+    badgeClass:
+      'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400',
+    path: '/cuentas',
+  },
+  'available-balance': {
+    id: 'available-balance',
+    title: 'Liquidez',
+    shortLabel: 'Liquidez',
+    subtitle: 'Disponible real y simulador',
+    icon: Calculator,
+    badgeClass:
+      'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400',
+    path: '/liquidez',
+  },
+  'credit-cards': {
+    id: 'credit-cards',
+    title: 'Tarjetas',
+    shortLabel: 'Tarjetas',
+    subtitle: 'Estados y pagos',
+    icon: CreditCard,
+    badgeClass:
+      'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400',
+    path: '/mas/tarjetas',
+  },
+  budgets: {
+    id: 'budgets',
+    title: 'Presupuestos',
+    shortLabel: 'Presup.',
+    subtitle: 'Límites por categoría',
+    icon: Target,
+    badgeClass:
+      'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
+    path: '/mas/presupuestos',
+  },
+  'savings-goals': {
+    id: 'savings-goals',
+    title: 'Objetivos',
+    shortLabel: 'Objetivos',
+    subtitle: 'Metas y aportes',
+    icon: PiggyBank,
+    badgeClass:
+      'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400',
+    path: '/mas/objetivos',
+  },
+  recurring: {
+    id: 'recurring',
+    title: 'Recurrentes',
+    shortLabel: 'Recurr.',
+    subtitle: 'Gastos e ingresos fijos',
+    icon: Repeat,
+    badgeClass:
+      'bg-violet-50 text-violet-600 dark:bg-violet-900/30 dark:text-violet-400',
+    path: '/mas/recurrentes',
+  },
+  categories: {
+    id: 'categories',
+    title: 'Categorías',
+    shortLabel: 'Categ.',
+    subtitle: 'Ingresos, gastos y etiquetas',
+    icon: Tag,
+    badgeClass:
+      'bg-sky-50 text-sky-600 dark:bg-sky-900/30 dark:text-sky-400',
+    path: '/mas/categorias',
+  },
+  rates: {
+    id: 'rates',
+    title: 'Cotizaciones',
+    shortLabel: 'Cotiz.',
+    subtitle: 'Tipos de cambio',
+    icon: Coins,
+    badgeClass:
+      'bg-cyan-50 text-cyan-600 dark:bg-cyan-900/30 dark:text-cyan-400',
+    path: '/mas/cotizaciones',
+  },
+  audit: {
+    id: 'audit',
+    title: 'Auditoría',
+    shortLabel: 'Auditoría',
+    subtitle: 'Historial de cambios',
+    icon: ShieldCheck,
+    badgeClass:
+      'bg-slate-100 text-slate-600 dark:bg-slate-700/60 dark:text-slate-300',
+    path: '/mas/auditoria',
+  },
+  household: {
+    id: 'household',
+    title: 'Hogar',
+    shortLabel: 'Hogar',
+    subtitle: 'Miembros, alertas y clave',
+    icon: Settings,
+    badgeClass:
+      'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400',
+    path: '/mas/hogar',
+  },
+  appearance: {
+    id: 'appearance',
+    title: 'Apariencia',
+    shortLabel: 'Tema',
+    subtitle: 'Tema y barra inferior',
+    icon: Palette,
+    badgeClass:
+      'bg-fuchsia-50 text-fuchsia-600 dark:bg-fuchsia-900/30 dark:text-fuchsia-400',
+    path: '/mas/apariencia',
+  },
+};
+
+export function isPinnableSection(value: string): value is PinnableSection {
+  return value in SECTION_REGISTRY;
+}
+
+const SLUG_TO_SECTION: Record<string, PinnableSection> = {
+  historicos: 'historics',
+  movimientos: 'transactions',
+  cuentas: 'accounts',
+  liquidez: 'available-balance',
+  disponible: 'available-balance',
+  tarjetas: 'credit-cards',
+  presupuestos: 'budgets',
+  objetivos: 'savings-goals',
+  recurrentes: 'recurring',
+  categorias: 'categories',
+  cotizaciones: 'rates',
+  auditoria: 'audit',
+  hogar: 'household',
+  apariencia: 'appearance',
+};
+
+export function parseRoute(pathname: string): AppSection {
   const clean = pathname.replace(/\/+$/, '') || '/';
 
   if (clean === '/' || clean === '/inicio') {
-    return { tab: 'dashboard', section: null };
-  }
-  if (clean === '/movimientos') {
-    return { tab: 'transactions', section: null };
-  }
-  if (clean === '/cuentas') {
-    return { tab: 'accounts', section: null };
+    return 'dashboard';
   }
   if (clean === '/mas') {
-    return { tab: 'more', section: null };
+    return 'more';
+  }
+  if (clean === '/historicos') {
+    return 'historics';
+  }
+  if (clean === '/movimientos') {
+    return 'transactions';
+  }
+  if (clean === '/cuentas') {
+    return 'accounts';
+  }
+  if (clean === '/liquidez') {
+    return 'available-balance';
   }
   if (clean.startsWith('/mas/')) {
     const slug = clean.slice('/mas/'.length).split('/')[0];
-    return { tab: 'more', section: SLUG_TO_MORE_SECTION[slug] ?? null };
+    return SLUG_TO_SECTION[slug] ?? 'more';
   }
 
-  return { tab: 'dashboard', section: null };
+  return 'dashboard';
 }
 
-export function buildPath(
-  tab: NavTab,
-  section?: MoreSection | null,
-): string {
-  if (tab === 'more' && section) {
-    return `/mas/${MORE_SECTION_SLUGS[section]}`;
+export function buildPath(section: AppSection): string {
+  if (section === 'dashboard') {
+    return '/';
   }
-  return TAB_PATHS[tab];
+  if (section === 'more') {
+    return '/mas';
+  }
+  return SECTION_REGISTRY[section].path;
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Eye, EyeOff, Plus, Wallet } from 'lucide-react';
 import { AccountCard } from '../components/accounts/AccountCard';
 import { AccountFormModal } from '../components/accounts/AccountFormModal';
@@ -14,12 +14,14 @@ export interface AccountsPageProps {
   refreshKey: number;
   members: HouseholdMember[];
   onChanged: () => void;
+  createTrigger?: number;
 }
 
 export default function AccountsPage({
   refreshKey,
   members,
   onChanged,
+  createTrigger,
 }: AccountsPageProps) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [showInactive, setShowInactive] = useState(false);
@@ -28,6 +30,19 @@ export default function AccountsPage({
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
+  const lastTriggerRef = useRef(createTrigger ?? 0);
+
+  useEffect(() => {
+    if (
+      createTrigger &&
+      createTrigger > 0 &&
+      createTrigger !== lastTriggerRef.current
+    ) {
+      lastTriggerRef.current = createTrigger;
+      setEditing(null);
+      setModalOpen(true);
+    }
+  }, [createTrigger]);
 
   const loadAccounts = useCallback(async () => {
     setLoading(true);

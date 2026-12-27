@@ -19,9 +19,12 @@ export function AccountCard({ account: acc, onEdit }: AccountCardProps) {
   return (
     <button
       type="button"
-      onClick={() => onEdit(acc)}
+      onClick={(e) => {
+        e.currentTarget.blur();
+        onEdit(acc);
+      }}
       className={cn(
-        'group flex min-h-[152px] w-full flex-col justify-between gap-2.5 rounded-2xl border border-gray-200 bg-white p-3.5 text-left shadow-sm transition-all hover:border-blue-300 hover:shadow-md active:scale-[0.99] dark:border-gray-700 dark:bg-gray-800 dark:hover:border-blue-600',
+        'group flex min-h-[152px] w-full flex-col justify-between gap-2.5 rounded-2xl border border-gray-200 bg-white p-3.5 text-left shadow-sm transition-all hover:border-blue-300 hover:shadow-md focus:outline-none focus-visible:ring-2 focus-visible:ring-blue-500/40 active:scale-[0.99] dark:border-gray-700 dark:bg-gray-800 dark:hover:border-blue-600',
         !acc.isActive && 'opacity-60',
       )}
     >

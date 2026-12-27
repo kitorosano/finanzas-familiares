@@ -1,17 +1,6 @@
-import type { ComponentType } from 'react';
-import {
-  ArrowLeft,
-  Calculator,
-  Coins,
-  CreditCard,
-  PiggyBank,
-  RefreshCw,
-  Repeat,
-  Settings,
-  ShieldCheck,
-  Tag as TagIcon,
-  Target,
-} from 'lucide-react';
+import { useMemo } from 'react';
+import { ArrowLeft, Tag as TagIcon } from 'lucide-react';
+import { AppearanceSection } from '../components/appearance/AppearanceSection';
 import { AuditSection } from '../components/audit/AuditSection';
 import { AvailableBalanceSection } from '../components/available-balance/AvailableBalanceSection';
 import { BudgetsSection } from '../components/budgets/BudgetsSection';
@@ -21,112 +10,37 @@ import { HouseholdSection } from '../components/household/HouseholdSection';
 import { ExchangeRatesSection } from '../components/rates/ExchangeRatesSection';
 import { RecurringSection } from '../components/recurring/RecurringSection';
 import { SavingsGoalsSection } from '../components/savings-goals/SavingsGoalsSection';
-import { IconButton } from '../components/ui/IconButton';
+import { usePreferences } from '../context/PreferencesContext';
 import { cn } from '../lib/format';
+import { SECTION_ORDER, SECTION_REGISTRY } from '../lib/navigation';
 import type {
   Account,
   Category,
   CurrencyCode,
   HouseholdMember,
-  MoreSection,
+  PinnableSection,
   Tag,
+  Transaction,
 } from '../types/models';
+import AccountsPage from './AccountsPage';
+import HistoricsPage from './HistoricsPage';
+import TransactionsPage from './TransactionsPage';
 
 export interface MorePageProps {
-  section: MoreSection | null;
-  onSectionChange: (section: MoreSection | null) => void;
+  section: PinnableSection | null;
+  onSectionChange: (section: PinnableSection | null) => void;
   accounts: Account[];
   categories: Category[];
   tags: Tag[];
   members: HouseholdMember[];
   baseCurrencyCode: CurrencyCode;
   refreshKey: number;
-  refreshing?: boolean;
   onChanged: () => void;
+  onEditTransaction: (tx: Transaction) => void;
+  createTriggerSection?: PinnableSection | null;
+  createTriggerSeq?: number;
+  hideBackHeader?: boolean;
 }
-
-interface HubItem {
-  id: MoreSection;
-  title: string;
-  subtitle: string;
-  icon: ComponentType<{ className?: string }>;
-  badgeClass: string;
-}
-
-const HUB_ITEMS: HubItem[] = [
-  {
-    id: 'available-balance',
-    title: 'Disponible real',
-    subtitle: 'Dinero libre y simulador',
-    icon: Calculator,
-    badgeClass:
-      'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400',
-  },
-  {
-    id: 'credit-cards',
-    title: 'Tarjetas',
-    subtitle: 'Estados y pagos',
-    icon: CreditCard,
-    badgeClass:
-      'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400',
-  },
-  {
-    id: 'budgets',
-    title: 'Presupuestos',
-    subtitle: 'Límites por categoría',
-    icon: Target,
-    badgeClass:
-      'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
-  },
-  {
-    id: 'savings-goals',
-    title: 'Objetivos',
-    subtitle: 'Metas y aportes',
-    icon: PiggyBank,
-    badgeClass:
-      'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400',
-  },
-  {
-    id: 'recurring',
-    title: 'Recurrentes',
-    subtitle: 'Gastos e ingresos fijos',
-    icon: Repeat,
-    badgeClass:
-      'bg-violet-50 text-violet-600 dark:bg-violet-900/30 dark:text-violet-400',
-  },
-  {
-    id: 'categories',
-    title: 'Categorías',
-    subtitle: 'Ingresos, gastos y etiquetas',
-    icon: TagIcon,
-    badgeClass:
-      'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400',
-  },
-  {
-    id: 'rates',
-    title: 'Cotizaciones',
-    subtitle: 'Tipos de cambio',
-    icon: Coins,
-    badgeClass:
-      'bg-cyan-50 text-cyan-600 dark:bg-cyan-900/30 dark:text-cyan-400',
-  },
-  {
-    id: 'audit',
-    title: 'Auditoría',
-    subtitle: 'Historial de cambios',
-    icon: ShieldCheck,
-    badgeClass:
-      'bg-slate-100 text-slate-600 dark:bg-slate-700/60 dark:text-slate-300',
-  },
-  {
-    id: 'household',
-    title: 'Hogar',
-    subtitle: 'Miembros, alertas y clave',
-    icon: Settings,
-    badgeClass:
-      'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400',
-  },
-];
 
 export default function MorePage({
   section,
@@ -137,28 +51,27 @@ export default function MorePage({
   members,
   baseCurrencyCode,
   refreshKey,
-  refreshing = false,
   onChanged,
+  onEditTransaction,
+  createTriggerSection = null,
+  createTriggerSeq = 0,
+  hideBackHeader = false,
 }: MorePageProps) {
+  const { bottomNavSlots } = usePreferences();
+
+  const hubItems = useMemo(
+    () =>
+      SECTION_ORDER.filter((id) => !bottomNavSlots.includes(id)).map(
+        (id) => SECTION_REGISTRY[id],
+      ),
+    [bottomNavSlots],
+  );
+
   if (section === null) {
     return (
       <div className="space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <h1 className="text-base font-semibold text-gray-900 dark:text-white">
-            Más opciones
-          </h1>
-          <IconButton
-            label="Actualizar datos"
-            variant="outline"
-            size="md"
-            onClick={onChanged}
-          >
-            <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
-          </IconButton>
-        </div>
-
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-          {HUB_ITEMS.map((item) => {
+          {hubItems.map((item) => {
             const Icon = item.icon;
             return (
               <button
@@ -191,40 +104,65 @@ export default function MorePage({
     );
   }
 
-  const currentMeta = HUB_ITEMS.find((i) => i.id === section);
+  const currentMeta = SECTION_REGISTRY[section];
   const CurrentIcon = currentMeta?.icon ?? TagIcon;
+  const triggerFor = (target: PinnableSection) =>
+    createTriggerSection === target ? createTriggerSeq : 0;
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2.5">
-        <button
-          type="button"
-          onClick={() => onSectionChange(null)}
-          aria-label="Volver a Más"
-          title="Volver a Más"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-sm hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
-        >
-          <ArrowLeft className="h-4 w-4" />
-        </button>
-        <div className="flex min-w-0 items-center gap-2">
-          <span
-            className={cn(
-              'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
-              currentMeta?.badgeClass,
-            )}
+      {!hideBackHeader && (
+        <div className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => onSectionChange(null)}
+            aria-label="Volver a Más"
+            title="Volver a Más"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-sm hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
           >
-            <CurrentIcon className="h-4 w-4" />
-          </span>
-          <h1 className="truncate text-base font-semibold text-gray-900 dark:text-white">
-            {currentMeta?.title ?? section}
-          </h1>
+            <ArrowLeft className="h-4 w-4" />
+          </button>
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className={cn(
+                'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
+                currentMeta?.badgeClass,
+              )}
+            >
+              <CurrentIcon className="h-4 w-4" />
+            </span>
+            <h1 className="truncate text-base font-semibold text-gray-900 dark:text-white">
+              {currentMeta?.title ?? section}
+            </h1>
+          </div>
         </div>
-      </div>
+      )}
 
+      {section === 'historics' && (
+        <HistoricsPage
+          refreshKey={refreshKey}
+          onManageRates={() => onSectionChange('rates')}
+        />
+      )}
+      {section === 'transactions' && (
+        <TransactionsPage
+          refreshKey={refreshKey}
+          onEdit={onEditTransaction}
+          onChanged={onChanged}
+        />
+      )}
+      {section === 'accounts' && (
+        <AccountsPage
+          refreshKey={refreshKey}
+          members={members}
+          onChanged={onChanged}
+          createTrigger={triggerFor('accounts')}
+        />
+      )}
       {section === 'available-balance' && (
         <AvailableBalanceSection
           refreshKey={refreshKey}
-          onNavigateSection={onSectionChange}
+          onNavigateSection={(target) => onSectionChange(target)}
         />
       )}
       {section === 'credit-cards' && (
@@ -242,6 +180,7 @@ export default function MorePage({
           baseCurrencyCode={baseCurrencyCode}
           refreshKey={refreshKey}
           onChanged={onChanged}
+          createTrigger={triggerFor('budgets')}
         />
       )}
       {section === 'savings-goals' && (
@@ -250,6 +189,7 @@ export default function MorePage({
           baseCurrencyCode={baseCurrencyCode}
           refreshKey={refreshKey}
           onChanged={onChanged}
+          createTrigger={triggerFor('savings-goals')}
         />
       )}
       {section === 'recurring' && (
@@ -258,6 +198,7 @@ export default function MorePage({
           categories={categories}
           refreshKey={refreshKey}
           onChanged={onChanged}
+          createTrigger={triggerFor('recurring')}
         />
       )}
       {section === 'categories' && (
@@ -265,15 +206,21 @@ export default function MorePage({
           tags={tags}
           refreshKey={refreshKey}
           onChanged={onChanged}
+          createTrigger={triggerFor('categories')}
         />
       )}
       {section === 'rates' && (
-        <ExchangeRatesSection refreshKey={refreshKey} onChanged={onChanged} />
+        <ExchangeRatesSection
+          refreshKey={refreshKey}
+          onChanged={onChanged}
+          createTrigger={triggerFor('rates')}
+        />
       )}
       {section === 'audit' && <AuditSection refreshKey={refreshKey} />}
       {section === 'household' && (
         <HouseholdSection refreshKey={refreshKey} onChanged={onChanged} />
       )}
+      {section === 'appearance' && <AppearanceSection />}
     </div>
   );
 }

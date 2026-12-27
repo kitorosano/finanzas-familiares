@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { History, Pencil, PiggyBank, Plus } from 'lucide-react';
 import { api } from '../../lib/api';
 import { SAVINGS_GOAL_STATUS_META } from '../../lib/constants';
@@ -23,6 +23,7 @@ export interface SavingsGoalsSectionProps {
   baseCurrencyCode: CurrencyCode;
   refreshKey: number;
   onChanged: () => void;
+  createTrigger?: number;
 }
 
 const STATUS_FILTERS: Array<{ id: 'all' | SavingsGoalStatus; label: string }> = [
@@ -38,6 +39,7 @@ export function SavingsGoalsSection({
   baseCurrencyCode,
   refreshKey,
   onChanged,
+  createTrigger,
 }: SavingsGoalsSectionProps) {
   const [statusFilter, setStatusFilter] = useState<'all' | SavingsGoalStatus>('active');
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
@@ -48,6 +50,19 @@ export function SavingsGoalsSection({
   const [editingGoal, setEditingGoal] = useState<SavingsGoal | null>(null);
   const [contribGoal, setContribGoal] = useState<SavingsGoal | null>(null);
   const [historyGoal, setHistoryGoal] = useState<SavingsGoal | null>(null);
+  const lastTriggerRef = useRef(createTrigger ?? 0);
+
+  useEffect(() => {
+    if (
+      createTrigger &&
+      createTrigger > 0 &&
+      createTrigger !== lastTriggerRef.current
+    ) {
+      lastTriggerRef.current = createTrigger;
+      setEditingGoal(null);
+      setFormOpen(true);
+    }
+  }, [createTrigger]);
 
   const loadGoals = useCallback(async () => {
     setLoading(true);

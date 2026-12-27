@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Eye,
@@ -31,6 +31,7 @@ export interface RecurringSectionProps {
   categories: Category[];
   refreshKey: number;
   onChanged: () => void;
+  createTrigger?: number;
 }
 
 export function RecurringSection({
@@ -38,6 +39,7 @@ export function RecurringSection({
   categories,
   refreshKey,
   onChanged,
+  createTrigger,
 }: RecurringSectionProps) {
   const [items, setItems] = useState<RecurringTransaction[]>([]);
   const [includeInactive, setIncludeInactive] = useState(false);
@@ -51,6 +53,19 @@ export function RecurringSection({
   const [editingItem, setEditingItem] = useState<RecurringTransaction | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [historyItem, setHistoryItem] = useState<RecurringTransaction | null>(null);
+  const lastTriggerRef = useRef(createTrigger ?? 0);
+
+  useEffect(() => {
+    if (
+      createTrigger &&
+      createTrigger > 0 &&
+      createTrigger !== lastTriggerRef.current
+    ) {
+      lastTriggerRef.current = createTrigger;
+      setEditingItem(null);
+      setFormOpen(true);
+    }
+  }, [createTrigger]);
 
   const loadItems = useCallback(async () => {
     setLoading(true);

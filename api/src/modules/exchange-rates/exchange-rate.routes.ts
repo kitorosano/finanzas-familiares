@@ -11,6 +11,7 @@ import {
 
 import {
   createExchangeRate,
+  deleteExchangeRate,
   getExchangeRateById,
   listExchangeRates,
   updateExchangeRate,
@@ -108,6 +109,26 @@ export const exchangeRateRoutes: FastifyPluginAsync = async (app) => {
           request.body,
         ),
       };
+    },
+  );
+
+  // =======================================================
+  // DELETE /exchange-rates/:exchangeRateId
+  // Eliminar una cotización histórica
+  // =======================================================
+
+  app.delete<{ Params: ExchangeRateParams }>(
+    '/:exchangeRateId',
+    {
+      preHandler: [app.authenticate],
+      schema: EXCHANGE_RATE_DETAIL_SCHEMA,
+    },
+    async (request, reply) => {
+      const scope = getHouseholdScope(request);
+
+      await deleteExchangeRate(scope, request.params.exchangeRateId);
+
+      return reply.code(204).send();
     },
   );
 };

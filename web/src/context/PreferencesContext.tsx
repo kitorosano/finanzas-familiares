@@ -8,11 +8,22 @@ import {
   type ReactNode,
 } from 'react';
 import { setPrivacyMasked } from '../lib/format';
+import { isPinnableSection } from '../lib/navigation';
+import type { PinnableSection } from '../types/models';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
+export type BottomNavSlots = [PinnableSection, PinnableSection, PinnableSection];
+
+export const DEFAULT_BOTTOM_NAV_SLOTS: BottomNavSlots = [
+  'historics',
+  'transactions',
+  'accounts',
+];
+
 const THEME_STORAGE_KEY = 'finanzas:theme';
 const PRIVACY_STORAGE_KEY = 'finanzas:privacy';
+const NAV_SLOTS_STORAGE_KEY = 'finanzas:nav-slots';
 const LIGHT_THEME_COLOR = '#ffffff';
 const DARK_THEME_COLOR = '#102a41';
 
@@ -24,6 +35,9 @@ export interface PreferencesContextValue {
   privacyMode: boolean;
   setPrivacyMode: (masked: boolean) => void;
   togglePrivacyMode: () => void;
+  bottomNavSlots: BottomNavSlots;
+  setBottomNavSlot: (index: 0 | 1 | 2, section: PinnableSection) => void;
+  resetBottomNavSlots: () => void;
 }
 
 const PreferencesContext = createContext<PreferencesContextValue | null>(null);
@@ -63,6 +77,29 @@ function readStoredPrivacyMode(): boolean {
   return masked;
 }
 
+function readStoredBottomNavSlots(): BottomNavSlots {
+  try {
+    const raw = window.localStorage.getItem(NAV_SLOTS_STORAGE_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (
+        Array.isArray(parsed) &&
+        parsed.length === 3 &&
+        parsed.every(
+          (item): item is PinnableSection =>
+            typeof item === 'string' && isPinnableSection(item),
+        ) &&
+        new Set(parsed).size === 3
+      ) {
+        return [parsed[0], parsed[1], parsed[2]];
+      }
+    }
+  } catch {
+    // Ignore storage or JSON errors
+  }
+  return [...DEFAULT_BOTTOM_NAV_SLOTS] as BottomNavSlots;
+}
+
 function applyDocumentTheme(resolved: 'light' | 'dark'): void {
   if (typeof document === 'undefined') return;
   const isDark = resolved === 'dark';
@@ -78,6 +115,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [systemDark, setSystemDark] = useState<boolean>(readSystemPrefersDark);
   const [privacyMode, setPrivacyModeState] = useState<boolean>(
     readStoredPrivacyMode,
+  );
+  const [bottomNavSlots, setBottomNavSlotsState] = useState<BottomNavSlots>(
+    readStoredBottomNavSlots,
   );
 
   // Keep formatMoney's module flag synchronously in sync before children render
@@ -153,6 +193,39 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  const setBottomNavSlot = useCallback(
+    (index: 0 | 1 | 2, section: PinnableSection) => {
+      if (!isPinnableSection(section)) return;
+      setBottomNavSlotsState((prev) => {
+        if (prev[index] === section) return prev;
+        const next: BottomNavSlots = [...prev] as BottomNavSlots;
+        const existingIndex = next.indexOf(section);
+        if (existingIndex !== -1) {
+          // Swap automatically if the section is already pinned in another slot
+          next[existingIndex] = prev[index];
+        }
+        next[index] = section;
+        try {
+          window.localStorage.setItem(NAV_SLOTS_STORAGE_KEY, JSON.stringify(next));
+        } catch {
+          // Ignore storage errors
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
+  const resetBottomNavSlots = useCallback(() => {
+    const next: BottomNavSlots = [...DEFAULT_BOTTOM_NAV_SLOTS] as BottomNavSlots;
+    setBottomNavSlotsState(next);
+    try {
+      window.localStorage.setItem(NAV_SLOTS_STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Ignore storage errors
+    }
+  }, []);
+
   const value = useMemo<PreferencesContextValue>(
     () => ({
       themeMode,
@@ -162,6 +235,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       privacyMode,
       setPrivacyMode,
       togglePrivacyMode,
+      bottomNavSlots,
+      setBottomNavSlot,
+      resetBottomNavSlots,
     }),
     [
       themeMode,
@@ -171,6 +247,9 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       privacyMode,
       setPrivacyMode,
       togglePrivacyMode,
+      bottomNavSlots,
+      setBottomNavSlot,
+      resetBottomNavSlots,
     ],
   );
 

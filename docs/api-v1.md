@@ -356,6 +356,7 @@ Acepta dos variantes mutuamente excluyentes (`oneOf`):
 | `GET` | `/exchange-rates/:exchangeRateId` | `exchangeRateId` | — | `200 { "data": {...} }` |
 | `POST` | `/exchange-rates` | — | **`fromCurrencyCode`**, **`toCurrencyCode`**, **`effectiveDate`**, **`rate`** (> 0), **`source`**, `notes` | `201 { "data": {...} }` |
 | `PATCH` | `/exchange-rates/:exchangeRateId` | `exchangeRateId` | Al menos 1 campo: `fromCurrencyCode`, `toCurrencyCode`, `effectiveDate`, `rate`, `source`, `notes` | `200 { "data": {...} }` |
+| `DELETE` | `/exchange-rates/:exchangeRateId` | `exchangeRateId` (UUID) | — | `204` (sin contenido; `404 EXCHANGE_RATE_NOT_FOUND` si no existe; registra auditoría `delete`) |
 
 ---
 
@@ -367,7 +368,7 @@ Acepta dos variantes mutuamente excluyentes (`oneOf`):
 | `GET` | `/dashboard/available-balance` | — | `200 { "data": {...} }` (saldo disponible real descontando tarjetas por pagar y gastos recurrentes restantes del mes) |
 | `GET` | `/dashboard/trends` | `months` (int `3..12`, default `6`) | `200 { "data": {...} }` (flujo mensual histórico, evolución del patrimonio neto y comparativa de gastos por categoría mes actual vs anterior) |
 | `GET` | `/dashboard/alerts` | `cardDueDays` (`0..30`), `warningPct` (`1..100`), `criticalPct` (`1..500`) — todos opcionales | `200 { "data": {...} }` (alertas de vencimientos de tarjetas y ejecución de presupuestos según umbrales del hogar o overrides) |
-| `GET` | `/audit` | `limit`, `cursor`, `action`, `entityName` | `200` (listado paginado por cursor) |
+| `GET` | `/audit` | `limit`, `cursor`, `action`, `entityName`, `createdFrom` (`date`), `createdTo` (`date`) | `200` (listado paginado por cursor; filtros de fecha evaluados en la zona horaria del hogar) |
 
 ### `GET /dashboard/available-balance`
 - **Auth:** Bearer JWT (sin parámetros requeridos).

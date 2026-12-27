@@ -44,6 +44,14 @@ export const AUDIT_LIST_SCHEMA = {
         maxLength: AUDIT_ENTITY_NAME_MAX_LENGTH,
         pattern: AUDIT_ENTITY_NAME_PATTERN,
       },
+      createdFrom: {
+        type: 'string',
+        format: 'date',
+      },
+      createdTo: {
+        type: 'string',
+        format: 'date',
+      },
     },
   },
 } satisfies FastifySchema;

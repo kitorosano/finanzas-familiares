@@ -1,59 +1,136 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Loader2 } from 'lucide-react';
-import { AppShell, type NavTab } from './components/AppShell';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Coins,
+  Loader2,
+  PiggyBank,
+  Plus,
+  Repeat,
+  Tag as TagIcon,
+  Target,
+  Wallet,
+} from 'lucide-react';
+import {
+  AppShell,
+  type FabActionConfig,
+  type NavTab,
+} from './components/AppShell';
 import { TransactionModal } from './components/TransactionModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { PreferencesProvider, usePreferences } from './context/PreferencesContext';
 import {
   api,
   type Account,
+  type AppSection,
   type Category,
   type HouseholdMember,
-  type MoreSection,
+  type PinnableSection,
   type Tag,
   type Transaction,
 } from './lib/api';
 import { buildPath, parseRoute } from './lib/navigation';
-import AccountsPage from './pages/AccountsPage';
 import DashboardPage from './pages/DashboardPage';
 import LoginPage from './pages/LoginPage';
 import MorePage from './pages/MorePage';
-import TransactionsPage from './pages/TransactionsPage';
+
+const DEFAULT_FAB_ACTION: FabActionConfig = {
+  contextKey: 'default',
+  label: 'Nuevo movimiento',
+  colorClass: 'bg-blue-600 shadow-blue-600/30 hover:bg-blue-700',
+  icon: Plus,
+  isDefault: true,
+};
+
+const CONTEXTUAL_FAB_ACTIONS: Partial<Record<PinnableSection, FabActionConfig>> = {
+  accounts: {
+    contextKey: 'accounts',
+    label: 'Nueva cuenta',
+    colorClass: 'bg-indigo-600 shadow-indigo-600/30 hover:bg-indigo-700',
+    icon: Wallet,
+  },
+  budgets: {
+    contextKey: 'budgets',
+    label: 'Nuevo presupuesto',
+    colorClass: 'bg-amber-500 shadow-amber-500/30 hover:bg-amber-600',
+    icon: Target,
+  },
+  'savings-goals': {
+    contextKey: 'savings-goals',
+    label: 'Nuevo objetivo',
+    colorClass: 'bg-emerald-600 shadow-emerald-600/30 hover:bg-emerald-700',
+    icon: PiggyBank,
+  },
+  recurring: {
+    contextKey: 'recurring',
+    label: 'Nuevo recurrente',
+    colorClass: 'bg-violet-600 shadow-violet-600/30 hover:bg-violet-700',
+    icon: Repeat,
+  },
+  categories: {
+    contextKey: 'categories',
+    label: 'Nueva categoría',
+    colorClass: 'bg-sky-600 shadow-sky-600/30 hover:bg-sky-700',
+    icon: TagIcon,
+  },
+  rates: {
+    contextKey: 'rates',
+    label: 'Nueva cotización',
+    colorClass: 'bg-cyan-600 shadow-cyan-600/30 hover:bg-cyan-700',
+    icon: Coins,
+  },
+};
 
 function AuthenticatedApp() {
   const { household } = useAuth();
-  const { privacyMode } = usePreferences();
+  const { privacyMode, bottomNavSlots } = usePreferences();
   void privacyMode;
-  const [route, setRoute] = useState(() => parseRoute(window.location.pathname));
-  const activeTab = route.tab;
-  const moreSection = route.section;
+
+  const [activeSection, setActiveSection] = useState<AppSection>(() =>
+    parseRoute(window.location.pathname),
+  );
   const [refreshKey, setRefreshKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
+  const [fabCreateSignal, setFabCreateSignal] = useState<{
+    section: PinnableSection | null;
+    seq: number;
+  }>({ section: null, seq: 0 });
+
   useEffect(() => {
     const onPopState = () => {
-      setRoute(parseRoute(window.location.pathname));
+      setActiveSection(parseRoute(window.location.pathname));
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
-  const handleNavigate = useCallback((tab: NavTab, section?: MoreSection) => {
-    const nextSection = tab === 'more' ? (section ?? null) : null;
-    const nextPath = buildPath(tab, nextSection);
-    if (nextPath !== window.location.pathname) {
-      window.history.pushState(null, '', nextPath);
-    }
-    setRoute({ tab, section: nextSection });
+  const triggerRefresh = useCallback(() => {
+    setRefreshing(true);
+    setRefreshKey((k) => k + 1);
+    window.setTimeout(() => setRefreshing(false), 450);
   }, []);
 
-  const handleMoreSectionChange = useCallback((section: MoreSection | null) => {
-    const nextPath = buildPath('more', section);
+  const handleNavigateSection = useCallback((section: AppSection) => {
+    const nextPath = buildPath(section);
     if (nextPath !== window.location.pathname) {
       window.history.pushState(null, '', nextPath);
     }
-    setRoute({ tab: 'more', section });
+    setActiveSection(section);
   }, []);
+
+  const handleNavTabClick = useCallback(
+    (tabId: NavTab) => {
+      handleNavigateSection(tabId);
+      triggerRefresh();
+    },
+    [handleNavigateSection, triggerRefresh],
+  );
+
+  const handleMoreSectionChange = useCallback(
+    (section: PinnableSection | null) => {
+      handleNavigateSection(section ?? 'more');
+    },
+    [handleNavigateSection],
+  );
 
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -86,12 +163,6 @@ function AuthenticatedApp() {
     void loadMetadata();
   }, [loadMetadata, refreshKey]);
 
-  const triggerRefresh = useCallback(() => {
-    setRefreshing(true);
-    setRefreshKey((k) => k + 1);
-    window.setTimeout(() => setRefreshing(false), 450);
-  }, []);
-
   const openNewTransaction = useCallback(() => {
     setEditingTx(null);
     setTxModalOpen(true);
@@ -102,38 +173,51 @@ function AuthenticatedApp() {
     setTxModalOpen(true);
   }, []);
 
+  const fabAction = useMemo<FabActionConfig>(() => {
+    if (activeSection !== 'dashboard' && activeSection !== 'more') {
+      return CONTEXTUAL_FAB_ACTIONS[activeSection] ?? DEFAULT_FAB_ACTION;
+    }
+    return DEFAULT_FAB_ACTION;
+  }, [activeSection]);
+
+  const handleFabClick = useCallback(() => {
+    if (
+      activeSection !== 'dashboard' &&
+      activeSection !== 'more' &&
+      CONTEXTUAL_FAB_ACTIONS[activeSection]
+    ) {
+      setFabCreateSignal((prev) => ({
+        section: activeSection,
+        seq: prev.seq + 1,
+      }));
+      return;
+    }
+    openNewTransaction();
+  }, [activeSection, openNewTransaction]);
+
+  const isPinnedActiveSection =
+    activeSection !== 'dashboard' &&
+    activeSection !== 'more' &&
+    bottomNavSlots.includes(activeSection);
+
   return (
     <AppShell
-      activeTab={activeTab}
-      onTabChange={(tab) => handleNavigate(tab)}
+      activeSection={activeSection}
+      onSelectNav={handleNavTabClick}
       onRefresh={triggerRefresh}
-      onAddTransaction={openNewTransaction}
+      fabAction={fabAction}
+      onFabClick={handleFabClick}
       refreshing={refreshing}
     >
-      {activeTab === 'dashboard' && (
+      {activeSection === 'dashboard' ? (
         <DashboardPage
           refreshKey={refreshKey}
-          onNavigate={handleNavigate}
+          onNavigate={handleNavigateSection}
           onQuickAdd={openNewTransaction}
         />
-      )}
-      {activeTab === 'transactions' && (
-        <TransactionsPage
-          refreshKey={refreshKey}
-          onEdit={openEditTransaction}
-          onChanged={triggerRefresh}
-        />
-      )}
-      {activeTab === 'accounts' && (
-        <AccountsPage
-          refreshKey={refreshKey}
-          members={members}
-          onChanged={triggerRefresh}
-        />
-      )}
-      {activeTab === 'more' && (
+      ) : (
         <MorePage
-          section={moreSection}
+          section={activeSection === 'more' ? null : activeSection}
           onSectionChange={handleMoreSectionChange}
           accounts={accounts}
           categories={categories}
@@ -141,8 +225,11 @@ function AuthenticatedApp() {
           members={members}
           baseCurrencyCode={household?.baseCurrencyCode ?? 'UYU'}
           refreshKey={refreshKey}
-          refreshing={refreshing}
           onChanged={triggerRefresh}
+          onEditTransaction={openEditTransaction}
+          createTriggerSection={fabCreateSignal.section}
+          createTriggerSeq={fabCreateSignal.seq}
+          hideBackHeader={isPinnedActiveSection}
         />
       )}
 

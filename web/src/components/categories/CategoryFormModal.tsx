@@ -4,7 +4,7 @@ import { cn } from '../../lib/format';
 import type { Category, CategoryType } from '../../types/models';
 import { DrawerModal } from '../DrawerModal';
 import { ErrorAlert } from '../ui/ErrorAlert';
-import { FormField, inputClass } from '../ui/FormFields';
+import { FormField, ToggleRow, inputClass } from '../ui/FormFields';
 import { ModalFooter } from '../ui/ModalFooter';
 import { SegmentedControl } from '../ui/SegmentedControl';
 
@@ -29,6 +29,7 @@ export function CategoryFormModal({
   const [categoryType, setCategoryType] = useState<CategoryType>(defaultType);
   const [parentId, setParentId] = useState('');
   const [sortOrder, setSortOrder] = useState('');
+  const [isActive, setIsActive] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
@@ -39,11 +40,13 @@ export function CategoryFormModal({
       setCategoryType(editing.categoryType);
       setParentId(editing.parentId ?? '');
       setSortOrder(String(editing.sortOrder));
+      setIsActive(editing.isActive);
     } else {
       setName('');
       setCategoryType(defaultType);
       setParentId('');
       setSortOrder('');
+      setIsActive(true);
     }
     setFormError(null);
     setSubmitting(false);
@@ -85,6 +88,7 @@ export function CategoryFormModal({
         await api.updateCategory(editing.id, {
           name: trimmed,
           parentId: parentId || null,
+          isActive,
           ...(sortNum !== undefined ? { sortOrder: sortNum } : {}),
         });
       } else {
@@ -189,6 +193,14 @@ export function CategoryFormModal({
             />
           </FormField>
         </div>
+
+        {editing && (
+          <ToggleRow
+            label="Categoría activa"
+            checked={isActive}
+            onChange={setIsActive}
+          />
+        )}
 
         <ModalFooter
           onCancel={onClose}

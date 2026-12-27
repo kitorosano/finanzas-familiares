@@ -9,6 +9,7 @@ import type { HouseholdScope } from '../authorization/authorization.types.js';
 
 import {
   createExchangeRate as createExchangeRateInDb,
+  deleteExchangeRate as deleteExchangeRateInDb,
   getExchangeRateById as getExchangeRateByIdFromDb,
   getExchangeRateForUpdate,
   listExchangeRates as listExchangeRatesFromDb,
@@ -154,4 +155,32 @@ export async function updateExchangeRate(
   } catch (error) {
     throwIfExchangeRateConflict(error);
   }
+}
+
+export async function deleteExchangeRate(
+  scope: HouseholdScope,
+  exchangeRateId: string,
+): Promise<void> {
+  await withTransaction(async (client) => {
+    await setAuditActor(client, scope.userId);
+
+    const current = await getExchangeRateForUpdate(client, exchangeRateId);
+
+    if (!current) {
+      throw new AppError(
+        404,
+        ERROR_CODES.EXCHANGE_RATE_NOT_FOUND,
+        'No se encontró la cotización',
+      );
+    }
+
+    await deleteExchangeRateInDb(client, exchangeRateId);
+
+    await writeAuditLog(client, scope, {
+      action: 'delete',
+      entityName: 'exchange_rates',
+      entityId: current.id,
+      oldValues: getExchangeRateAuditValues(current),
+    });
+  });
 }

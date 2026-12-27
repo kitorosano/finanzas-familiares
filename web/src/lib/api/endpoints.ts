@@ -341,6 +341,12 @@ export const api = {
     return res.data;
   },
 
+  async deleteExchangeRate(id: string): Promise<void> {
+    await request<void>(`/exchange-rates/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
   async getLatestExchangeRate(
     fromCurrencyCode: CurrencyCode,
     toCurrencyCode: CurrencyCode,

@@ -1,6 +1,5 @@
-import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { cn, formatMonthLabel } from '../../lib/format';
-import { IconButton } from '../ui/IconButton';
 
 export interface MonthSelectorProps {
   year: number;
@@ -8,7 +7,6 @@ export interface MonthSelectorProps {
   isCurrentMonth: boolean;
   onShift: (delta: number) => void;
   onReset: () => void;
-  onQuickAdd: () => void;
 }
 
 export function MonthSelector({
@@ -17,10 +15,9 @@ export function MonthSelector({
   isCurrentMonth,
   onShift,
   onReset,
-  onQuickAdd,
 }: MonthSelectorProps) {
   return (
-    <div className="flex items-center justify-between gap-2">
+    <div className="flex items-center justify-start gap-2">
       <div className="inline-flex items-center gap-1 rounded-full border border-gray-200 bg-white p-1 shadow-sm dark:border-gray-700 dark:bg-gray-800">
         <button
           type="button"
@@ -55,16 +52,6 @@ export function MonthSelector({
           <ChevronRight className="h-4 w-4" />
         </button>
       </div>
-
-      <IconButton
-        label="Nuevo movimiento"
-        variant="outline"
-        size="md"
-        active
-        onClick={onQuickAdd}
-      >
-        <Plus className="h-4 w-4" />
-      </IconButton>
     </div>
   );
 }

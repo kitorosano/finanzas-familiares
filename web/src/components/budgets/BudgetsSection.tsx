@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ChevronLeft,
@@ -32,6 +32,7 @@ export interface BudgetsSectionProps {
   baseCurrencyCode: CurrencyCode;
   refreshKey: number;
   onChanged: () => void;
+  createTrigger?: number;
 }
 
 export function BudgetsSection({
@@ -39,6 +40,7 @@ export function BudgetsSection({
   baseCurrencyCode,
   refreshKey,
   onChanged,
+  createTrigger,
 }: BudgetsSectionProps) {
   const now = useMemo(() => new Date(), []);
   const [selectedMonth, setSelectedMonth] = useState({
@@ -53,6 +55,19 @@ export function BudgetsSection({
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Budget | null>(null);
+  const lastTriggerRef = useRef(createTrigger ?? 0);
+
+  useEffect(() => {
+    if (
+      createTrigger &&
+      createTrigger > 0 &&
+      createTrigger !== lastTriggerRef.current
+    ) {
+      lastTriggerRef.current = createTrigger;
+      setEditing(null);
+      setModalOpen(true);
+    }
+  }, [createTrigger]);
 
   const range = useMemo(
     () => monthRange(selectedMonth.year, selectedMonth.month),

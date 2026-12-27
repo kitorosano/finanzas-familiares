@@ -1,6 +1,7 @@
-export type NavTab = 'dashboard' | 'transactions' | 'accounts' | 'more';
-
-export type MoreSection =
+export type PinnableSection =
+  | 'historics'
+  | 'transactions'
+  | 'accounts'
   | 'available-balance'
   | 'credit-cards'
   | 'budgets'
@@ -9,7 +10,12 @@ export type MoreSection =
   | 'categories'
   | 'rates'
   | 'audit'
-  | 'household';
+  | 'household'
+  | 'appearance';
+
+export type AppSection = 'dashboard' | 'more' | PinnableSection;
+export type MoreSection = PinnableSection;
+export type NavTab = 'dashboard' | 'more' | PinnableSection;
 
 export type CurrencyCode = 'UYU' | 'USD' | 'ARS' | 'BRL';
 
@@ -842,6 +848,8 @@ export interface ListAuditParams {
   cursor?: string;
   action?: AuditAction;
   entityName?: string;
+  createdFrom?: string;
+  createdTo?: string;
 }
 
 // =======================================================
