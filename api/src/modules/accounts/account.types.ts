@@ -76,6 +76,8 @@ export interface UpdateAccountBody {
   name?: string;
   institution?: string | null;
   holderUserId?: string | null;
+  openingBalance?: number;
+  openingBalanceDate?: string;
   creditLimit?: number | null;
   includeInNetWorth?: boolean;
   isActive?: boolean;

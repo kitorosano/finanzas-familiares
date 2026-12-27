@@ -100,7 +100,9 @@ export function accountToForm(acc: Account): AccountFormState {
     currencyCode: acc.currencyCode,
     institution: acc.institution ?? '',
     holderUserId: acc.holderUserId ?? '',
-    openingBalance: acc.openingBalance,
+    openingBalance: Number.isFinite(Number(acc.openingBalance))
+      ? String(Number(acc.openingBalance))
+      : acc.openingBalance,
     openingBalanceDate: formatDateInput(acc.openingBalanceDate),
     includeInNetWorth: acc.includeInNetWorth,
     isActive: acc.isActive,
@@ -169,6 +171,15 @@ export function buildAccountPayload(
     }
   }
 
+  let openingBalanceNum: number | undefined;
+  if (form.openingBalance.trim() !== '') {
+    const ob = parseDecimalNumber(form.openingBalance);
+    if (ob === null) {
+      return { error: 'El saldo inicial no es válido.' };
+    }
+    openingBalanceNum = ob;
+  }
+
   if (isEditing) {
     const updatePayload: UpdateAccountInput = {
       name: trimmedName,
@@ -178,6 +189,12 @@ export function buildAccountPayload(
       isActive: form.isActive,
       notes: form.notes.trim() || null,
     };
+    if (openingBalanceNum !== undefined) {
+      updatePayload.openingBalance = openingBalanceNum;
+    }
+    if (form.openingBalanceDate.trim() !== '') {
+      updatePayload.openingBalanceDate = form.openingBalanceDate.trim();
+    }
     if (isCreditCard) {
       updatePayload.creditLimit =
         form.creditLimit.trim() === '' ? null : creditLimitNum;
@@ -201,12 +218,8 @@ export function buildAccountPayload(
   const inst = form.institution.trim();
   if (inst) createPayload.institution = inst;
 
-  if (form.openingBalance.trim() !== '') {
-    const ob = parseDecimalNumber(form.openingBalance);
-    if (ob === null) {
-      return { error: 'El saldo inicial no es válido.' };
-    }
-    createPayload.openingBalance = ob;
+  if (openingBalanceNum !== undefined) {
+    createPayload.openingBalance = openingBalanceNum;
   }
   if (form.openingBalanceDate.trim() !== '') {
     createPayload.openingBalanceDate = form.openingBalanceDate.trim();

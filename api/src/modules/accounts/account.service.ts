@@ -215,6 +215,16 @@ export async function updateAccount(
       paymentDueMonthOffset,
     });
 
+    const openingBalance =
+      body.openingBalance !== undefined
+        ? body.openingBalance
+        : Number(existing.openingBalance);
+
+    const openingBalanceDate =
+      body.openingBalanceDate !== undefined
+        ? body.openingBalanceDate
+        : existing.openingBalanceDate;
+
     const updated = await updateAccountInDb(
       client,
       scope.householdId,
@@ -223,6 +233,8 @@ export async function updateAccount(
         name,
         institution,
         holderUserId,
+        openingBalance,
+        openingBalanceDate,
         creditLimit,
         includeInNetWorth: body.includeInNetWorth ?? existing.includeInNetWorth,
         isActive: body.isActive ?? existing.isActive,
