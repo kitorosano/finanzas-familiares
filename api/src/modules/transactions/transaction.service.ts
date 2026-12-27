@@ -11,6 +11,10 @@ import { writeAuditLog } from '../audit/audit.db.js';
 import type { HouseholdScope } from '../authorization/authorization.types.js';
 import { getHouseholdScope } from '../authorization/household-context.js';
 import { getActiveCategories } from '../categories/category.db.js';
+import {
+  findTagIdsInHousehold,
+  replaceTransactionTags,
+} from '../tags/tag.db.js';
 
 import type { FastifyRequest } from 'fastify';
 import {
@@ -44,6 +48,33 @@ import {
   parseIdempotencyKey,
   resolveExchangeRate,
 } from './transaction.utils.js';
+
+async function validateHouseholdTagIds(
+  client: PoolClient,
+  householdId: string,
+  tagIds: string[],
+): Promise<string[]> {
+  const uniqueTagIds = [...new Set(tagIds)];
+  if (uniqueTagIds.length === 0) {
+    return [];
+  }
+
+  const foundTagIds = await findTagIdsInHousehold(
+    client,
+    householdId,
+    uniqueTagIds,
+  );
+
+  if (foundTagIds.length !== uniqueTagIds.length) {
+    throw new AppError(
+      400,
+      ERROR_CODES.INVALID_TAG_IDS,
+      'Una o más etiquetas no pertenecen al hogar',
+    );
+  }
+
+  return uniqueTagIds;
+}
 
 /**
  * Creates a financial transaction using an existing database transaction.
@@ -236,6 +267,10 @@ export async function createTransactionWithClient(
     ? (installmentsCount ?? 1)
     : null;
 
+  const validatedTagIds = body.tagIds?.length
+    ? await validateHouseholdTagIds(client, scope.householdId, body.tagIds)
+    : [];
+
   const transaction = await insertTransaction(client, {
     householdId: scope.householdId,
     transactionType: body.transactionType,
@@ -277,6 +312,10 @@ export async function createTransactionWithClient(
     }
   }
 
+  if (validatedTagIds.length > 0) {
+    await replaceTransactionTags(client, transaction.id, validatedTagIds);
+  }
+
   await writeAuditLog(client, scope, {
     action: 'create',
     entityName: 'transactions',
@@ -299,6 +338,7 @@ export async function createTransactionWithClient(
       transferAmountBase: transaction.transfer_amount_base,
       creditCardPurchaseId,
       installmentsCount: effectiveInstallmentsCount,
+      ...(validatedTagIds.length > 0 ? { tagIds: validatedTagIds } : {}),
     },
   });
 
@@ -460,6 +500,58 @@ export async function updateTransaction(
         ERROR_CODES.TRANSACTION_ALREADY_VOID,
         'No se puede modificar un movimiento anulado',
       );
+    }
+
+    const validatedTagIds =
+      body.tagIds !== undefined
+        ? await validateHouseholdTagIds(client, scope.householdId, body.tagIds)
+        : undefined;
+
+    const hasNonTagFields =
+      body.accountId !== undefined ||
+      body.amount !== undefined ||
+      body.occurredAt !== undefined ||
+      body.description !== undefined ||
+      body.notes !== undefined ||
+      body.status !== undefined ||
+      body.exchangeRateToBase !== undefined ||
+      body.categoryId !== undefined ||
+      body.transferAccountId !== undefined ||
+      body.transferAmount !== undefined ||
+      body.transferExchangeRateToBase !== undefined;
+
+    if (validatedTagIds !== undefined && !hasNonTagFields) {
+      const previous = await getTransactionByIdWithClient(
+        client,
+        scope.householdId,
+        transactionId,
+      );
+
+      await replaceTransactionTags(client, transactionId, validatedTagIds);
+
+      const transaction = await getTransactionByIdWithClient(
+        client,
+        scope.householdId,
+        transactionId,
+      );
+
+      if (!transaction) {
+        throw new Error('Updated transaction could not be retrieved');
+      }
+
+      await writeAuditLog(client, scope, {
+        action: 'update',
+        entityName: 'transactions',
+        entityId: transactionId,
+        oldValues: {
+          tagIds: previous?.tags.map((tag) => tag.id) ?? [],
+        },
+        newValues: {
+          tagIds: transaction.tags.map((tag) => tag.id),
+        },
+      });
+
+      return transaction;
     }
 
     const isTransfer = current.transaction_type === 'transfer';
@@ -729,6 +821,10 @@ export async function updateTransaction(
       throw new Error('Transaction update did not return a row');
     }
 
+    if (validatedTagIds !== undefined) {
+      await replaceTransactionTags(client, transactionId, validatedTagIds);
+    }
+
     const transaction = await getTransactionByIdWithClient(
       client,
       scope.householdId,
@@ -761,6 +857,9 @@ export async function updateTransaction(
         transferExchangeRateToBase: transaction.transferExchangeRateToBase,
         transferAmountBase: transaction.transferAmountBase,
         notes: transaction.notes,
+        ...(validatedTagIds !== undefined
+          ? { tagIds: transaction.tags.map((tag) => tag.id) }
+          : {}),
       },
     });
 

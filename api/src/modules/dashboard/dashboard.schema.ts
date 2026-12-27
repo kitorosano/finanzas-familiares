@@ -63,3 +63,11 @@ export const DASHBOARD_ALERTS_SCHEMA: FastifySchema = {
     },
   },
 };
+
+export const DASHBOARD_AVAILABLE_BALANCE_SCHEMA: FastifySchema = {
+  querystring: {
+    type: 'object',
+    additionalProperties: SCHEMA_ADDITIONAL_PROPERTIES,
+    properties: {},
+  },
+};

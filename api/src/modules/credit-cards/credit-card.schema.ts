@@ -8,6 +8,9 @@ import {
   CREDIT_CARD_AMOUNT_EXCLUSIVE_MINIMUM,
   CREDIT_CARD_INCLUDE_INACTIVE_DEFAULT,
   CREDIT_CARD_PAYMENT_NOTES_MAX_LENGTH,
+  CREDIT_CARD_PROJECTION_MONTHS_DEFAULT,
+  CREDIT_CARD_PROJECTION_MONTHS_MAX,
+  CREDIT_CARD_PROJECTION_MONTHS_MIN,
   CREDIT_CARD_STATEMENTS_LIMIT_DEFAULT,
   CREDIT_CARD_STATEMENTS_LIMIT_MAX,
   CREDIT_CARD_STATEMENTS_LIMIT_MIN,
@@ -43,6 +46,21 @@ export const CREDIT_CARD_LIST_SCHEMA = {
       includeInactive: {
         type: 'boolean',
         default: CREDIT_CARD_INCLUDE_INACTIVE_DEFAULT,
+      },
+    },
+  },
+} satisfies FastifySchema;
+
+export const CREDIT_CARD_INSTALLMENTS_PROJECTION_SCHEMA = {
+  querystring: {
+    type: 'object',
+    additionalProperties: SCHEMA_ADDITIONAL_PROPERTIES,
+    properties: {
+      months: {
+        type: 'integer',
+        minimum: CREDIT_CARD_PROJECTION_MONTHS_MIN,
+        maximum: CREDIT_CARD_PROJECTION_MONTHS_MAX,
+        default: CREDIT_CARD_PROJECTION_MONTHS_DEFAULT,
       },
     },
   },

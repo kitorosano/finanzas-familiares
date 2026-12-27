@@ -54,6 +54,24 @@ const TRANSACTION_SELECT = `
 
     t.notes,
 
+    COALESCE(
+      (
+        SELECT json_agg(
+          json_build_object(
+            'id', tg.id::text,
+            'name', tg.name,
+            'color', tg.color
+          )
+          ORDER BY lower(tg.name), tg.id
+        )
+        FROM transaction_tags tt
+        JOIN tags tg
+          ON tg.id = tt.tag_id
+        WHERE tt.transaction_id = t.id
+      ),
+      '[]'::json
+    ) AS tags,
+
     t.created_by::text AS "createdBy",
     t.updated_by::text AS "updatedBy",
 
@@ -120,6 +138,33 @@ const TRANSACTION_FILTERS = `
     $7::date IS NULL
     OR t.occurred_at < (
       ($7::date + 1)::timestamp AT TIME ZONE h.time_zone
+    )
+  )
+
+  AND (
+    $8::text IS NULL
+    OR t.description ILIKE '%' || $8 || '%'
+    OR t.notes ILIKE '%' || $8 || '%'
+    OR c.name ILIKE '%' || $8 || '%'
+    OR a.name ILIKE '%' || $8 || '%'
+    OR ta.name ILIKE '%' || $8 || '%'
+    OR EXISTS (
+      SELECT 1
+      FROM transaction_tags tt
+      JOIN tags tg
+        ON tg.id = tt.tag_id
+      WHERE tt.transaction_id = t.id
+        AND tg.name ILIKE '%' || $8 || '%'
+    )
+  )
+
+  AND (
+    $9::uuid IS NULL
+    OR EXISTS (
+      SELECT 1
+      FROM transaction_tags tt
+      WHERE tt.transaction_id = t.id
+        AND tt.tag_id = $9
     )
   )
 `;
@@ -223,8 +268,8 @@ const TRANSACTION_QUERIES = {
       t.created_at DESC,
       t.id DESC
 
-    LIMIT $8
-    OFFSET $9
+    LIMIT $10
+    OFFSET $11
   `,
 
   count: `
@@ -234,6 +279,21 @@ const TRANSACTION_QUERIES = {
 
     JOIN households h
       ON h.id = t.household_id
+
+    JOIN accounts a
+      ON a.id = t.account_id
+     AND a.household_id = t.household_id
+
+    LEFT JOIN categories c
+      ON c.id = t.category_id
+     AND (
+       c.household_id = t.household_id
+       OR c.household_id IS NULL
+     )
+
+    LEFT JOIN accounts ta
+      ON ta.id = t.transfer_account_id
+     AND ta.household_id = t.household_id
 
     WHERE t.household_id = $1
     ${TRANSACTION_FILTERS}
@@ -504,6 +564,8 @@ export async function listTransactions(
     filters.status ?? null,
     filters.occurredFrom ?? null,
     filters.occurredTo ?? null,
+    filters.search?.trim() || null,
+    filters.tagId ?? null,
   ];
 
   const limit = filters.limit ?? 50;

@@ -171,3 +171,39 @@ export interface CreditCardStatementsResult {
     total: number;
   };
 }
+
+export interface CreditCardInstallmentsProjectionQuery {
+  months?: number;
+}
+
+export interface CreditCardProjectionCardItem {
+  accountId: string;
+  accountName: string;
+  currencyCode: CurrencyCode;
+  amount: string;
+  amountBase: string | null;
+  installmentsCount: number;
+}
+
+export interface CreditCardProjectionMonthItem {
+  month: string;
+  totalBase: string;
+  installmentsCount: number;
+  hasUnconverted: boolean;
+  byCard: CreditCardProjectionCardItem[];
+}
+
+export interface CreditCardInstallmentsProjectionDbRow {
+  baseCurrencyCode: CurrencyCode;
+  totalCommittedBase: string;
+  hasUnconverted: boolean;
+  months: CreditCardProjectionMonthItem[];
+}
+
+export interface CreditCardInstallmentsProjection {
+  baseCurrencyCode: CurrencyCode;
+  monthsCount: number;
+  totalCommittedBase: string;
+  hasUnconverted: boolean;
+  months: CreditCardProjectionMonthItem[];
+}

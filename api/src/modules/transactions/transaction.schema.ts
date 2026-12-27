@@ -19,7 +19,10 @@ import {
   TRANSACTION_LIST_OFFSET_MIN,
   TRANSACTION_NOTES_MAX_LENGTH,
   TRANSACTION_QUERY_STATUSES,
+  TRANSACTION_SEARCH_MAX_LENGTH,
+  TRANSACTION_SEARCH_MIN_LENGTH,
   TRANSACTION_STATUSES,
+  TRANSACTION_TAGS_MAX_ITEMS,
   TRANSACTION_TYPES,
   TRANSACTION_VOID_REASON_MAX_LENGTH,
   TRANSACTION_VOID_REASON_MIN_LENGTH,
@@ -28,6 +31,13 @@ import {
 const uuidSchema = {
   type: 'string',
   pattern: UUID_PATTERN,
+} as const;
+
+const tagIdsSchema = {
+  type: 'array',
+  items: uuidSchema,
+  uniqueItems: true,
+  maxItems: TRANSACTION_TAGS_MAX_ITEMS,
 } as const;
 
 const transactionCommonProperties = {
@@ -56,6 +66,7 @@ const transactionCommonProperties = {
     type: 'number',
     exclusiveMinimum: TRANSACTION_AMOUNT_EXCLUSIVE_MINIMUM,
   },
+  tagIds: tagIdsSchema,
 };
 
 export const TRANSACTION_CREATE_SCHEMA = {
@@ -133,6 +144,12 @@ export const TRANSACTION_LIST_SCHEMA = {
         type: 'string',
         format: 'date',
       },
+      search: {
+        type: 'string',
+        minLength: TRANSACTION_SEARCH_MIN_LENGTH,
+        maxLength: TRANSACTION_SEARCH_MAX_LENGTH,
+      },
+      tagId: uuidSchema,
       limit: {
         type: 'integer',
         minimum: TRANSACTION_LIST_LIMIT_MIN,
@@ -220,6 +237,8 @@ export const TRANSACTION_UPDATE_SCHEMA = {
         type: 'number',
         exclusiveMinimum: TRANSACTION_AMOUNT_EXCLUSIVE_MINIMUM,
       },
+
+      tagIds: tagIdsSchema,
     },
   },
 } satisfies FastifySchema;
