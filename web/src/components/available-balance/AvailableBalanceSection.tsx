@@ -50,7 +50,11 @@ export function AvailableBalanceSection({
       )}
 
       {loading && !data ? (
-        <div className="h-64 animate-pulse rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800" />
+        <div className="space-y-4">
+          <div className="h-36 animate-pulse rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800" />
+          <div className="h-48 animate-pulse rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800" />
+          <div className="h-44 animate-pulse rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800" />
+        </div>
       ) : data ? (
         <AvailableBalanceCard
           data={data}

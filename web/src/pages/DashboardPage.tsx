@@ -4,7 +4,6 @@ import { BudgetExecutionChart } from '../components/dashboard/BudgetExecutionCha
 import { CashFlowComparisonChart } from '../components/dashboard/CashFlowComparisonChart';
 import { CashFlowRow } from '../components/dashboard/CashFlowRow';
 import { ExpenseByCategoryChart } from '../components/dashboard/ExpenseByCategoryChart';
-import { HistoricalTrendsSection } from '../components/dashboard/HistoricalTrendsSection';
 import { MonthSelector } from '../components/dashboard/MonthSelector';
 import { NetWorthCard } from '../components/dashboard/NetWorthCard';
 import { SavingsGoalsPreviewCard } from '../components/dashboard/SavingsGoalsPreviewCard';
@@ -13,20 +12,17 @@ import { ErrorAlert } from '../components/ui/ErrorAlert';
 import { api } from '../lib/api';
 import { monthRange } from '../lib/format';
 import type {
+  AppSection,
   Budget,
   DashboardAlerts,
   DashboardSummary,
-  DashboardTrends,
-  DashboardTrendsWindow,
-  MoreSection,
-  NavTab,
   SavingsGoal,
   Transaction,
 } from '../types/models';
 
 export interface DashboardPageProps {
   refreshKey: number;
-  onNavigate: (tab: NavTab, section?: MoreSection) => void;
+  onNavigate: (section: AppSection) => void;
   onQuickAdd: () => void;
 }
 
@@ -68,9 +64,6 @@ export default function DashboardPage({
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
   const [alerts, setAlerts] = useState<DashboardAlerts | null>(null);
-  const [trends, setTrends] = useState<DashboardTrends | null>(null);
-  const [trendsMonths, setTrendsMonths] = useState<DashboardTrendsWindow>(6);
-  const [trendsLoading, setTrendsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -123,23 +116,6 @@ export default function DashboardPage({
     void loadDashboard();
   }, [loadDashboard, refreshKey]);
 
-  useEffect(() => {
-    let cancelled = false;
-    setTrendsLoading(true);
-    api
-      .getDashboardTrends(trendsMonths)
-      .catch(() => null)
-      .then((data) => {
-        if (!cancelled) {
-          setTrends(data);
-          setTrendsLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [trendsMonths, refreshKey]);
-
   const shiftMonth = (delta: number) => {
     setSelectedMonth((prev) => {
       const d = new Date(prev.year, prev.month + delta, 1);
@@ -162,7 +138,6 @@ export default function DashboardPage({
         isCurrentMonth={isCurrentMonth}
         onShift={shiftMonth}
         onReset={resetToCurrentMonth}
-        onQuickAdd={onQuickAdd}
       />
 
       {error && (
@@ -176,9 +151,9 @@ export default function DashboardPage({
 
       <AlertsBanner
         alerts={alerts}
-        onOpenCards={() => onNavigate('more', 'credit-cards')}
-        onOpenBudgets={() => onNavigate('more', 'budgets')}
-        onOpenHousehold={() => onNavigate('more', 'household')}
+        onOpenCards={() => onNavigate('credit-cards')}
+        onOpenBudgets={() => onNavigate('budgets')}
+        onOpenHousehold={() => onNavigate('household')}
       />
 
       {loading && !summary ? (
@@ -197,11 +172,25 @@ export default function DashboardPage({
             <NetWorthCard
               netWorth={summary.netWorth}
               baseCurrency={baseCurrency}
-              onManageRates={() => onNavigate('more', 'rates')}
+              onManageRates={() => onNavigate('rates')}
             />
             <CashFlowRow
               cashFlow={summary.cashFlow}
               baseCurrency={baseCurrency}
+            />
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+            <BudgetExecutionChart
+              budgets={budgets}
+              baseCurrency={baseCurrency}
+              hasDueDates={summary.upcomingDueDates.length > 0}
+              onOpenBudgets={() => onNavigate('budgets')}
+            />
+            <UpcomingDueDatesCard
+              dueDates={summary.upcomingDueDates}
+              baseCurrency={baseCurrency}
+              onOpenCards={() => onNavigate('credit-cards')}
             />
           </div>
 
@@ -219,31 +208,9 @@ export default function DashboardPage({
             />
           </div>
 
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-            <BudgetExecutionChart
-              budgets={budgets}
-              baseCurrency={baseCurrency}
-              hasDueDates={summary.upcomingDueDates.length > 0}
-              onOpenBudgets={() => onNavigate('more', 'budgets')}
-            />
-            <UpcomingDueDatesCard
-              dueDates={summary.upcomingDueDates}
-              baseCurrency={baseCurrency}
-              onOpenCards={() => onNavigate('more', 'credit-cards')}
-            />
-          </div>
-
           <SavingsGoalsPreviewCard
             goals={goals}
-            onOpenGoals={() => onNavigate('more', 'savings-goals')}
-          />
-
-          <HistoricalTrendsSection
-            trends={trends}
-            months={trendsMonths}
-            loading={trendsLoading}
-            onChangeMonths={setTrendsMonths}
-            onManageRates={() => onNavigate('more', 'rates')}
+            onOpenGoals={() => onNavigate('savings-goals')}
           />
         </>
       ) : null}

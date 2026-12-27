@@ -27,13 +27,59 @@ import {
   TRANSACTION_TYPE_CHIPS,
   type TypeFilter,
 } from '../lib/constants';
-import { cn } from '../lib/format';
+import { groupItemsByDate } from '../lib/dateGroups';
+import {
+  cn,
+  formatDate,
+  formatDateInput,
+  monthRange,
+} from '../lib/format';
 import type { Account, Category, Tag, Transaction } from '../types/models';
 
 export interface TransactionsPageProps {
   refreshKey: number;
   onEdit: (tx: Transaction) => void;
   onChanged: () => void;
+}
+
+type DatePreset = 'all' | 'today' | '7d' | 'this_month' | 'prev_month' | 'custom';
+
+const DATE_PRESET_OPTIONS: Array<{ id: Exclude<DatePreset, 'custom'>; label: string }> = [
+  { id: 'all', label: 'Todas' },
+  { id: 'today', label: 'Hoy' },
+  { id: '7d', label: '7 días' },
+  { id: 'this_month', label: 'Este mes' },
+  { id: 'prev_month', label: 'Mes ant.' },
+];
+
+function getPresetRange(
+  preset: Exclude<DatePreset, 'custom'>,
+): { from: string; to: string } {
+  const now = new Date();
+  if (preset === 'all') return { from: '', to: '' };
+  if (preset === 'today') {
+    const today = formatDateInput(now);
+    return { from: today, to: today };
+  }
+  if (preset === '7d') {
+    const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
+    return { from: formatDateInput(start), to: formatDateInput(now) };
+  }
+  if (preset === 'this_month') {
+    return monthRange(now.getFullYear(), now.getMonth());
+  }
+  const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  return monthRange(prev.getFullYear(), prev.getMonth());
+}
+
+function detectDatePreset(from: string, to: string): DatePreset {
+  if (!from && !to) return 'all';
+  for (const opt of DATE_PRESET_OPTIONS) {
+    if (opt.id === 'all') continue;
+    const range = getPresetRange(opt.id);
+    if (from === range.from && to === range.to) return opt.id;
+  }
+  return 'custom';
 }
 
 export default function TransactionsPage({
@@ -90,6 +136,11 @@ export default function TransactionsPage({
     };
   }, [refreshKey]);
 
+  const activePreset = useMemo(
+    () => detectDatePreset(filters.occurredFrom, filters.occurredTo),
+    [filters.occurredFrom, filters.occurredTo],
+  );
+
   const activeFilterCount = useMemo(() => {
     let count = 0;
     if (filters.accountId) count += 1;
@@ -100,6 +151,22 @@ export default function TransactionsPage({
     if (filters.includeVoid) count += 1;
     return count;
   }, [filters]);
+
+  const activeAccount = useMemo(
+    () =>
+      filters.accountId
+        ? accounts.find((a) => a.id === filters.accountId) ?? null
+        : null,
+    [filters.accountId, accounts],
+  );
+
+  const activeCategory = useMemo(
+    () =>
+      filters.categoryId
+        ? categories.find((c) => c.id === filters.categoryId) ?? null
+        : null,
+    [filters.categoryId, categories],
+  );
 
   const activeTag = useMemo(
     () => (filters.tagId ? tags.find((t) => t.id === filters.tagId) ?? null : null),
@@ -162,6 +229,11 @@ export default function TransactionsPage({
     return transactions.filter((tx) => tx.status !== 'void');
   }, [transactions, filters.includeVoid]);
 
+  const groupedTransactions = useMemo(
+    () => groupItemsByDate(visibleTransactions, (tx) => tx.occurredAt),
+    [visibleTransactions],
+  );
+
   const hasMore = offset < total;
 
   const handleApplyFilters = (event: FormEvent<HTMLFormElement>) => {
@@ -176,6 +248,27 @@ export default function TransactionsPage({
     setFilterOpen(false);
   };
 
+  const handleClearAll = () => {
+    setTypeFilter('all');
+    setSearchInput('');
+    setDebouncedSearch('');
+    setFilters(EMPTY_FILTERS);
+    setDraftFilters(EMPTY_FILTERS);
+  };
+
+  const updateFilter = (patch: Partial<AdvancedFilters>) => {
+    setFilters((prev) => {
+      const next = { ...prev, ...patch };
+      setDraftFilters(next);
+      return next;
+    });
+  };
+
+  const handleSelectDatePreset = (preset: Exclude<DatePreset, 'custom'>) => {
+    const range = getPresetRange(preset);
+    updateFilter({ occurredFrom: range.from, occurredTo: range.to });
+  };
+
   const handleTagClick = useCallback((tagId: string) => {
     setFilters((prev) => {
       const nextTagId = prev.tagId === tagId ? '' : tagId;
@@ -184,6 +277,23 @@ export default function TransactionsPage({
       return next;
     });
   }, []);
+
+  const hasActiveAdvancedChips = Boolean(
+    activeAccount ||
+      activeCategory ||
+      activeTag ||
+      activePreset === 'custom' ||
+      filters.includeVoid,
+  );
+
+  const customRangeLabel = useMemo(() => {
+    if (filters.occurredFrom && filters.occurredTo) {
+      return `${formatDate(filters.occurredFrom)} – ${formatDate(filters.occurredTo)}`;
+    }
+    if (filters.occurredFrom) return `Desde ${formatDate(filters.occurredFrom)}`;
+    if (filters.occurredTo) return `Hasta ${formatDate(filters.occurredTo)}`;
+    return '';
+  }, [filters.occurredFrom, filters.occurredTo]);
 
   return (
     <div className="space-y-3.5">
@@ -256,22 +366,98 @@ export default function TransactionsPage({
         </button>
       </div>
 
-      {activeTag && (
-        <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
-          <span>Etiqueta activa:</span>
+      <FilterChips<Exclude<DatePreset, 'custom'>>
+        ariaLabel="Filtrar por fecha"
+        scrollable
+        value={activePreset === 'custom' ? ('all' as Exclude<DatePreset, 'custom'>) : activePreset}
+        onChange={handleSelectDatePreset}
+        options={DATE_PRESET_OPTIONS.map((opt) => ({
+          id: opt.id,
+          label: opt.label,
+          activeClassName:
+            activePreset === 'custom'
+              ? 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700'
+              : 'border-slate-700 bg-slate-700 text-white shadow-sm dark:border-slate-200 dark:bg-slate-200 dark:text-slate-900',
+        }))}
+      />
+
+      {hasActiveAdvancedChips && (
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          {activeAccount && (
+            <button
+              type="button"
+              onClick={() => updateFilter({ accountId: '' })}
+              title="Quitar filtro de cuenta"
+              className="inline-flex items-center rounded-full transition-opacity hover:opacity-80"
+            >
+              <Badge variant="info" className="gap-1 py-0.5 text-[11px]">
+                <span>Cuenta: {activeAccount.name}</span>
+                <X className="h-3 w-3" />
+              </Badge>
+            </button>
+          )}
+          {activeCategory && (
+            <button
+              type="button"
+              onClick={() => updateFilter({ categoryId: '' })}
+              title="Quitar filtro de categoría"
+              className="inline-flex items-center rounded-full transition-opacity hover:opacity-80"
+            >
+              <Badge variant="info" className="gap-1 py-0.5 text-[11px]">
+                <span>Categoría: {activeCategory.name}</span>
+                <X className="h-3 w-3" />
+              </Badge>
+            </button>
+          )}
+          {activeTag && (
+            <button
+              type="button"
+              onClick={() => handleTagClick(activeTag.id)}
+              title="Quitar filtro de etiqueta"
+              className="inline-flex items-center rounded-full transition-opacity hover:opacity-80"
+            >
+              <Badge
+                variant={TAG_COLOR_BADGE_VARIANT[activeTag.color]}
+                className="gap-1 py-0.5 text-[11px]"
+              >
+                <span>#{activeTag.name}</span>
+                <X className="h-3 w-3" />
+              </Badge>
+            </button>
+          )}
+          {activePreset === 'custom' && customRangeLabel && (
+            <button
+              type="button"
+              onClick={() => updateFilter({ occurredFrom: '', occurredTo: '' })}
+              title="Quitar rango de fechas"
+              className="inline-flex items-center rounded-full transition-opacity hover:opacity-80"
+            >
+              <Badge variant="neutral" className="gap-1 py-0.5 text-[11px]">
+                <span>{customRangeLabel}</span>
+                <X className="h-3 w-3" />
+              </Badge>
+            </button>
+          )}
+          {filters.includeVoid && (
+            <button
+              type="button"
+              onClick={() => updateFilter({ includeVoid: false })}
+              title="Ocultar anulados"
+              className="inline-flex items-center rounded-full transition-opacity hover:opacity-80"
+            >
+              <Badge variant="neutral" className="gap-1 py-0.5 text-[11px]">
+                <span>Incluye anulados</span>
+                <X className="h-3 w-3" />
+              </Badge>
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => handleTagClick(activeTag.id)}
-            title="Quitar filtro de etiqueta"
-            className="inline-flex items-center rounded-full transition-opacity hover:opacity-80"
+            onClick={handleClearAll}
+            className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium text-blue-600 transition-colors hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
           >
-            <Badge
-              variant={TAG_COLOR_BADGE_VARIANT[activeTag.color]}
-              className="gap-1 py-0.5 text-[11px]"
-            >
-              <span>#{activeTag.name}</span>
-              <X className="h-3 w-3" />
-            </Badge>
+            <RotateCcw className="h-3 w-3" />
+            <span>Limpiar todo</span>
           </button>
         </div>
       )}
@@ -302,13 +488,7 @@ export default function TransactionsPage({
                 debouncedSearch !== '') && (
                 <button
                   type="button"
-                  onClick={() => {
-                    setTypeFilter('all');
-                    setSearchInput('');
-                    setDebouncedSearch('');
-                    setFilters(EMPTY_FILTERS);
-                    setDraftFilters(EMPTY_FILTERS);
-                  }}
+                  onClick={handleClearAll}
                   className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
@@ -318,17 +498,28 @@ export default function TransactionsPage({
             }
           />
         ) : (
-          <ul className="divide-y divide-gray-100 dark:divide-gray-700/70">
-            {visibleTransactions.map((tx) => (
-              <TransactionRow
-                key={tx.id}
-                transaction={tx}
-                onEdit={onEdit}
-                onVoid={setVoidTarget}
-                onTagClick={handleTagClick}
-              />
+          <div className="divide-y divide-gray-100 dark:divide-gray-700/70">
+            {groupedTransactions.map((group) => (
+              <section key={group.dateKey}>
+                <div className="flex items-center justify-between bg-gray-50/90 px-4 py-1.5 text-[11px] font-semibold text-gray-500 dark:bg-gray-900/40 dark:text-gray-400">
+                  <span>{group.label}</span>
+                  <span className="tabular-nums">{group.items.length}</span>
+                </div>
+                <ul className="divide-y divide-gray-100 dark:divide-gray-700/70">
+                  {group.items.map((tx) => (
+                    <TransactionRow
+                      key={tx.id}
+                      transaction={tx}
+                      onEdit={onEdit}
+                      onVoid={setVoidTarget}
+                      onTagClick={handleTagClick}
+                      hideDate
+                    />
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
         )}
       </Card>
 

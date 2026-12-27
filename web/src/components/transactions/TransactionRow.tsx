@@ -17,6 +17,7 @@ export interface TransactionRowProps {
   onEdit: (tx: Transaction) => void;
   onVoid: (tx: Transaction) => void;
   onTagClick?: (tagId: string) => void;
+  hideDate?: boolean;
 }
 
 export function TransactionRow({
@@ -24,6 +25,7 @@ export function TransactionRow({
   onEdit,
   onVoid,
   onTagClick,
+  hideDate = false,
 }: TransactionRowProps) {
   const isVoid = tx.status === 'void';
   const isPending = tx.status === 'pending';
@@ -102,8 +104,12 @@ export function TransactionRow({
               <span className="truncate">{tx.categoryName}</span>
             </>
           )}
-          <span>·</span>
-          <span className="shrink-0">{formatDate(tx.occurredAt)}</span>
+          {!hideDate && (
+            <>
+              <span>·</span>
+              <span className="shrink-0">{formatDate(tx.occurredAt)}</span>
+            </>
+          )}
         </div>
 
         {tx.tags && tx.tags.length > 0 && (

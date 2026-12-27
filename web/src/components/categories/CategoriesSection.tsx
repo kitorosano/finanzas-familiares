@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FormEvent,
+} from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
@@ -10,7 +17,6 @@ import {
   Lock,
   Pencil,
   Plus,
-  Power,
   Trash2,
   X,
 } from 'lucide-react';
@@ -33,19 +39,20 @@ export interface CategoriesSectionProps {
   tags?: Tag[];
   refreshKey: number;
   onChanged: () => void;
+  createTrigger?: number;
 }
 
 export function CategoriesSection({
   tags,
   refreshKey,
   onChanged,
+  createTrigger,
 }: CategoriesSectionProps) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [localTags, setLocalTags] = useState<Tag[]>(tags ?? []);
   const [showInactive, setShowInactive] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [confirmDeleteCatId, setConfirmDeleteCatId] = useState<string | null>(
     null,
   );
@@ -63,6 +70,20 @@ export function CategoriesSection({
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Category | null>(null);
   const [defaultType, setDefaultType] = useState<CategoryType>('expense');
+  const lastTriggerRef = useRef(createTrigger ?? 0);
+
+  useEffect(() => {
+    if (
+      createTrigger &&
+      createTrigger > 0 &&
+      createTrigger !== lastTriggerRef.current
+    ) {
+      lastTriggerRef.current = createTrigger;
+      setEditing(null);
+      setDefaultType('expense');
+      setModalOpen(true);
+    }
+  }, [createTrigger]);
 
   useEffect(() => {
     if (tags !== undefined) {
@@ -126,23 +147,6 @@ export function CategoriesSection({
     setEditing(cat);
     setDefaultType(cat.categoryType);
     setModalOpen(true);
-  };
-
-  const handleToggleActive = async (cat: Category) => {
-    setTogglingId(cat.id);
-    setError(null);
-    try {
-      await api.updateCategory(cat.id, { isActive: !cat.isActive });
-      onChanged();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo actualizar la categoría.',
-      );
-    } finally {
-      setTogglingId(null);
-    }
   };
 
   const handleDeleteCategory = async (catId: string) => {
@@ -307,20 +311,6 @@ export function CategoriesSection({
                       onClick={() => openEdit(cat)}
                     >
                       <Pencil className="h-3.5 w-3.5" />
-                    </IconButton>
-                    <IconButton
-                      label={
-                        cat.isActive
-                          ? 'Desactivar categoría'
-                          : 'Activar categoría'
-                      }
-                      variant={cat.isActive ? 'danger' : 'success'}
-                      loading={togglingId === cat.id}
-                      onClick={() => {
-                        void handleToggleActive(cat);
-                      }}
-                    >
-                      <Power className="h-3.5 w-3.5" />
                     </IconButton>
                     <IconButton
                       label="Eliminar categoría"
