@@ -1,8 +1,6 @@
 import { useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import {
   Download,
-  Eye,
-  EyeOff,
   Home,
   MoreHorizontal,
   Plus,
@@ -60,9 +58,8 @@ export function AppShell({
   refreshing = false,
   children,
 }: AppShellProps) {
-  const { household } = useAuth();
-  const { privacyMode, togglePrivacyMode, pinnedBottomNavSections } =
-    usePreferences();
+  const { user, household } = useAuth();
+  const { pinnedBottomNavSections } = usePreferences();
   const { isStandalone, canPromptNative, isIosSafari, promptInstall } =
     usePwaInstall();
   const pull = useIosPullToRefresh({ onRefresh, refreshing });
@@ -151,37 +148,26 @@ export function AppShell({
             })}
           </nav>
 
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex min-w-0 shrink-0 items-center gap-2">
             {showInstallButton && (
               <button
                 type="button"
                 onClick={handleInstallClick}
                 aria-label="Instalar app"
                 title="Instalar app"
-                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
               >
                 <Download className="h-4 w-4" />
               </button>
             )}
-            <button
-              type="button"
-              onClick={togglePrivacyMode}
-              aria-label={privacyMode ? 'Mostrar montos' : 'Ocultar montos'}
-              title={privacyMode ? 'Mostrar montos' : 'Ocultar montos'}
-              aria-pressed={privacyMode}
-              className={cn(
-                'inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors',
-                privacyMode
-                  ? 'bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-900/40 dark:text-blue-300 dark:hover:bg-blue-900/60'
-                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white',
-              )}
-            >
-              {privacyMode ? (
-                <EyeOff className="h-4 w-4" />
-              ) : (
-                <Eye className="h-4 w-4" />
-              )}
-            </button>
+            {user?.email && (
+              <span
+                title={user.email}
+                className="max-w-[150px] truncate text-xs font-medium text-gray-500 dark:text-gray-400 sm:max-w-[220px]"
+              >
+                {user.email}
+              </span>
+            )}
           </div>
         </div>
       </header>
