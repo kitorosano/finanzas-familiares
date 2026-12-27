@@ -13,7 +13,9 @@ import type { PinnableSection } from '../types/models';
 
 export type ThemeMode = 'system' | 'light' | 'dark';
 
-export type BottomNavSlots = [PinnableSection, PinnableSection, PinnableSection];
+export type BottomNavSlot = PinnableSection | null;
+
+export type BottomNavSlots = [BottomNavSlot, BottomNavSlot, BottomNavSlot];
 
 export const DEFAULT_BOTTOM_NAV_SLOTS: BottomNavSlots = [
   'historics',
@@ -36,7 +38,8 @@ export interface PreferencesContextValue {
   setPrivacyMode: (masked: boolean) => void;
   togglePrivacyMode: () => void;
   bottomNavSlots: BottomNavSlots;
-  setBottomNavSlot: (index: 0 | 1 | 2, section: PinnableSection) => void;
+  pinnedBottomNavSections: PinnableSection[];
+  setBottomNavSlot: (index: 0 | 1 | 2, section: BottomNavSlot) => void;
   resetBottomNavSlots: () => void;
 }
 
@@ -86,12 +89,16 @@ function readStoredBottomNavSlots(): BottomNavSlots {
         Array.isArray(parsed) &&
         parsed.length === 3 &&
         parsed.every(
-          (item): item is PinnableSection =>
-            typeof item === 'string' && isPinnableSection(item),
-        ) &&
-        new Set(parsed).size === 3
+          (item): item is BottomNavSlot =>
+            item === null || (typeof item === 'string' && isPinnableSection(item)),
+        )
       ) {
-        return [parsed[0], parsed[1], parsed[2]];
+        const nonNull = parsed.filter(
+          (item): item is PinnableSection => item !== null,
+        );
+        if (new Set(nonNull).size === nonNull.length) {
+          return [parsed[0], parsed[1], parsed[2]];
+        }
       }
     }
   } catch {
@@ -194,17 +201,21 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setBottomNavSlot = useCallback(
-    (index: 0 | 1 | 2, section: PinnableSection) => {
-      if (!isPinnableSection(section)) return;
+    (index: 0 | 1 | 2, section: BottomNavSlot) => {
+      if (section !== null && !isPinnableSection(section)) return;
       setBottomNavSlotsState((prev) => {
         if (prev[index] === section) return prev;
         const next: BottomNavSlots = [...prev] as BottomNavSlots;
-        const existingIndex = next.indexOf(section);
-        if (existingIndex !== -1) {
-          // Swap automatically if the section is already pinned in another slot
-          next[existingIndex] = prev[index];
+        if (section === null) {
+          next[index] = null;
+        } else {
+          const existingIndex = next.indexOf(section);
+          if (existingIndex !== -1) {
+            // Swap automatically if the section is already pinned in another slot
+            next[existingIndex] = prev[index];
+          }
+          next[index] = section;
         }
-        next[index] = section;
         try {
           window.localStorage.setItem(NAV_SLOTS_STORAGE_KEY, JSON.stringify(next));
         } catch {
@@ -226,6 +237,12 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const pinnedBottomNavSections = useMemo<PinnableSection[]>(
+    () =>
+      bottomNavSlots.filter((s): s is PinnableSection => s !== null),
+    [bottomNavSlots],
+  );
+
   const value = useMemo<PreferencesContextValue>(
     () => ({
       themeMode,
@@ -236,6 +253,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       setPrivacyMode,
       togglePrivacyMode,
       bottomNavSlots,
+      pinnedBottomNavSections,
       setBottomNavSlot,
       resetBottomNavSlots,
     }),
@@ -248,6 +266,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       setPrivacyMode,
       togglePrivacyMode,
       bottomNavSlots,
+      pinnedBottomNavSections,
       setBottomNavSlot,
       resetBottomNavSlots,
     ],

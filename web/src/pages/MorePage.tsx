@@ -7,9 +7,11 @@ import { BudgetsSection } from '../components/budgets/BudgetsSection';
 import { CategoriesSection } from '../components/categories/CategoriesSection';
 import { CreditCardsSection } from '../components/credit-cards/CreditCardsSection';
 import { HouseholdSection } from '../components/household/HouseholdSection';
+import { NotificationsSection } from '../components/notifications/NotificationsSection';
 import { ExchangeRatesSection } from '../components/rates/ExchangeRatesSection';
 import { RecurringSection } from '../components/recurring/RecurringSection';
 import { SavingsGoalsSection } from '../components/savings-goals/SavingsGoalsSection';
+import { UserSection } from '../components/user/UserSection';
 import { usePreferences } from '../context/PreferencesContext';
 import { cn } from '../lib/format';
 import { SECTION_ORDER, SECTION_REGISTRY } from '../lib/navigation';
@@ -57,14 +59,14 @@ export default function MorePage({
   createTriggerSeq = 0,
   hideBackHeader = false,
 }: MorePageProps) {
-  const { bottomNavSlots } = usePreferences();
+  const { pinnedBottomNavSections } = usePreferences();
 
   const hubItems = useMemo(
     () =>
-      SECTION_ORDER.filter((id) => !bottomNavSlots.includes(id)).map(
+      SECTION_ORDER.filter((id) => !pinnedBottomNavSections.includes(id)).map(
         (id) => SECTION_REGISTRY[id],
       ),
-    [bottomNavSlots],
+    [pinnedBottomNavSections],
   );
 
   if (section === null) {
@@ -216,11 +218,15 @@ export default function MorePage({
           createTrigger={triggerFor('rates')}
         />
       )}
+      {section === 'notifications' && (
+        <NotificationsSection refreshKey={refreshKey} onChanged={onChanged} />
+      )}
       {section === 'audit' && <AuditSection refreshKey={refreshKey} />}
       {section === 'household' && (
         <HouseholdSection refreshKey={refreshKey} onChanged={onChanged} />
       )}
       {section === 'appearance' && <AppearanceSection />}
+      {section === 'user' && <UserSection onChanged={onChanged} />}
     </div>
   );
 }

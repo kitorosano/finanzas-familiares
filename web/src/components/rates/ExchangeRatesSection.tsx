@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Coins, Plus, RotateCcw } from 'lucide-react';
+import { ArrowRight, Coins, RotateCcw } from 'lucide-react';
 import { api } from '../../lib/api';
-import { CURRENCIES, DEFAULT_PAGE_SIZE } from '../../lib/constants';
+import { CURRENCIES } from '../../lib/constants';
 import { groupItemsByDate } from '../../lib/dateGroups';
 import { formatRateValue } from '../../lib/format';
 import type { CurrencyCode, ExchangeRate } from '../../types/models';
@@ -10,9 +10,10 @@ import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { inputWhiteClass } from '../ui/FormFields';
-import { IconButton } from '../ui/IconButton';
-import { LoadMoreButton } from '../ui/LoadMoreButton';
+import { PaginationBar } from '../ui/PaginationBar';
 import { ExchangeRateFormModal } from './ExchangeRateFormModal';
+
+const PAGE_SIZE = 10;
 
 export interface ExchangeRatesSectionProps {
   refreshKey: number;
@@ -27,9 +28,8 @@ export function ExchangeRatesSection({
 }: ExchangeRatesSectionProps) {
   const [rates, setRates] = useState<ExchangeRate[]>([]);
   const [total, setTotal] = useState(0);
-  const [offset, setOffset] = useState(0);
+  const [page, setPage] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [fromCurrencyCode, setFromCurrencyCode] = useState<'' | CurrencyCode>(
@@ -59,42 +59,33 @@ export function ExchangeRatesSection({
     fromCurrencyCode || toCurrencyCode || effectiveFrom || effectiveTo,
   );
 
-  const fetchRates = useCallback(
-    async (nextOffset: number, append: boolean) => {
-      if (append) {
-        setLoadingMore(true);
-      } else {
-        setLoading(true);
-      }
-      setError(null);
-      try {
-        const res = await api.listExchangeRates({
-          fromCurrencyCode: fromCurrencyCode || undefined,
-          toCurrencyCode: toCurrencyCode || undefined,
-          effectiveFrom: effectiveFrom || undefined,
-          effectiveTo: effectiveTo || undefined,
-          limit: DEFAULT_PAGE_SIZE,
-          offset: nextOffset,
-        });
-        setTotal(res.pagination.total);
-        setOffset(nextOffset + res.data.length);
-        setRates((prev) => (append ? [...prev, ...res.data] : res.data));
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : 'No se pudieron cargar las cotizaciones.',
-        );
-      } finally {
-        setLoading(false);
-        setLoadingMore(false);
-      }
-    },
-    [fromCurrencyCode, toCurrencyCode, effectiveFrom, effectiveTo],
-  );
+  const fetchRates = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.listExchangeRates({
+        fromCurrencyCode: fromCurrencyCode || undefined,
+        toCurrencyCode: toCurrencyCode || undefined,
+        effectiveFrom: effectiveFrom || undefined,
+        effectiveTo: effectiveTo || undefined,
+        limit: PAGE_SIZE,
+        offset: page * PAGE_SIZE,
+      });
+      setTotal(res.pagination.total);
+      setRates(res.data);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudieron cargar las cotizaciones.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [fromCurrencyCode, toCurrencyCode, effectiveFrom, effectiveTo, page]);
 
   useEffect(() => {
-    void fetchRates(0, false);
+    void fetchRates();
   }, [fetchRates, refreshKey]);
 
   const groupedRates = useMemo(
@@ -107,9 +98,8 @@ export function ExchangeRatesSection({
     setToCurrencyCode('');
     setEffectiveFrom('');
     setEffectiveTo('');
+    setPage(0);
   };
-
-  const hasMore = offset < total;
 
   return (
     <div className="space-y-3.5">
@@ -129,17 +119,6 @@ export function ExchangeRatesSection({
               <span>Limpiar</span>
             </button>
           )}
-          <IconButton
-            label="Nueva cotización"
-            variant="primary"
-            size="md"
-            onClick={() => {
-              setEditing(null);
-              setModalOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
-          </IconButton>
         </div>
       </div>
 
@@ -147,9 +126,10 @@ export function ExchangeRatesSection({
         <select
           aria-label="Filtrar moneda origen"
           value={fromCurrencyCode}
-          onChange={(e) =>
-            setFromCurrencyCode(e.target.value as '' | CurrencyCode)
-          }
+          onChange={(e) => {
+            setFromCurrencyCode(e.target.value as '' | CurrencyCode);
+            setPage(0);
+          }}
           className={inputWhiteClass}
         >
           <option value="">Desde: Todas</option>
@@ -163,9 +143,10 @@ export function ExchangeRatesSection({
         <select
           aria-label="Filtrar moneda destino"
           value={toCurrencyCode}
-          onChange={(e) =>
-            setToCurrencyCode(e.target.value as '' | CurrencyCode)
-          }
+          onChange={(e) => {
+            setToCurrencyCode(e.target.value as '' | CurrencyCode);
+            setPage(0);
+          }}
           className={inputWhiteClass}
         >
           <option value="">Hacia: Todas</option>
@@ -181,7 +162,10 @@ export function ExchangeRatesSection({
           aria-label="Fecha desde"
           title="Fecha desde"
           value={effectiveFrom}
-          onChange={(e) => setEffectiveFrom(e.target.value)}
+          onChange={(e) => {
+            setEffectiveFrom(e.target.value);
+            setPage(0);
+          }}
           className={inputWhiteClass}
         />
 
@@ -190,7 +174,10 @@ export function ExchangeRatesSection({
           aria-label="Fecha hasta"
           title="Fecha hasta"
           value={effectiveTo}
-          onChange={(e) => setEffectiveTo(e.target.value)}
+          onChange={(e) => {
+            setEffectiveTo(e.target.value);
+            setPage(0);
+          }}
           className={inputWhiteClass}
         />
       </div>
@@ -278,16 +265,13 @@ export function ExchangeRatesSection({
         )}
       </Card>
 
-      {hasMore && !loading && (
-        <LoadMoreButton
-          loading={loadingMore}
-          onClick={() => {
-            void fetchRates(offset, true);
-          }}
-          loadedCount={offset}
-          totalCount={total}
-        />
-      )}
+      <PaginationBar
+        page={page}
+        pageSize={PAGE_SIZE}
+        total={total}
+        loading={loading}
+        onPageChange={setPage}
+      />
 
       <ExchangeRateFormModal
         open={modalOpen}

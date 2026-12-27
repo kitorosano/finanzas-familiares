@@ -31,11 +31,19 @@ const THEME_OPTIONS: Array<{
   { id: 'system', label: 'Sistema', icon: Monitor },
 ];
 
+const GRID_COLS_BY_COUNT: Record<number, string> = {
+  2: 'grid-cols-2',
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+  5: 'grid-cols-5',
+};
+
 export function AppearanceSection() {
   const {
     themeMode,
     setThemeMode,
     bottomNavSlots,
+    pinnedBottomNavSections,
     setBottomNavSlot,
     resetBottomNavSlots,
   } = usePreferences();
@@ -43,6 +51,7 @@ export function AppearanceSection() {
   const isDefaultSlots = DEFAULT_BOTTOM_NAV_SLOTS.every(
     (section, idx) => bottomNavSlots[idx] === section,
   );
+  const previewCount = pinnedBottomNavSections.length + 2;
 
   return (
     <div className="space-y-4">
@@ -82,12 +91,18 @@ export function AppearanceSection() {
         />
 
         <div className="space-y-4 p-4 sm:p-5">
-          {/* Preview de los 5 botones */}
+          {/* Preview dinámico de 2 a 5 botones */}
           <div>
-            <div className="mb-2 text-xs font-medium text-gray-500 dark:text-gray-400">
-              Vista previa
+            <div className="mb-2 flex items-center justify-between gap-2 text-xs font-medium text-gray-500 dark:text-gray-400">
+              <span>Vista previa</span>
+              <span>2 a 5 accesos activos · {previewCount} en uso</span>
             </div>
-            <div className="grid grid-cols-5 gap-1 rounded-2xl border border-gray-200 bg-gray-50 p-2 dark:border-gray-700 dark:bg-gray-900/50">
+            <div
+              className={cn(
+                'grid gap-1 rounded-2xl border border-gray-200 bg-gray-50 p-2 dark:border-gray-700 dark:bg-gray-900/50',
+                GRID_COLS_BY_COUNT[previewCount] ?? 'grid-cols-5',
+              )}
+            >
               {/* Inicio fijo */}
               <div className="relative flex flex-col items-center justify-center gap-1 rounded-xl bg-blue-50 px-1 py-2 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400">
                 <Lock className="absolute right-1 top-1 h-2.5 w-2.5 opacity-70" />
@@ -97,13 +112,13 @@ export function AppearanceSection() {
                 </span>
               </div>
 
-              {/* 3 Slots personalizables */}
-              {bottomNavSlots.map((sectionId, idx) => {
+              {/* Slots personalizables activos */}
+              {pinnedBottomNavSections.map((sectionId) => {
                 const meta = SECTION_REGISTRY[sectionId];
                 const Icon = meta.icon;
                 return (
                   <div
-                    key={`${idx}-${sectionId}`}
+                    key={sectionId}
                     className="flex flex-col items-center justify-center gap-1 rounded-xl border border-dashed border-gray-300 bg-white px-1 py-2 text-gray-700 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-200"
                   >
                     <Icon className="h-4 w-4 shrink-0" />
@@ -130,8 +145,9 @@ export function AppearanceSection() {
             <span className="font-medium text-gray-700 dark:text-gray-300">
               Más
             </span>
-            . Si elegís una sección que ya está en otro espacio, se
-            intercambian automáticamente.
+            . Podés dejar espacios vacíos para mostrar menos botones, y si elegís
+            una sección que ya está en otro espacio, se intercambian
+            automáticamente.
           </p>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -145,15 +161,19 @@ export function AppearanceSection() {
                 >
                   <select
                     id={`nav-slot-${slotIndex}`}
-                    value={currentSection}
-                    onChange={(e) =>
+                    value={currentSection ?? ''}
+                    onChange={(e) => {
+                      const nextValue = e.target.value;
                       setBottomNavSlot(
                         slotIndex,
-                        e.target.value as PinnableSection,
-                      )
-                    }
+                        nextValue === ''
+                          ? null
+                          : (nextValue as PinnableSection),
+                      );
+                    }}
                     className={cn(inputClass)}
                   >
+                    <option value="">Vacío (sin acceso)</option>
                     {SECTION_ORDER.map((sectionId) => {
                       const meta = SECTION_REGISTRY[sectionId];
                       const otherSlot = bottomNavSlots.indexOf(sectionId);

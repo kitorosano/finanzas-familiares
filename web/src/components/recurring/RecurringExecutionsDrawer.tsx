@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { History, Loader2 } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ChevronUp, History, Loader2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { EXECUTION_STATUS_META } from '../../lib/constants';
 import { cn, formatDate, formatDateTime, formatMoney } from '../../lib/format';
@@ -12,20 +12,26 @@ import { DrawerModal } from '../DrawerModal';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { FilterChips } from '../ui/FilterChips';
+import { inputWhiteClass } from '../ui/FormFields';
 
 export interface RecurringExecutionsDrawerProps {
   open: boolean;
   onClose: () => void;
-  item: RecurringTransaction | null;
   refreshKey: number;
+  initialItems?: RecurringTransaction[];
 }
 
 export function RecurringExecutionsDrawer({
   open,
   onClose,
-  item,
   refreshKey,
+  initialItems,
 }: RecurringExecutionsDrawerProps) {
+  const [expanded, setExpanded] = useState(false);
+  const [selectedRecurringId, setSelectedRecurringId] = useState('');
+  const [allRecurrings, setAllRecurrings] = useState<RecurringTransaction[]>(
+    initialItems ?? [],
+  );
   const [statusFilter, setStatusFilter] = useState<
     'all' | RecurringTransactionExecutionStatus
   >('all');
@@ -33,16 +39,46 @@ export function RecurringExecutionsDrawer({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!open) {
+      setExpanded(false);
+      return;
+    }
+    if (initialItems) {
+      setAllRecurrings(initialItems);
+    }
+    let active = true;
+    api
+      .listRecurringTransactions({ includeInactive: true, limit: 100 })
+      .then((res) => {
+        if (active) setAllRecurrings(res.data);
+      })
+      .catch(() => {
+        // Non-fatal: keep initialItems if any
+      });
+    return () => {
+      active = false;
+    };
+  }, [open, initialItems]);
+
+  const selectedRecurring = useMemo(
+    () => allRecurrings.find((r) => r.id === selectedRecurringId) ?? null,
+    [allRecurrings, selectedRecurringId],
+  );
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
       const status = statusFilter === 'all' ? undefined : statusFilter;
-      const res = item
-        ? await api.listRecurringTransactionExecutionsById(item.id, {
-            status,
-            limit: 50,
-          })
+      const res = selectedRecurringId
+        ? await api.listRecurringTransactionExecutionsById(
+            selectedRecurringId,
+            {
+              status,
+              limit: 50,
+            },
+          )
         : await api.listRecurringTransactionExecutions({
             status,
             limit: 50,
@@ -57,21 +93,63 @@ export function RecurringExecutionsDrawer({
     } finally {
       setLoading(false);
     }
-  }, [item, statusFilter]);
+  }, [selectedRecurringId, statusFilter]);
 
   useEffect(() => {
     if (!open) return;
     void load();
   }, [open, load, refreshKey]);
 
+  const handleClose = () => {
+    setExpanded(false);
+    onClose();
+  };
+
   return (
     <DrawerModal
       open={open}
-      onClose={onClose}
-      title={item ? `Ejecuciones · ${item.description}` : 'Historial de ejecuciones'}
+      onClose={handleClose}
+      title={
+        selectedRecurring
+          ? `Ejecuciones · ${selectedRecurring.description}`
+          : 'Historial de ejecuciones'
+      }
       size="lg"
+      expandable
+      expanded={expanded}
+      onToggleExpand={() => setExpanded((prev) => !prev)}
     >
       <div className="space-y-3">
+        {expanded ? (
+          <select
+            aria-label="Filtrar por recurrencia"
+            value={selectedRecurringId}
+            onChange={(e) => setSelectedRecurringId(e.target.value)}
+            className={inputWhiteClass}
+          >
+            <option value="">Todas las recurrencias</option>
+            {allRecurrings.map((rec) => (
+              <option key={rec.id} value={rec.id}>
+                {rec.description}
+                {!rec.isActive ? ' (Pausado)' : ''}
+              </option>
+            ))}
+          </select>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setExpanded(true)}
+            className="inline-flex max-w-full items-center gap-1.5 rounded-full border border-dashed border-gray-300 bg-gray-50 px-3 py-1.5 text-xs font-medium text-gray-600 transition-colors hover:border-blue-400 hover:bg-blue-50 hover:text-blue-700 dark:border-gray-600 dark:bg-gray-900/40 dark:text-gray-300 dark:hover:border-blue-500 dark:hover:bg-blue-900/20 dark:hover:text-blue-300"
+          >
+            <ChevronUp className="h-3.5 w-3.5 shrink-0" />
+            <span className="truncate">
+              {selectedRecurring
+                ? selectedRecurring.description
+                : 'Expandir para filtrar por recurrencia'}
+            </span>
+          </button>
+        )}
+
         <FilterChips<'all' | RecurringTransactionExecutionStatus>
           ariaLabel="Filtrar ejecuciones"
           value={statusFilter}

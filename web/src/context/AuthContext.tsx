@@ -21,6 +21,7 @@ export interface AuthContextValue {
   login: (email: string, password: string, householdId?: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshMe: () => Promise<void>;
+  updateUserContext: (patch: Partial<AuthUser>) => void;
   updateHouseholdContext: (patch: Partial<AuthHousehold>) => void;
 }
 
@@ -90,6 +91,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setHousehold(res.household);
   }, []);
 
+  const updateUserContext = useCallback((patch: Partial<AuthUser>) => {
+    setUser((prev) => (prev ? { ...prev, ...patch } : prev));
+  }, []);
+
   const updateHouseholdContext = useCallback((patch: Partial<AuthHousehold>) => {
     setHousehold((prev) => (prev ? { ...prev, ...patch } : prev));
   }, []);
@@ -102,9 +107,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       refreshMe,
+      updateUserContext,
       updateHouseholdContext,
     }),
-    [user, household, loading, login, logout, refreshMe, updateHouseholdContext],
+    [
+      user,
+      household,
+      loading,
+      login,
+      logout,
+      refreshMe,
+      updateUserContext,
+      updateHouseholdContext,
+    ],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

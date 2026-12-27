@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Eye, EyeOff, Plus, Wallet } from 'lucide-react';
+import { Eye, EyeOff, Wallet } from 'lucide-react';
 import { AccountCard } from '../components/accounts/AccountCard';
 import { AccountFormModal } from '../components/accounts/AccountFormModal';
 import { Card } from '../components/ui/Card';
@@ -92,18 +92,6 @@ export default function AccountsPage({
             ) : (
               <EyeOff className="h-4 w-4" />
             )}
-          </IconButton>
-
-          <IconButton
-            label="Nueva cuenta"
-            variant="primary"
-            size="md"
-            onClick={() => {
-              setEditing(null);
-              setModalOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
           </IconButton>
         </div>
       </div>

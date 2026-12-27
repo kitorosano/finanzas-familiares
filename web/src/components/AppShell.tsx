@@ -4,7 +4,6 @@ import {
   Eye,
   EyeOff,
   Home,
-  LogOut,
   MoreHorizontal,
   Plus,
   RefreshCw,
@@ -45,6 +44,13 @@ interface DynamicNavItem {
   icon: ComponentType<{ className?: string }>;
 }
 
+const GRID_COLS_BY_COUNT: Record<number, string> = {
+  2: 'grid-cols-2',
+  3: 'grid-cols-3',
+  4: 'grid-cols-4',
+  5: 'grid-cols-5',
+};
+
 export function AppShell({
   activeSection,
   onSelectNav,
@@ -54,8 +60,9 @@ export function AppShell({
   refreshing = false,
   children,
 }: AppShellProps) {
-  const { household, logout } = useAuth();
-  const { privacyMode, togglePrivacyMode, bottomNavSlots } = usePreferences();
+  const { household } = useAuth();
+  const { privacyMode, togglePrivacyMode, pinnedBottomNavSections } =
+    usePreferences();
   const { isStandalone, canPromptNative, isIosSafari, promptInstall } =
     usePwaInstall();
   const pull = useIosPullToRefresh({ onRefresh, refreshing });
@@ -64,7 +71,7 @@ export function AppShell({
   const navItems = useMemo<DynamicNavItem[]>(
     () => [
       { id: 'dashboard', label: 'Inicio', shortLabel: 'Inicio', icon: Home },
-      ...bottomNavSlots.map((sectionId) => {
+      ...pinnedBottomNavSections.map((sectionId) => {
         const meta = SECTION_REGISTRY[sectionId];
         return {
           id: sectionId as NavTab,
@@ -75,13 +82,14 @@ export function AppShell({
       }),
       { id: 'more', label: 'Más', shortLabel: 'Más', icon: MoreHorizontal },
     ],
-    [bottomNavSlots],
+    [pinnedBottomNavSections],
   );
 
   const activeNavId: NavTab =
     activeSection === 'dashboard'
       ? 'dashboard'
-      : activeSection !== 'more' && bottomNavSlots.includes(activeSection)
+      : activeSection !== 'more' &&
+          pinnedBottomNavSections.includes(activeSection)
         ? activeSection
         : 'more';
 
@@ -174,17 +182,6 @@ export function AppShell({
                 <Eye className="h-4 w-4" />
               )}
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                void logout();
-              }}
-              aria-label="Cerrar sesión"
-              title="Cerrar sesión"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-rose-50 hover:text-rose-600 dark:text-gray-300 dark:hover:bg-rose-900/30 dark:hover:text-rose-400"
-            >
-              <LogOut className="h-4 w-4" />
-            </button>
           </div>
         </div>
       </header>
@@ -257,7 +254,12 @@ export function AppShell({
         aria-label="Navegación inferior"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 backdrop-blur pb-safe dark:border-gray-700 dark:bg-gray-800/95 md:hidden"
       >
-        <div className="mx-auto grid h-16 max-w-lg grid-cols-5">
+        <div
+          className={cn(
+            'mx-auto grid h-16 max-w-lg',
+            GRID_COLS_BY_COUNT[navItems.length] ?? 'grid-cols-5',
+          )}
+        >
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = activeNavId === item.id;

@@ -3,7 +3,7 @@ import { ERROR_CODES } from '../../errors/error-codes.js';
 
 import type { HouseholdScope } from '../authorization/authorization.types.js';
 
-import { listAuditLogRows } from './audit.db.js';
+import { countAuditLogRows, listAuditLogRows } from './audit.db.js';
 import { decodeAuditCursor, encodeAuditCursor } from './audit.utils.js';
 
 import type { AuditLogResult, AuditQuerystring } from './audit.types.js';
@@ -26,15 +26,25 @@ export async function listAuditLog(
 
   const limit = query.limit ?? 50;
   const cursor = decodeAuditCursor(query.cursor);
+  const offset = query.cursor ? 0 : (query.offset ?? 0);
 
-  const rows = await listAuditLogRows(scope.householdId, {
-    action: query.action,
-    entityName: query.entityName,
-    cursor,
-    createdFrom: query.createdFrom,
-    createdTo: query.createdTo,
-    limit: limit + 1,
-  });
+  const [rows, total] = await Promise.all([
+    listAuditLogRows(scope.householdId, {
+      action: query.action,
+      entityName: query.entityName,
+      cursor,
+      createdFrom: query.createdFrom,
+      createdTo: query.createdTo,
+      limit: limit + 1,
+      offset,
+    }),
+    countAuditLogRows(scope.householdId, {
+      action: query.action,
+      entityName: query.entityName,
+      createdFrom: query.createdFrom,
+      createdTo: query.createdTo,
+    }),
+  ]);
 
   const hasMore = rows.length > limit;
   const data = rows.slice(0, limit);
@@ -44,6 +54,8 @@ export async function listAuditLog(
     data,
     pagination: {
       limit,
+      offset,
+      total,
       hasMore,
       nextCursor: hasMore && lastRecord ? encodeAuditCursor(lastRecord) : null,
     },

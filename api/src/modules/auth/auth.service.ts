@@ -19,6 +19,7 @@ import {
   findUserByEmail,
   findUserPasswordById,
   findUserPasswordForUpdate,
+  findUserProfileForUpdate,
   insertReplacementRefreshToken,
   linkReplacementRefreshToken,
   listUserHouseholds,
@@ -30,6 +31,7 @@ import {
   revokeSessionOnLogout,
   revokeSessionOnRefreshTokenReuse,
   updateSessionLastUsed,
+  updateUserDisplayName,
   updateUserPasswordHash,
 } from './auth.db.js';
 import { ARGON2_OPTIONS, REFRESH_TTL_MS } from './auth.constants.js';
@@ -49,6 +51,7 @@ import type {
   HouseholdRow,
   SessionMetadata,
   SessionResult,
+  UpdateProfileBody,
 } from './auth.types.js';
 
 async function createSession(
@@ -453,5 +456,58 @@ export async function changeUserPassword(
         otherSessionsRevoked: revokedSessionsCount,
       },
     });
+  });
+}
+
+export async function updateUserProfile(
+  scope: HouseholdScope,
+  body: UpdateProfileBody,
+): Promise<AuthUser> {
+  const displayName = body.displayName.trim();
+
+  if (displayName.length === 0) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      'El nombre no puede estar vacío',
+    );
+  }
+
+  return withTransaction(async (client) => {
+    await setAuditActor(client, scope.userId);
+
+    const locked = await findUserProfileForUpdate(client, scope.userId);
+
+    if (!locked || !locked.is_active) {
+      throw new AppError(
+        401,
+        ERROR_CODES.USER_INACTIVE,
+        'El usuario no está activo',
+      );
+    }
+
+    const updated = await updateUserDisplayName(
+      client,
+      scope.userId,
+      displayName,
+    );
+
+    if (!updated) {
+      throw new Error('Could not update user profile');
+    }
+
+    await writeAuditLog(client, scope, {
+      action: 'update',
+      entityName: 'users',
+      entityId: scope.userId,
+      oldValues: { displayName: locked.display_name },
+      newValues: { displayName: updated.display_name },
+    });
+
+    return {
+      id: updated.id,
+      email: updated.email,
+      displayName: updated.display_name,
+    };
   });
 }

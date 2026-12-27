@@ -37,6 +37,17 @@ export interface ChangePasswordBody {
   newPassword: string;
 }
 
+export interface UpdateProfileBody {
+  displayName: string;
+}
+
+export interface UserProfileRow {
+  id: string;
+  email: string;
+  display_name: string;
+  is_active: boolean;
+}
+
 export interface UserPasswordRow {
   id: string;
   password_hash: string | null;

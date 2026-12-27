@@ -4,10 +4,7 @@ import {
   Eye,
   EyeOff,
   History,
-  Pause,
-  Pencil,
   Play,
-  Plus,
   Repeat,
 } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -52,7 +49,6 @@ export function RecurringSection({
   const [formOpen, setFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<RecurringTransaction | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [historyItem, setHistoryItem] = useState<RecurringTransaction | null>(null);
   const lastTriggerRef = useRef(createTrigger ?? 0);
 
   useEffect(() => {
@@ -111,23 +107,6 @@ export function RecurringSection({
     }
   };
 
-  const toggleActive = async (item: RecurringTransaction) => {
-    setError(null);
-    try {
-      await api.updateRecurringTransaction(item.id, {
-        isActive: !item.isActive,
-      });
-      void loadItems();
-      onChanged();
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo actualizar el estado del recurrente.',
-      );
-    }
-  };
-
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-2">
@@ -148,10 +127,7 @@ export function RecurringSection({
             label="Historial global"
             variant="outline"
             size="md"
-            onClick={() => {
-              setHistoryItem(null);
-              setHistoryOpen(true);
-            }}
+            onClick={() => setHistoryOpen(true)}
           >
             <History className="h-4 w-4" />
           </IconButton>
@@ -167,17 +143,6 @@ export function RecurringSection({
             ) : (
               <EyeOff className="h-4 w-4" />
             )}
-          </IconButton>
-          <IconButton
-            label="Nuevo recurrente"
-            variant="primary"
-            size="md"
-            onClick={() => {
-              setEditingItem(null);
-              setFormOpen(true);
-            }}
-          >
-            <Plus className="h-4 w-4" />
           </IconButton>
         </div>
       </div>
@@ -219,32 +184,40 @@ export function RecurringSection({
             {items.map((item) => (
               <li
                 key={item.id}
-                className={cn('p-4', !item.isActive && 'opacity-60')}
+                className={cn(!item.isActive && 'opacity-60')}
               >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="truncate text-sm font-semibold text-gray-900 dark:text-white">
-                        {item.description}
-                      </span>
-                      <Badge variant="violet">
-                        {formatFrequency(item.frequency, item.intervalValue)}
-                      </Badge>
-                      {!item.isActive && <Badge variant="neutral">Pausado</Badge>}
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.currentTarget.blur();
+                    setEditingItem(item);
+                    setFormOpen(true);
+                  }}
+                  className="block w-full p-4 text-left transition-colors hover:bg-gray-50/80 focus:outline-none focus-visible:bg-blue-50/50 dark:hover:bg-gray-700/40"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="truncate text-sm font-semibold text-gray-900 dark:text-white">
+                          {item.description}
+                        </span>
+                        <Badge variant="violet">
+                          {formatFrequency(item.frequency, item.intervalValue)}
+                        </Badge>
+                        {!item.isActive && <Badge variant="neutral">Pausado</Badge>}
+                      </div>
+                      <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                        {item.accountName} · {item.categoryName}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-gray-400 dark:text-gray-500">
+                        Próxima: {formatDate(item.nextOccurrence)}
+                        {item.endDate ? ` · Fin: ${formatDate(item.endDate)}` : ''}
+                      </div>
                     </div>
-                    <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
-                      {item.accountName} · {item.categoryName}
-                    </div>
-                    <div className="mt-0.5 text-[11px] text-gray-400 dark:text-gray-500">
-                      Próxima: {formatDate(item.nextOccurrence)}
-                      {item.endDate ? ` · Fin: ${formatDate(item.endDate)}` : ''}
-                    </div>
-                  </div>
 
-                  <div className="flex shrink-0 flex-col items-end gap-1.5">
                     <span
                       className={cn(
-                        'text-sm font-semibold tabular-nums',
+                        'shrink-0 text-sm font-semibold tabular-nums',
                         item.transactionType === 'income'
                           ? 'text-emerald-600 dark:text-emerald-400'
                           : 'text-rose-600 dark:text-rose-400',
@@ -253,39 +226,8 @@ export function RecurringSection({
                       {item.transactionType === 'income' ? '+' : '-'}
                       {formatMoney(item.amount, item.currencyCode)}
                     </span>
-                    <div className="flex items-center gap-0.5">
-                      <IconButton
-                        label="Ver ejecuciones"
-                        onClick={() => {
-                          setHistoryItem(item);
-                          setHistoryOpen(true);
-                        }}
-                      >
-                        <History className="h-3.5 w-3.5" />
-                      </IconButton>
-                      <IconButton
-                        label={item.isActive ? 'Pausar' : 'Reanudar'}
-                        variant={item.isActive ? 'danger' : 'success'}
-                        onClick={() => void toggleActive(item)}
-                      >
-                        {item.isActive ? (
-                          <Pause className="h-3.5 w-3.5" />
-                        ) : (
-                          <Play className="h-3.5 w-3.5" />
-                        )}
-                      </IconButton>
-                      <IconButton
-                        label="Editar"
-                        onClick={() => {
-                          setEditingItem(item);
-                          setFormOpen(true);
-                        }}
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                      </IconButton>
-                    </div>
                   </div>
-                </div>
+                </button>
               </li>
             ))}
           </ul>
@@ -310,7 +252,7 @@ export function RecurringSection({
       <RecurringExecutionsDrawer
         open={historyOpen}
         onClose={() => setHistoryOpen(false)}
-        item={historyItem}
+        initialItems={items}
         refreshKey={refreshKey}
       />
     </div>

@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   CheckCircle2,
-  Eye,
-  EyeOff,
-  KeyRound,
   Loader2,
   Save,
   SlidersHorizontal,
@@ -20,7 +17,7 @@ import { cn, formatDate } from '../../lib/format';
 import type { CurrencyCode, HouseholdDetail } from '../../types/models';
 import { Card, CardHeader } from '../ui/Card';
 import { ErrorAlert } from '../ui/ErrorAlert';
-import { FormField, ToggleRow, inputClass } from '../ui/FormFields';
+import { FormField, inputClass } from '../ui/FormFields';
 
 export interface HouseholdSectionProps {
   refreshKey: number;
@@ -63,33 +60,15 @@ export function HouseholdSection({
   const [name, setName] = useState('');
   const [baseCurrencyCode, setBaseCurrencyCode] = useState<CurrencyCode>('UYU');
   const [timeZone, setTimeZone] = useState('America/Montevideo');
-  const [cardDueAlertDays, setCardDueAlertDays] = useState('3');
-  const [budgetAlertWarningPct, setBudgetAlertWarningPct] = useState('80');
-  const [budgetAlertCriticalPct, setBudgetAlertCriticalPct] = useState('100');
-  const [whatsappAlertsEnabled, setWhatsappAlertsEnabled] = useState(true);
   const [savingSettings, setSavingSettings] = useState(false);
   const [settingsError, setSettingsError] = useState<string | null>(null);
   const [settingsSuccess, setSettingsSuccess] = useState<string | null>(null);
-
-  // Password form state
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
-  const [savingPassword, setSavingPassword] = useState(false);
-  const [passwordError, setPasswordError] = useState<string | null>(null);
-  const [passwordSuccess, setPasswordSuccess] = useState<string | null>(null);
 
   const hydrateForm = useCallback((data: HouseholdDetail) => {
     setHousehold(data);
     setName(data.name);
     setBaseCurrencyCode(data.baseCurrencyCode);
     setTimeZone(data.timeZone);
-    setCardDueAlertDays(String(data.cardDueAlertDays));
-    setBudgetAlertWarningPct(String(data.budgetAlertWarningPct));
-    setBudgetAlertCriticalPct(String(data.budgetAlertCriticalPct));
-    setWhatsappAlertsEnabled(data.whatsappAlertsEnabled);
   }, []);
 
   const loadHousehold = useCallback(async () => {
@@ -130,51 +109,12 @@ export function HouseholdSection({
       return;
     }
 
-    const dueDays = Number(cardDueAlertDays);
-    if (!Number.isInteger(dueDays) || dueDays < 0 || dueDays > 30) {
-      setSettingsError(
-        'Los días de aviso de tarjetas deben ser un número entero entre 0 y 30.',
-      );
-      return;
-    }
-
-    const warningPct = Number(budgetAlertWarningPct);
-    if (!Number.isInteger(warningPct) || warningPct < 1 || warningPct > 100) {
-      setSettingsError(
-        'El umbral de aviso de presupuesto debe estar entre 1% y 100%.',
-      );
-      return;
-    }
-
-    const criticalPct = Number(budgetAlertCriticalPct);
-    if (
-      !Number.isInteger(criticalPct) ||
-      criticalPct < 1 ||
-      criticalPct > 500
-    ) {
-      setSettingsError(
-        'El umbral crítico de presupuesto debe estar entre 1% y 500%.',
-      );
-      return;
-    }
-
-    if (criticalPct < warningPct) {
-      setSettingsError(
-        'El umbral crítico debe ser mayor o igual al umbral de aviso.',
-      );
-      return;
-    }
-
     setSavingSettings(true);
     try {
       const updated = await api.updateHousehold({
         name: trimmedName,
         baseCurrencyCode,
         timeZone,
-        cardDueAlertDays: dueDays,
-        budgetAlertWarningPct: warningPct,
-        budgetAlertCriticalPct: criticalPct,
-        whatsappAlertsEnabled,
       });
       hydrateForm(updated);
       updateHouseholdContext({
@@ -192,55 +132,6 @@ export function HouseholdSection({
       );
     } finally {
       setSavingSettings(false);
-    }
-  };
-
-  const handleChangePassword = async (e: FormEvent) => {
-    e.preventDefault();
-    setPasswordError(null);
-    setPasswordSuccess(null);
-
-    if (!currentPassword) {
-      setPasswordError('Ingresá tu contraseña actual.');
-      return;
-    }
-    if (newPassword.length < 8) {
-      setPasswordError('La nueva contraseña debe tener al menos 8 caracteres.');
-      return;
-    }
-    if (newPassword === currentPassword) {
-      setPasswordError(
-        'La nueva contraseña debe ser diferente a la contraseña actual.',
-      );
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordError('Las contraseñas nuevas no coinciden.');
-      return;
-    }
-
-    setSavingPassword(true);
-    try {
-      const res = await api.changePassword({
-        currentPassword,
-        newPassword,
-      });
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      setShowCurrentPassword(false);
-      setShowNewPassword(false);
-      setPasswordSuccess(
-        res.message || 'Contraseña actualizada correctamente.',
-      );
-    } catch (err) {
-      setPasswordError(
-        err instanceof Error
-          ? err.message
-          : 'No se pudo cambiar la contraseña.',
-      );
-    } finally {
-      setSavingPassword(false);
     }
   };
 
@@ -360,12 +251,12 @@ export function HouseholdSection({
         )}
       </Card>
 
-      {/* 2. Configuración y alertas */}
+      {/* 2. Configuración del hogar */}
       <Card>
         <CardHeader
           icon={SlidersHorizontal}
           iconClassName="h-4 w-4 text-blue-600 dark:text-blue-400"
-          title="Configuración y alertas"
+          title="Configuración del hogar"
         />
 
         {loading && !household ? (
@@ -433,75 +324,6 @@ export function HouseholdSection({
               </FormField>
             </div>
 
-            <div className="border-t border-gray-100 pt-4 dark:border-gray-700/70">
-              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                Umbrales de alertas
-              </h3>
-
-              <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
-                <FormField
-                  htmlFor="household-card-days"
-                  label="Aviso tarjetas (días antes)"
-                >
-                  <input
-                    id="household-card-days"
-                    type="number"
-                    inputMode="numeric"
-                    min={0}
-                    max={30}
-                    step={1}
-                    value={cardDueAlertDays}
-                    onChange={(e) => setCardDueAlertDays(e.target.value)}
-                    required
-                    className={inputClass}
-                  />
-                </FormField>
-
-                <FormField
-                  htmlFor="household-budget-warning"
-                  label="Presupuesto aviso (%)"
-                >
-                  <input
-                    id="household-budget-warning"
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={100}
-                    step={1}
-                    value={budgetAlertWarningPct}
-                    onChange={(e) => setBudgetAlertWarningPct(e.target.value)}
-                    required
-                    className={inputClass}
-                  />
-                </FormField>
-
-                <FormField
-                  htmlFor="household-budget-critical"
-                  label="Presupuesto crítico (%)"
-                >
-                  <input
-                    id="household-budget-critical"
-                    type="number"
-                    inputMode="numeric"
-                    min={1}
-                    max={500}
-                    step={1}
-                    value={budgetAlertCriticalPct}
-                    onChange={(e) => setBudgetAlertCriticalPct(e.target.value)}
-                    required
-                    className={inputClass}
-                  />
-                </FormField>
-              </div>
-
-              <ToggleRow
-                label="Alertas proactivas por WhatsApp"
-                checked={whatsappAlertsEnabled}
-                onChange={setWhatsappAlertsEnabled}
-                className="mt-3.5"
-              />
-            </div>
-
             <div className="flex justify-end pt-1">
               <button
                 type="submit"
@@ -518,119 +340,6 @@ export function HouseholdSection({
             </div>
           </form>
         )}
-      </Card>
-
-      {/* 3. Cambiar mi contraseña */}
-      <Card>
-        <CardHeader
-          icon={KeyRound}
-          iconClassName="h-4 w-4 text-amber-600 dark:text-amber-400"
-          title="Cambiar mi contraseña"
-        />
-
-        <form onSubmit={handleChangePassword} className="space-y-4 p-4 sm:p-5">
-          {passwordError && <ErrorAlert message={passwordError} />}
-          {passwordSuccess && <SuccessAlert message={passwordSuccess} />}
-
-          <FormField htmlFor="current-password" label="Contraseña actual">
-            <div className="relative">
-              <input
-                id="current-password"
-                type={showCurrentPassword ? 'text' : 'password'}
-                autoComplete="current-password"
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                required
-                className={cn(inputClass, 'pr-10')}
-              />
-              <button
-                type="button"
-                onClick={() => setShowCurrentPassword((v) => !v)}
-                aria-label={
-                  showCurrentPassword
-                    ? 'Ocultar contraseña actual'
-                    : 'Mostrar contraseña actual'
-                }
-                className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-              >
-                {showCurrentPassword ? (
-                  <EyeOff className="h-4 w-4" />
-                ) : (
-                  <Eye className="h-4 w-4" />
-                )}
-              </button>
-            </div>
-          </FormField>
-
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
-            <FormField
-              htmlFor="new-password"
-              label="Nueva contraseña (mínimo 8 caracteres)"
-            >
-              <div className="relative">
-                <input
-                  id="new-password"
-                  type={showNewPassword ? 'text' : 'password'}
-                  autoComplete="new-password"
-                  minLength={8}
-                  maxLength={128}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  required
-                  className={cn(inputClass, 'pr-10')}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowNewPassword((v) => !v)}
-                  aria-label={
-                    showNewPassword
-                      ? 'Ocultar nueva contraseña'
-                      : 'Mostrar nueva contraseña'
-                  }
-                  className="absolute inset-y-0 right-0 flex items-center px-3 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
-                >
-                  {showNewPassword ? (
-                    <EyeOff className="h-4 w-4" />
-                  ) : (
-                    <Eye className="h-4 w-4" />
-                  )}
-                </button>
-              </div>
-            </FormField>
-
-            <FormField
-              htmlFor="confirm-password"
-              label="Confirmar nueva contraseña"
-            >
-              <input
-                id="confirm-password"
-                type={showNewPassword ? 'text' : 'password'}
-                autoComplete="new-password"
-                minLength={8}
-                maxLength={128}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-                className={inputClass}
-              />
-            </FormField>
-          </div>
-
-          <div className="flex justify-end pt-1">
-            <button
-              type="submit"
-              disabled={savingPassword}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gray-900 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-gray-800 disabled:opacity-50 dark:bg-blue-600 dark:hover:bg-blue-700 sm:w-auto"
-            >
-              {savingPassword ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <KeyRound className="h-4 w-4" />
-              )}
-              <span>Actualizar contraseña</span>
-            </button>
-          </div>
-        </form>
       </Card>
     </div>
   );
