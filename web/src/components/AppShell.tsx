@@ -10,8 +10,9 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { cn } from '../lib/format';
+import type { NavTab } from '../types/models';
 
-export type NavTab = 'dashboard' | 'transactions' | 'accounts' | 'more';
+export type { NavTab };
 
 export interface AppShellProps {
   activeTab: NavTab;
