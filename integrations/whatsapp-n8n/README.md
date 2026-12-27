@@ -52,6 +52,9 @@ WHATSAPP_PHONE_NUMBER_ID=id-del-numero-en-meta
 WHATSAPP_ALLOWED_PHONES=59899123456,59899654321
 # Opcional: mapeo teléfono -> titular (holderName) para desambiguar cuentas con mismo nombre
 WHATSAPP_PHONE_HOLDERS=59899123456:Kebu,59899654321:Vicky
+# Opcional: fallback híbrido con Gemini API (solo se invoca cuando el parser determinista deja campos sin entender)
+GEMINI_API_KEY=AIza...
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 > **Nota:** Creá un usuario dedicado en `finanzas` (o usá un miembro del hogar) con contraseña configurada vía:
