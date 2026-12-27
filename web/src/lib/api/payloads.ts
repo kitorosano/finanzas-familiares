@@ -9,6 +9,7 @@ import type {
   PayCreditCardInput,
   UpdateBudgetInput,
   UpdateHouseholdInput,
+  UpdateProfileInput,
   UpdateRecurringTransactionInput,
   UpdateSavingsGoalInput,
   UpdateTagInput,
@@ -344,6 +345,14 @@ export function cleanChangePasswordPayload(
   return {
     currentPassword: input.currentPassword,
     newPassword: input.newPassword,
+  };
+}
+
+export function cleanUpdateProfilePayload(
+  input: UpdateProfileInput,
+): Record<string, unknown> {
+  return {
+    displayName: input.displayName.trim(),
   };
 }
 

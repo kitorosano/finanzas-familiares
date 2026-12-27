@@ -4,6 +4,7 @@ import type {
   AuditLogResponse,
   AuthMeResponse,
   AuthResponse,
+  AuthUser,
   AvailableBalance,
   Budget,
   Category,
@@ -56,6 +57,8 @@ import type {
   UpdateCategoryInput,
   UpdateExchangeRateInput,
   UpdateHouseholdInput,
+  UpdateProfileInput,
+  UpdateProfileResponse,
   UpdateRecurringTransactionInput,
   UpdateSavingsGoalInput,
   UpdateTagInput,
@@ -83,6 +86,7 @@ import {
   cleanTagUpdatePayload,
   cleanTransactionCreatePayload,
   cleanTransactionUpdatePayload,
+  cleanUpdateProfilePayload,
 } from './payloads';
 
 export const api = {
@@ -132,6 +136,14 @@ export const api = {
       method: 'POST',
       body: cleanChangePasswordPayload(input),
     });
+  },
+
+  async updateProfile(input: UpdateProfileInput): Promise<AuthUser> {
+    const res = await request<UpdateProfileResponse>('/auth/me', {
+      method: 'PATCH',
+      body: cleanUpdateProfilePayload(input),
+    });
+    return res.user;
   },
 
   async getHousehold(): Promise<HouseholdDetail> {

@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 import {
   ArrowLeftRight,
+  Bell,
   Calculator,
   Coins,
   CreditCard,
@@ -12,6 +13,7 @@ import {
   Tag,
   Target,
   TrendingUp,
+  User,
   Wallet,
 } from 'lucide-react';
 import type { AppSection, PinnableSection } from '../types/models';
@@ -28,18 +30,20 @@ export interface SectionMeta {
 
 export const SECTION_ORDER: PinnableSection[] = [
   'historics',
-  'transactions',
-  'accounts',
   'available-balance',
+  'accounts',
   'credit-cards',
+  'transactions',
+  'categories',
   'budgets',
   'savings-goals',
   'recurring',
-  'categories',
   'rates',
+  'notifications',
   'audit',
   'household',
   'appearance',
+  'user',
 ];
 
 export const SECTION_REGISTRY: Record<PinnableSection, SectionMeta> = {
@@ -143,6 +147,16 @@ export const SECTION_REGISTRY: Record<PinnableSection, SectionMeta> = {
       'bg-cyan-50 text-cyan-600 dark:bg-cyan-900/30 dark:text-cyan-400',
     path: '/mas/cotizaciones',
   },
+  notifications: {
+    id: 'notifications',
+    title: 'Notificaciones',
+    shortLabel: 'Notif.',
+    subtitle: 'Umbrales y avisos de alertas',
+    icon: Bell,
+    badgeClass:
+      'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
+    path: '/mas/notificaciones',
+  },
   audit: {
     id: 'audit',
     title: 'Auditoría',
@@ -157,7 +171,7 @@ export const SECTION_REGISTRY: Record<PinnableSection, SectionMeta> = {
     id: 'household',
     title: 'Hogar',
     shortLabel: 'Hogar',
-    subtitle: 'Miembros, alertas y clave',
+    subtitle: 'Miembros y configuración base',
     icon: Settings,
     badgeClass:
       'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400',
@@ -172,6 +186,16 @@ export const SECTION_REGISTRY: Record<PinnableSection, SectionMeta> = {
     badgeClass:
       'bg-fuchsia-50 text-fuchsia-600 dark:bg-fuchsia-900/30 dark:text-fuchsia-400',
     path: '/mas/apariencia',
+  },
+  user: {
+    id: 'user',
+    title: 'Usuario',
+    shortLabel: 'Usuario',
+    subtitle: 'Perfil, contraseña y sesión',
+    icon: User,
+    badgeClass:
+      'bg-slate-100 text-slate-600 dark:bg-slate-700/60 dark:text-slate-300',
+    path: '/mas/usuario',
   },
 };
 
@@ -191,9 +215,11 @@ const SLUG_TO_SECTION: Record<string, PinnableSection> = {
   recurrentes: 'recurring',
   categorias: 'categories',
   cotizaciones: 'rates',
+  notificaciones: 'notifications',
   auditoria: 'audit',
   hogar: 'household',
   apariencia: 'appearance',
+  usuario: 'user',
 };
 
 export function parseRoute(pathname: string): AppSection {

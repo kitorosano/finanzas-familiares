@@ -153,7 +153,7 @@ export default function DashboardPage({
         alerts={alerts}
         onOpenCards={() => onNavigate('credit-cards')}
         onOpenBudgets={() => onNavigate('budgets')}
-        onOpenHousehold={() => onNavigate('household')}
+        onOpenHousehold={() => onNavigate('notifications')}
       />
 
       {loading && !summary ? (

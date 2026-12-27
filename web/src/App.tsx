@@ -81,7 +81,7 @@ const CONTEXTUAL_FAB_ACTIONS: Partial<Record<PinnableSection, FabActionConfig>> 
 
 function AuthenticatedApp() {
   const { household } = useAuth();
-  const { privacyMode, bottomNavSlots } = usePreferences();
+  const { privacyMode, pinnedBottomNavSections } = usePreferences();
   void privacyMode;
 
   const [activeSection, setActiveSection] = useState<AppSection>(() =>
@@ -198,7 +198,7 @@ function AuthenticatedApp() {
   const isPinnedActiveSection =
     activeSection !== 'dashboard' &&
     activeSection !== 'more' &&
-    bottomNavSlots.includes(activeSection);
+    pinnedBottomNavSections.includes(activeSection);
 
   return (
     <AppShell

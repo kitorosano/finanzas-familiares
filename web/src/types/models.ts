@@ -9,9 +9,11 @@ export type PinnableSection =
   | 'recurring'
   | 'categories'
   | 'rates'
+  | 'notifications'
   | 'audit'
   | 'household'
-  | 'appearance';
+  | 'appearance'
+  | 'user';
 
 export type AppSection = 'dashboard' | 'more' | PinnableSection;
 export type MoreSection = PinnableSection;
@@ -834,6 +836,8 @@ export interface AuditLogRow {
 
 export interface AuditPagination {
   limit: number;
+  offset?: number;
+  total?: number;
   hasMore: boolean;
   nextCursor: string | null;
 }
@@ -845,6 +849,7 @@ export interface AuditLogResponse {
 
 export interface ListAuditParams {
   limit?: number;
+  offset?: number;
   cursor?: string;
   action?: AuditAction;
   entityName?: string;
@@ -897,6 +902,14 @@ export interface ChangePasswordInput {
 
 export interface ChangePasswordResponse {
   message: string;
+}
+
+export interface UpdateProfileInput {
+  displayName: string;
+}
+
+export interface UpdateProfileResponse {
+  user: AuthUser;
 }
 
 // =======================================================
