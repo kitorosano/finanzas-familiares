@@ -1,0 +1,305 @@
+import { useCallback, useEffect, useState } from 'react';
+import {
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  History,
+  Pause,
+  Pencil,
+  Play,
+  Plus,
+  Repeat,
+} from 'lucide-react';
+import { api } from '../../lib/api';
+import { cn, formatDate, formatFrequency, formatMoney } from '../../lib/format';
+import type {
+  Account,
+  Category,
+  RecurringTransaction,
+  RecurringTransactionExecutionResult,
+} from '../../types/models';
+import { Card, CardHeader } from '../ui/Card';
+import { EmptyState } from '../ui/EmptyState';
+import { ErrorAlert } from '../ui/ErrorAlert';
+import { IconButton } from '../ui/IconButton';
+import { RecurringExecutionsDrawer } from './RecurringExecutionsDrawer';
+import { RecurringFormModal } from './RecurringFormModal';
+
+export interface RecurringSectionProps {
+  accounts: Account[];
+  categories: Category[];
+  refreshKey: number;
+  onChanged: () => void;
+}
+
+export function RecurringSection({
+  accounts,
+  categories,
+  refreshKey,
+  onChanged,
+}: RecurringSectionProps) {
+  const [items, setItems] = useState<RecurringTransaction[]>([]);
+  const [includeInactive, setIncludeInactive] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [executing, setExecuting] = useState(false);
+  const [execResult, setExecResult] =
+    useState<RecurringTransactionExecutionResult | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<RecurringTransaction | null>(null);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyItem, setHistoryItem] = useState<RecurringTransaction | null>(null);
+
+  const loadItems = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const res = await api.listRecurringTransactions({
+        includeInactive,
+        limit: 100,
+      });
+      setItems(res.data);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudieron cargar los movimientos recurrentes.',
+      );
+    } finally {
+      setLoading(false);
+    }
+  }, [includeInactive]);
+
+  useEffect(() => {
+    void loadItems();
+  }, [loadItems, refreshKey]);
+
+  const handleExecuteDue = async () => {
+    setExecuting(true);
+    setError(null);
+    setExecResult(null);
+    try {
+      const result = await api.executeDueRecurringTransactions();
+      setExecResult(result);
+      void loadItems();
+      onChanged();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudieron ejecutar las recurrencias vencidas.',
+      );
+    } finally {
+      setExecuting(false);
+    }
+  };
+
+  const toggleActive = async (item: RecurringTransaction) => {
+    setError(null);
+    try {
+      await api.updateRecurringTransaction(item.id, {
+        isActive: !item.isActive,
+      });
+      void loadItems();
+      onChanged();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo actualizar el estado del recurrente.',
+      );
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {error && (
+        <ErrorAlert
+          message={error}
+          onRetry={() => {
+            void loadItems();
+          }}
+        />
+      )}
+
+      {execResult && (
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs text-emerald-800 dark:border-emerald-800/50 dark:bg-emerald-900/30 dark:text-emerald-200">
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>
+            Procesadas: <strong>{execResult.processed}</strong> · Exitosas:{' '}
+            <strong>{execResult.succeeded}</strong> · Fallidas:{' '}
+            <strong>{execResult.failed}</strong> · Omitidas:{' '}
+            <strong>{execResult.skipped}</strong>
+          </span>
+        </div>
+      )}
+
+      <Card>
+        <CardHeader
+          icon={Repeat}
+          iconClassName="h-4 w-4 text-violet-600 dark:text-violet-400"
+          title="Recurrentes"
+          count={items.length}
+          action={
+            <div className="flex items-center gap-1">
+              <IconButton
+                label="Ejecutar vencidas"
+                variant="outline"
+                loading={executing}
+                onClick={() => void handleExecuteDue()}
+              >
+                <Play className="h-4 w-4" />
+              </IconButton>
+              <IconButton
+                label="Historial global"
+                variant="outline"
+                onClick={() => {
+                  setHistoryItem(null);
+                  setHistoryOpen(true);
+                }}
+              >
+                <History className="h-4 w-4" />
+              </IconButton>
+              <IconButton
+                label={includeInactive ? 'Ocultar pausados' : 'Mostrar pausados'}
+                variant="outline"
+                active={includeInactive}
+                onClick={() => setIncludeInactive((v) => !v)}
+              >
+                {includeInactive ? (
+                  <Eye className="h-4 w-4" />
+                ) : (
+                  <EyeOff className="h-4 w-4" />
+                )}
+              </IconButton>
+              <IconButton
+                label="Nuevo recurrente"
+                variant="primary"
+                onClick={() => {
+                  setEditingItem(null);
+                  setFormOpen(true);
+                }}
+              >
+                <Plus className="h-4 w-4" />
+              </IconButton>
+            </div>
+          }
+        />
+
+        {loading && items.length === 0 ? (
+          <div className="space-y-3 p-4">
+            <div className="h-20 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-700" />
+            <div className="h-20 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-700" />
+          </div>
+        ) : items.length === 0 ? (
+          <EmptyState
+            icon={Repeat}
+            message="No hay movimientos recurrentes configurados"
+          />
+        ) : (
+          <ul className="divide-y divide-gray-100 dark:divide-gray-700/70">
+            {items.map((item) => (
+              <li
+                key={item.id}
+                className={cn('p-4', !item.isActive && 'opacity-60')}
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="truncate text-sm font-semibold text-gray-900 dark:text-white">
+                        {item.description}
+                      </span>
+                      <span className="rounded-full bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">
+                        {formatFrequency(item.frequency, item.intervalValue)}
+                      </span>
+                      {!item.isActive && (
+                        <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500 dark:bg-gray-700 dark:text-gray-400">
+                          Pausado
+                        </span>
+                      )}
+                    </div>
+                    <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                      {item.accountName} · {item.categoryName}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-gray-400 dark:text-gray-500">
+                      Próxima: {formatDate(item.nextOccurrence)}
+                      {item.endDate ? ` · Fin: ${formatDate(item.endDate)}` : ''}
+                    </div>
+                  </div>
+
+                  <div className="flex shrink-0 flex-col items-end gap-1.5">
+                    <span
+                      className={cn(
+                        'text-sm font-semibold tabular-nums',
+                        item.transactionType === 'income'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-rose-600 dark:text-rose-400',
+                      )}
+                    >
+                      {item.transactionType === 'income' ? '+' : '-'}
+                      {formatMoney(item.amount, item.currencyCode)}
+                    </span>
+                    <div className="flex items-center gap-0.5">
+                      <IconButton
+                        label="Ver ejecuciones"
+                        onClick={() => {
+                          setHistoryItem(item);
+                          setHistoryOpen(true);
+                        }}
+                      >
+                        <History className="h-3.5 w-3.5" />
+                      </IconButton>
+                      <IconButton
+                        label={item.isActive ? 'Pausar' : 'Reanudar'}
+                        variant={item.isActive ? 'danger' : 'success'}
+                        onClick={() => void toggleActive(item)}
+                      >
+                        {item.isActive ? (
+                          <Pause className="h-3.5 w-3.5" />
+                        ) : (
+                          <Play className="h-3.5 w-3.5" />
+                        )}
+                      </IconButton>
+                      <IconButton
+                        label="Editar"
+                        onClick={() => {
+                          setEditingItem(item);
+                          setFormOpen(true);
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </IconButton>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+
+      <RecurringFormModal
+        open={formOpen}
+        onClose={() => {
+          setFormOpen(false);
+          setEditingItem(null);
+        }}
+        accounts={accounts}
+        categories={categories}
+        initialItem={editingItem}
+        onSaved={() => {
+          void loadItems();
+          onChanged();
+        }}
+      />
+
+      <RecurringExecutionsDrawer
+        open={historyOpen}
+        onClose={() => setHistoryOpen(false)}
+        item={historyItem}
+        refreshKey={refreshKey}
+      />
+    </div>
+  );
+}

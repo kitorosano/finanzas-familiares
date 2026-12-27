@@ -1,5 +1,14 @@
 export type NavTab = 'dashboard' | 'transactions' | 'accounts' | 'more';
 
+export type MoreSection =
+  | 'credit-cards'
+  | 'budgets'
+  | 'savings-goals'
+  | 'recurring'
+  | 'categories'
+  | 'rates'
+  | 'audit';
+
 export type CurrencyCode = 'UYU' | 'USD' | 'ARS' | 'BRL';
 
 export type AccountType =
@@ -347,4 +356,427 @@ export interface UpdateExchangeRateInput {
   rate?: number;
   source?: string;
   notes?: string | null;
+}
+
+// =======================================================
+// CREDIT CARDS
+// =======================================================
+
+export interface CreditCardPosition {
+  signedBalance: string;
+  debtBalance: string;
+  creditBalance: string;
+  outstandingStatementBalance: string;
+  unappliedAdvances: string;
+}
+
+export interface CreditCard {
+  id: string;
+  name: string;
+  institution: string | null;
+  currencyCode: CurrencyCode;
+  holderUserId: string | null;
+  holderName: string | null;
+  isActive: boolean;
+  includeInNetWorth: boolean;
+  creditLimit: string | null;
+  statementClosingDay: number | null;
+  paymentDueDay: number | null;
+  paymentDueMonthOffset: number | null;
+  balance: string;
+  baseCurrencyCode: CurrencyCode;
+  exchangeRateToBase: string | null;
+  balanceBase: string | null;
+  conversionStatus: BalanceConversionStatus;
+  signedBalance: string;
+  debtBalance: string;
+  creditBalance: string;
+  outstandingStatementBalance: string;
+  unappliedAdvances: string;
+}
+
+export interface ListCreditCardStatementsParams {
+  status?: StatementPaymentStatus;
+  dueFrom?: string;
+  dueTo?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface CreditCardStatement {
+  id: string;
+  accountId: string;
+  periodStart: string;
+  periodEnd: string;
+  closingDate: string;
+  dueDate: string;
+  totalDue: string;
+  amountPaid: string;
+  outstandingAmount: string;
+  paymentStatus: StatementPaymentStatus;
+  installmentCount: number;
+  paymentCount: number;
+  notes: string | null;
+  createdAt: string;
+}
+
+export interface CreditCardStatementInstallment {
+  id: string;
+  purchaseId: string;
+  installmentNumber: number;
+  dueDate: string;
+  amount: string;
+  purchaseInstallmentsCount: number;
+  purchaseFirstDueDate: string;
+  transactionId: string;
+  purchaseDescription: string | null;
+  purchaseOccurredAt: string;
+  purchaseAmount: string;
+  categoryName: string | null;
+}
+
+export interface CreditCardStatementPayment {
+  id: string;
+  transactionId: string;
+  amount: string;
+  notes: string | null;
+  createdAt: string;
+  paymentDescription: string | null;
+  paymentOccurredAt: string;
+  transferAmount: string;
+  sourceAccountId: string;
+  sourceAccountName: string;
+}
+
+export interface CreditCardStatementDetail {
+  statement: CreditCardStatement;
+  installments: CreditCardStatementInstallment[];
+  payments: CreditCardStatementPayment[];
+}
+
+export interface CreditCardPaymentAllocation {
+  statementId: string;
+  periodStart: string;
+  periodEnd: string;
+  closingDate: string;
+  dueDate: string;
+  amount: string;
+}
+
+export interface CreditCardPaymentResult {
+  transaction: Transaction;
+  allocations: CreditCardPaymentAllocation[];
+  allocatedAmount: string;
+  unappliedAdvance: string;
+  cardPosition: CreditCardPosition;
+}
+
+export interface PayCreditCardInput {
+  sourceAccountId: string;
+  amount: number;
+  exchangeRateToBase?: number;
+  occurredAt?: string;
+  notes?: string | null;
+}
+
+// =======================================================
+// BUDGETS
+// =======================================================
+
+export type BudgetConversionStatus =
+  | 'base_currency'
+  | 'converted'
+  | 'missing_rate';
+
+export interface Budget {
+  id: string;
+  name: string | null;
+  categoryId: string;
+  categoryName: string;
+  periodStart: string;
+  periodEnd: string;
+  amount: string;
+  currencyCode: CurrencyCode;
+  exchangeRateToBase: string | null;
+  amountBase: string | null;
+  baseCurrencyCode: CurrencyCode;
+  spentAmountBase: string;
+  remainingAmountBase: string | null;
+  executionPercentage: string | null;
+  conversionStatus: BudgetConversionStatus;
+  notes: string | null;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ListBudgetsParams {
+  categoryId?: string;
+  includeInactive?: boolean;
+  periodFrom?: string;
+  periodTo?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface CreateBudgetInput {
+  name?: string | null;
+  categoryId: string;
+  periodStart: string;
+  periodEnd: string;
+  amount: number;
+  currencyCode: CurrencyCode;
+  exchangeRateToBase?: number;
+  notes?: string | null;
+}
+
+export interface UpdateBudgetInput {
+  name?: string | null;
+  categoryId?: string;
+  periodStart?: string;
+  periodEnd?: string;
+  amount?: number;
+  currencyCode?: CurrencyCode;
+  exchangeRateToBase?: number;
+  notes?: string | null;
+  isActive?: boolean;
+}
+
+// =======================================================
+// SAVINGS GOALS
+// =======================================================
+
+export type SavingsGoalStatus =
+  | 'active'
+  | 'completed'
+  | 'paused'
+  | 'cancelled';
+
+export type SavingsGoalContributionStatus = 'posted' | 'void';
+
+export interface SavingsGoal {
+  id: string;
+  name: string;
+  description: string | null;
+  targetAmount: string;
+  currencyCode: CurrencyCode;
+  targetDate: string | null;
+  status: SavingsGoalStatus;
+  contributedAmount: string;
+  remainingAmount: string;
+  progressPercentage: string;
+  contributionCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ListSavingsGoalsParams {
+  status?: SavingsGoalStatus;
+  limit?: number;
+  offset?: number;
+}
+
+export interface CreateSavingsGoalInput {
+  name: string;
+  description?: string | null;
+  targetAmount: number;
+  currencyCode: CurrencyCode;
+  targetDate?: string | null;
+}
+
+export interface UpdateSavingsGoalInput {
+  name?: string;
+  description?: string | null;
+  targetAmount?: number;
+  currencyCode?: CurrencyCode;
+  targetDate?: string | null;
+  status?: SavingsGoalStatus;
+}
+
+export interface SavingsGoalContribution {
+  id: string;
+  goalId: string;
+  transactionId: string | null;
+  amount: string;
+  currencyCode: CurrencyCode;
+  contributedAt: string;
+  notes: string | null;
+  status: SavingsGoalContributionStatus;
+  voidedAt: string | null;
+  voidedBy: string | null;
+  voidReason: string | null;
+  sourceAccountId: string | null;
+  sourceAccountName: string | null;
+  sourceAmount: string | null;
+  sourceCurrencyCode: CurrencyCode | null;
+  destinationAccountId: string | null;
+  destinationAccountName: string | null;
+  transactionOccurredAt: string | null;
+}
+
+export interface ListSavingsGoalContributionsParams {
+  status?: SavingsGoalContributionStatus;
+  limit?: number;
+  offset?: number;
+}
+
+export interface CreateSavingsGoalContributionInput {
+  sourceAccountId: string;
+  destinationAccountId: string;
+  amount: number;
+  sourceAmount?: number;
+  exchangeRateToBase?: number;
+  transferExchangeRateToBase?: number;
+  occurredAt?: string;
+  notes?: string | null;
+}
+
+export interface CreateSavingsGoalContributionResult {
+  contribution: SavingsGoalContribution;
+  transaction: Transaction;
+}
+
+// =======================================================
+// RECURRING TRANSACTIONS
+// =======================================================
+
+export type RecurringTransactionType = 'income' | 'expense';
+
+export type RecurringTransactionFrequency =
+  | 'daily'
+  | 'weekly'
+  | 'monthly'
+  | 'yearly';
+
+export type RecurringTransactionExecutionStatus = 'succeeded' | 'failed';
+
+export interface RecurringTransaction {
+  id: string;
+  transactionType: RecurringTransactionType;
+  description: string;
+  amount: string;
+  currencyCode: CurrencyCode;
+  accountId: string;
+  accountName: string;
+  accountType: AccountType;
+  categoryId: string;
+  categoryName: string;
+  categoryType: CategoryType;
+  frequency: RecurringTransactionFrequency;
+  intervalValue: number;
+  startDate: string;
+  endDate: string | null;
+  nextOccurrence: string;
+  isActive: boolean;
+  createdBy: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ListRecurringTransactionsParams {
+  accountId?: string;
+  categoryId?: string;
+  transactionType?: RecurringTransactionType;
+  frequency?: RecurringTransactionFrequency;
+  includeInactive?: boolean;
+  nextOccurrenceFrom?: string;
+  nextOccurrenceTo?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export interface CreateRecurringTransactionInput {
+  transactionType: RecurringTransactionType;
+  description: string;
+  amount: number;
+  accountId: string;
+  categoryId: string;
+  frequency: RecurringTransactionFrequency;
+  intervalValue?: number;
+  startDate: string;
+  endDate?: string | null;
+}
+
+export interface UpdateRecurringTransactionInput {
+  transactionType?: RecurringTransactionType;
+  description?: string;
+  amount?: number;
+  accountId?: string;
+  categoryId?: string;
+  frequency?: RecurringTransactionFrequency;
+  intervalValue?: number;
+  startDate?: string;
+  endDate?: string | null;
+  isActive?: boolean;
+}
+
+export interface RecurringTransactionExecutionResult {
+  processed: number;
+  succeeded: number;
+  failed: number;
+  skipped: number;
+}
+
+export interface RecurringTransactionExecutionHistory {
+  id: string;
+  recurringTransactionId: string;
+  scheduledDate: string;
+  status: RecurringTransactionExecutionStatus;
+  transactionId: string | null;
+  attemptCount: number;
+  lastAttemptAt: string;
+  nextRetryAt: string | null;
+  executedAt: string | null;
+  errorCode: string | null;
+  errorMessage: string | null;
+  createdAt: string;
+  updatedAt: string;
+  recurringTransactionDescription: string;
+  transactionType: RecurringTransactionType;
+  amount: string;
+  currencyCode: CurrencyCode;
+}
+
+export interface ListRecurringTransactionExecutionsParams {
+  recurringTransactionId?: string;
+  status?: RecurringTransactionExecutionStatus;
+  scheduledDateFrom?: string;
+  scheduledDateTo?: string;
+  limit?: number;
+  offset?: number;
+}
+
+// =======================================================
+// AUDIT
+// =======================================================
+
+export type AuditAction = 'create' | 'update' | 'delete' | 'void';
+
+export interface AuditLogRow {
+  id: string;
+  user_id: string | null;
+  action: AuditAction;
+  entity_name: string;
+  entity_id: string;
+  old_values: Record<string, unknown> | null;
+  new_values: Record<string, unknown> | null;
+  created_at: string;
+}
+
+export interface AuditPagination {
+  limit: number;
+  hasMore: boolean;
+  nextCursor: string | null;
+}
+
+export interface AuditLogResponse {
+  data: AuditLogRow[];
+  pagination: AuditPagination;
+}
+
+export interface ListAuditParams {
+  limit?: number;
+  cursor?: string;
+  action?: AuditAction;
+  entityName?: string;
 }

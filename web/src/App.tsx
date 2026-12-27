@@ -7,6 +7,7 @@ import {
   api,
   type Account,
   type Category,
+  type MoreSection,
   type Transaction,
 } from './lib/api';
 import AccountsPage from './pages/AccountsPage';
@@ -18,8 +19,16 @@ import TransactionsPage from './pages/TransactionsPage';
 function AuthenticatedApp() {
   const { household } = useAuth();
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
+  const [moreSection, setMoreSection] = useState<MoreSection | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+
+  const handleNavigate = useCallback((tab: NavTab, section?: MoreSection) => {
+    setActiveTab(tab);
+    if (tab === 'more') {
+      setMoreSection(section ?? null);
+    }
+  }, []);
 
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -63,7 +72,7 @@ function AuthenticatedApp() {
   return (
     <AppShell
       activeTab={activeTab}
-      onTabChange={setActiveTab}
+      onTabChange={(tab) => handleNavigate(tab)}
       onRefresh={triggerRefresh}
       onAddTransaction={openNewTransaction}
       refreshing={refreshing}
@@ -71,7 +80,7 @@ function AuthenticatedApp() {
       {activeTab === 'dashboard' && (
         <DashboardPage
           refreshKey={refreshKey}
-          onNavigate={setActiveTab}
+          onNavigate={handleNavigate}
           onQuickAdd={openNewTransaction}
         />
       )}
@@ -86,7 +95,15 @@ function AuthenticatedApp() {
         <AccountsPage refreshKey={refreshKey} onChanged={triggerRefresh} />
       )}
       {activeTab === 'more' && (
-        <MorePage refreshKey={refreshKey} onChanged={triggerRefresh} />
+        <MorePage
+          section={moreSection}
+          onSectionChange={setMoreSection}
+          accounts={accounts}
+          categories={categories}
+          baseCurrencyCode={household?.baseCurrencyCode ?? 'UYU'}
+          refreshKey={refreshKey}
+          onChanged={triggerRefresh}
+        />
       )}
 
       <TransactionModal
