@@ -1,0 +1,55 @@
+{
+  "id": "finanzasCronFx01",
+  "name": "Finanzas Familiares — Cron Cotizaciones Diarias (v1)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 11 * * *"
+            }
+          ]
+        }
+      },
+      "id": "cron-fx-trigger",
+      "name": "Daily 08:00 UY (11:00 UTC)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const API_BASE = ($env.FINANZAS_API_BASE_URL || 'http://finanzas-api:3000').replace(/\\/$/, '');\nconst API_EMAIL = $env.FINANZAS_API_EMAIL || '';\nconst API_PASSWORD = $env.FINANZAS_API_PASSWORD || '';\nconst HOUSEHOLD_ID = $env.FINANZAS_HOUSEHOLD_ID || '';\nconst staticData = $getWorkflowStaticData('global');\n\nfunction extractCookieHeader(headers) {\n  const setCookie = headers?.['set-cookie'];\n  const list = Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [];\n  const found = list.find((c) => c.startsWith('finanzas_refresh='));\n  return found ? found.split(';')[0] : null;\n}\n\nasync function loginFinanzas() {\n  const payload = { email: API_EMAIL, password: API_PASSWORD };\n  if (HOUSEHOLD_ID) payload.householdId = HOUSEHOLD_ID;\n  const resp = await this.helpers.httpRequest({\n    method: 'POST',\n    url: `${API_BASE}/auth/login`,\n    body: payload,\n    json: true,\n    returnFullResponse: true,\n  });\n  const data = resp.body;\n  staticData.finanzasAuth = {\n    accessToken: data.accessToken,\n    expiresAt: Date.now() + Math.max(60, (data.expiresIn || 900) - 60) * 1000,\n    refreshCookie: extractCookieHeader(resp.headers),\n  };\n  return staticData.finanzasAuth;\n}\n\nasync function getAuth(forceRefresh = false) {\n  const cached = staticData.finanzasAuth;\n  if (!forceRefresh && cached?.accessToken && cached.expiresAt > Date.now()) return cached;\n  if (cached?.refreshCookie) {\n    try {\n      const resp = await this.helpers.httpRequest({\n        method: 'POST',\n        url: `${API_BASE}/auth/refresh`,\n        headers: { Cookie: cached.refreshCookie },\n        json: true,\n        returnFullResponse: true,\n      });\n      const data = resp.body;\n      staticData.finanzasAuth = {\n        accessToken: data.accessToken,\n        expiresAt: Date.now() + Math.max(60, (data.expiresIn || 900) - 60) * 1000,\n        refreshCookie: extractCookieHeader(resp.headers) || cached.refreshCookie,\n      };\n      return staticData.finanzasAuth;\n    } catch {\n      // fallback to login\n    }\n  }\n  return loginFinanzas.call(this);\n}\n\n// 1. Obtener cotizaciones publicas respecto a UYU\nconst fxResp = await this.helpers.httpRequest({\n  method: 'GET',\n  url: 'https://open.er-api.com/v6/latest/UYU',\n  json: true,\n});\n\nif (fxResp?.result !== 'success' || !fxResp?.rates) {\n  throw new Error('No se pudieron obtener cotizaciones desde open.er-api.com');\n}\n\nconst effectiveDate = new Intl.DateTimeFormat('en-CA', {\n  timeZone: 'America/Montevideo',\n  year: 'numeric',\n  month: '2-digit',\n  day: '2-digit',\n}).format(new Date());\n\nconst auth = await getAuth.call(this, false);\nconst currencies = ['USD', 'ARS', 'BRL'];\nconst results = [];\n\nfor (const ccy of currencies) {\n  const inv = Number(fxResp.rates[ccy]);\n  if (!Number.isFinite(inv) || inv <= 0) {\n    results.push({ pair: `${ccy}->UYU`, status: 'skipped_invalid_rate' });\n    continue;\n  }\n  const rate = Number((1 / inv).toFixed(6));\n  const resp = await this.helpers.httpRequest({\n    method: 'POST',\n    url: `${API_BASE}/exchange-rates`,\n    headers: { Authorization: `Bearer ${auth.accessToken}` },\n    body: {\n      fromCurrencyCode: ccy,\n      toCurrencyCode: 'UYU',\n      effectiveDate,\n      rate,\n      source: 'open-er-api',\n      notes: `Sync automatico (${fxResp.time_last_update_utc || 'n8n'})`,\n    },\n    json: true,\n    returnFullResponse: true,\n    ignoreHttpStatusErrors: true,\n  });\n\n  if (resp.statusCode >= 200 && resp.statusCode < 300) {\n    results.push({ pair: `${ccy}->UYU`, rate, effectiveDate, status: 'created' });\n  } else if (resp.statusCode === 409 && resp.body?.error === 'EXCHANGE_RATE_ALREADY_EXISTS') {\n    results.push({ pair: `${ccy}->UYU`, rate, effectiveDate, status: 'already_exists' });\n  } else {\n    throw new Error(`Error registrando ${ccy}->UYU: HTTP ${resp.statusCode} ${JSON.stringify(resp.body)}`);\n  }\n}\n\nreturn [{ json: { effectiveDate, results } }];\n"
+      },
+      "id": "cron-fx-sync",
+      "name": "Sync Exchange Rates",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Daily 08:00 UY (11:00 UTC)": {
+      "main": [
+        [
+          {
+            "node": "Sync Exchange Rates",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

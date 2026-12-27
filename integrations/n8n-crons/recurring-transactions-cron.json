@@ -1,0 +1,55 @@
+{
+  "id": "finanzasCronRec1",
+  "name": "Finanzas Familiares — Cron Transacciones Recurrentes (v1)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 12 * * *"
+            }
+          ]
+        }
+      },
+      "id": "cron-rec-trigger",
+      "name": "Daily 09:00 UY (12:00 UTC)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const API_BASE = ($env.FINANZAS_API_BASE_URL || 'http://finanzas-api:3000').replace(/\\/$/, '');\nconst API_EMAIL = $env.FINANZAS_API_EMAIL || '';\nconst API_PASSWORD = $env.FINANZAS_API_PASSWORD || '';\nconst HOUSEHOLD_ID = $env.FINANZAS_HOUSEHOLD_ID || '';\nconst WA_TOKEN = $env.WHATSAPP_ACCESS_TOKEN || '';\nconst WA_PHONE_ID = $env.WHATSAPP_PHONE_NUMBER_ID || '';\nconst NOTIFY_PHONE = ($env.WHATSAPP_ALLOWED_PHONES || '').split(',')[0]?.trim() || '';\nconst staticData = $getWorkflowStaticData('global');\n\nfunction extractCookieHeader(headers) {\n  const setCookie = headers?.['set-cookie'];\n  const list = Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [];\n  const found = list.find((c) => c.startsWith('finanzas_refresh='));\n  return found ? found.split(';')[0] : null;\n}\n\nasync function loginFinanzas() {\n  const payload = { email: API_EMAIL, password: API_PASSWORD };\n  if (HOUSEHOLD_ID) payload.householdId = HOUSEHOLD_ID;\n  const resp = await this.helpers.httpRequest({\n    method: 'POST',\n    url: `${API_BASE}/auth/login`,\n    body: payload,\n    json: true,\n    returnFullResponse: true,\n  });\n  const data = resp.body;\n  staticData.finanzasAuth = {\n    accessToken: data.accessToken,\n    expiresAt: Date.now() + Math.max(60, (data.expiresIn || 900) - 60) * 1000,\n    refreshCookie: extractCookieHeader(resp.headers),\n  };\n  return staticData.finanzasAuth;\n}\n\nasync function getAuth(forceRefresh = false) {\n  const cached = staticData.finanzasAuth;\n  if (!forceRefresh && cached?.accessToken && cached.expiresAt > Date.now()) return cached;\n  if (cached?.refreshCookie) {\n    try {\n      const resp = await this.helpers.httpRequest({\n        method: 'POST',\n        url: `${API_BASE}/auth/refresh`,\n        headers: { Cookie: cached.refreshCookie },\n        json: true,\n        returnFullResponse: true,\n      });\n      const data = resp.body;\n      staticData.finanzasAuth = {\n        accessToken: data.accessToken,\n        expiresAt: Date.now() + Math.max(60, (data.expiresIn || 900) - 60) * 1000,\n        refreshCookie: extractCookieHeader(resp.headers) || cached.refreshCookie,\n      };\n      return staticData.finanzasAuth;\n    } catch {\n      // fallback to login\n    }\n  }\n  return loginFinanzas.call(this);\n}\n\nconst auth = await getAuth.call(this, false);\nconst resp = await this.helpers.httpRequest({\n  method: 'POST',\n  url: `${API_BASE}/recurring-transactions/execute`,\n  headers: { Authorization: `Bearer ${auth.accessToken}` },\n  body: {},\n  json: true,\n  returnFullResponse: true,\n  ignoreHttpStatusErrors: true,\n});\n\nif (resp.statusCode < 200 || resp.statusCode >= 300) {\n  throw new Error(`Error ejecutando recurrentes: HTTP ${resp.statusCode} ${JSON.stringify(resp.body)}`);\n}\n\nconst summary = resp.body?.data || resp.body || {};\nconst processed = Number(summary.processedCount ?? summary.processed ?? 0);\nconst succeeded = Number(summary.succeededCount ?? summary.succeeded ?? 0);\nconst failed = Number(summary.failedCount ?? summary.failed ?? 0);\n\nlet notified = false;\nif ((succeeded > 0 || failed > 0) && WA_TOKEN && WA_PHONE_ID && NOTIFY_PHONE) {\n  const text = `🔁 Recurrentes ejecutadas hoy: ${succeeded} exitosas${failed > 0 ? `, ${failed} con error` : ''}.`;\n  await this.helpers.httpRequest({\n    method: 'POST',\n    url: `https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`,\n    headers: { Authorization: `Bearer ${WA_TOKEN}` },\n    body: {\n      messaging_product: 'whatsapp',\n      recipient_type: 'individual',\n      to: NOTIFY_PHONE,\n      type: 'text',\n      text: { body: text },\n    },\n    json: true,\n    ignoreHttpStatusErrors: true,\n  });\n  notified = true;\n}\n\nreturn [{ json: { processed, succeeded, failed, notified, summary } }];\n"
+      },
+      "id": "cron-rec-exec",
+      "name": "Execute Due Recurring",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Daily 09:00 UY (12:00 UTC)": {
+      "main": [
+        [
+          {
+            "node": "Execute Due Recurring",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}
