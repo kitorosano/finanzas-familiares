@@ -83,7 +83,7 @@ export function DrawerModal({
           </button>
         </div>
 
-        <div className="overflow-y-auto px-4 py-4 pb-safe sm:px-5 sm:py-5">
+        <div className="overflow-y-auto px-4 pt-4 pb-safe-modal sm:px-5 sm:py-5">
           {children}
         </div>
       </div>

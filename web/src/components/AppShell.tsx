@@ -32,7 +32,7 @@ const NAV_ITEMS: Array<{
   icon: ComponentType<{ className?: string }>;
 }> = [
   { id: 'dashboard', label: 'Inicio', icon: Home },
-  { id: 'transactions', label: 'Movs', icon: ArrowLeftRight },
+  { id: 'transactions', label: 'Movimientos', icon: ArrowLeftRight },
   { id: 'accounts', label: 'Cuentas', icon: Wallet },
   { id: 'more', label: 'Más', icon: MoreHorizontal },
 ];
@@ -181,14 +181,14 @@ export function AppShell({
                 aria-label={item.label}
                 title={item.label}
                 className={cn(
-                  'flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors',
+                  'flex flex-col items-center justify-center gap-0.5 px-1 text-[11px] font-medium transition-colors',
                   isActive
                     ? 'text-blue-600 dark:text-blue-400'
                     : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white',
                 )}
               >
                 <Icon className="h-5 w-5" />
-                <span>{item.label}</span>
+                <span className="max-w-full truncate">{item.label}</span>
               </button>
             );
           })}

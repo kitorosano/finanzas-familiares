@@ -66,5 +66,5 @@ export const TRANSACTION_TYPE_CHIPS: Array<{ id: TypeFilter; label: string }> = 
   { id: 'all', label: 'Todos' },
   { id: 'expense', label: 'Gasto' },
   { id: 'income', label: 'Ingreso' },
-  { id: 'transfer', label: 'Transf.' },
+  { id: 'transfer', label: 'Transferencia' },
 ];
