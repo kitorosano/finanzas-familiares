@@ -58,7 +58,7 @@ Los distintos canales no deben implementar lógica financiera por su cuenta. Deb
 - [x] Desplegar la API mediante Docker Compose (red interna con n8n).
 - [x] Configurar dominio y HTTPS mediante proxy inverso (`https://finanzas.kebu.dev/api` vía Traefik con `StripPrefix=/api` y `REFRESH_COOKIE_PATH` configurable).
 - [x] Verificar health check, readiness y conectividad.
-- [x] Definir estrategia de backups y recuperación (`scripts/backup-db.sh`, `scripts/restore-db.sh` y cron diario).
+- [x] Definir estrategia de backups, recuperación y limpieza de pruebas (`scripts/backup-db.sh`, `scripts/restore-db.sh`, `scripts/reset-transactions.sh` y cron diario).
 
 ## 4. Integración con WhatsApp
 
@@ -153,13 +153,13 @@ Funcionalidades previstas:
 - [x] Gestión de cuentas.
 - [x] Registro y consulta de transacciones.
 - [x] Administración de categorías.
-- [x] Gestión de tarjetas y estados de cuenta (cuotas, pagos y anticipos).
+- [x] Gestión de tarjetas y estados de cuenta (cuotas, pagos, anticipos y edición directa de límite/cierre/vencimiento).
 - [x] Presupuestos (CRUD y seguimiento por categoría/período).
 - [x] Objetivos de ahorro (CRUD, aportes y anulación).
 - [x] Administración de transacciones recurrentes (CRUD, pausa/reanudación, ejecución manual e historial).
 - [x] Historial de cotizaciones.
 - [x] Visor de auditoría con paginación por cursor y filtros.
-- [x] Identidad visual y PWA instalable (Android, iOS y Desktop).
+- [x] Identidad visual, PWA instalable (Android, iOS y Desktop), navegación sincronizada por URL y pull-to-refresh en iOS/Android.
 - [x] Configuración del hogar y sus miembros (datos del hogar, zona horaria, umbrales de alertas, listado de miembros y cambio de contraseña en `Más → Hogar`).
 
 La aplicación debe consumir exclusivamente la API para las operaciones financieras.
@@ -169,7 +169,7 @@ La aplicación debe consumir exclusivamente la API para las operaciones financie
 Estas funcionalidades pueden desarrollarse una vez que los canales principales estén operativos.
 
 - [x] Reportes y estadísticas avanzadas por período, categoría y cuenta (comparativa mensual de gastos por categoría y tasa de ahorro).
-- [x] Evolución histórica de ingresos, gastos y patrimonio (`GET /dashboard/trends` y vistas de 3, 6 y 12 meses en la app web).
+- [x] Evolución histórica de ingresos, gastos y patrimonio (`GET /dashboard/trends` 3–12 meses y selector `6 meses` / `1 año` en Inicio).
 - [ ] Evaluar integración con Looker Studio.
 - [x] Notificaciones y automatizaciones mediante n8n (crons diarios de cotizaciones, transacciones recurrentes y alertas proactivas por WhatsApp de vencimientos de tarjetas y presupuestos en `integrations/n8n-crons/`).
 - [ ] *(Fuera de prioridad)* Importación de movimientos desde CSV, Excel o extractos bancarios.

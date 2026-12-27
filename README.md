@@ -116,7 +116,8 @@ El proyecto busca centralizar la información financiera del hogar en una única
 
 ### Infraestructura y calidad
 
-- Migraciones SQL versionadas.
+- Migraciones SQL versionadas (`scripts/apply-migrations.sh`, 23/23 aplicadas).
+- Scripts operativos de backup/restauración (`scripts/backup-db.sh`, `scripts/restore-db.sh`) y limpieza transaccional de movimientos de prueba con backup previo (`scripts/reset-transactions.sh`).
 - Health check y readiness check.
 - Validación de schemas en rutas.
 - Manejo centralizado de errores.
@@ -128,10 +129,11 @@ El proyecto busca centralizar la información financiera del hogar en una única
 PWA mobile-first en `web/` (React 19, Vite, TypeScript, Tailwind CSS, Flowbite, `lucide-react`), servida con Nginx y Traefik en `https://finanzas.kebu.dev`:
 
 - Inicio de sesión con renovación automática de sesión por cookie `HttpOnly` (`SameSite=Strict`, `Secure`, `Path=/`).
-- Dashboard mensual con patrimonio neto, flujo de caja, **gráfica donut de gastos por categoría**, **comparativa ingresos vs gastos y composición de patrimonio**, ejecución de presupuestos, objetivos activos y próximos vencimientos de tarjetas.
-- Movimientos: alta/edición/anulación (`void`), filtros por tipo/cuenta/categoría/fechas y paginación.
+- Navegación sincronizada con la URL (`/`, `/movimientos`, `/cuentas`, `/mas/*`) que conserva la pantalla al recargar, y pull-to-refresh nativo en Android/iOS Safari + gesto propio en iOS PWA instalada (`standalone`).
+- Dashboard mensual en **Inicio** con banner de alertas, patrimonio neto, flujo de caja, **gráfica donut de gastos por categoría**, **comparativa ingresos vs gastos y composición de patrimonio**, ejecución de presupuestos, objetivos activos, próximos vencimientos de tarjetas y **evolución histórica (`6 meses` / `1 año`)** (ingresos/gastos/ahorro, patrimonio neto y comparativa por categoría mes actual vs anterior).
+- Movimientos: alta/edición/anulación (`void`), filtros por tipo/cuenta/categoría/fechas, ordenamiento por día y registro (`created_at`) y paginación progresiva.
 - Cuentas: listado, creación, edición, activación/desactivación y configuración de tarjetas de crédito.
-- Hub **Más** con tarjetas de crédito (estados, cuotas, pagos/anticipos), presupuestos (CRUD y progreso), objetivos de ahorro (CRUD, aportes y anulación), transacciones recurrentes (CRUD, pausa/reanudación, ejecución manual e historial), categorías, cotizaciones históricas, **reportes históricos y evolución** (ingresos/gastos/ahorro, patrimonio neto y comparativa por categoría), **configuración del hogar y miembros** (datos del hogar, umbrales de alertas por WhatsApp y cambio de contraseña) y auditoría paginada por cursor.
+- Hub **Más** con tarjetas de crédito (estados, cuotas, pagos/anticipos y edición directa de límite/cierre/vencimiento), presupuestos (CRUD y progreso), objetivos de ahorro (CRUD, aportes y anulación), transacciones recurrentes (CRUD, pausa/reanudación, ejecución manual e historial), categorías, cotizaciones históricas, **configuración del hogar y miembros** (datos del hogar, moneda base, zona horaria, umbrales de alertas por WhatsApp y cambio de contraseña) y auditoría paginada por cursor.
 - Instalable como **PWA** (Android Chrome, iOS Safari y Desktop) con Service Worker (`vite-plugin-pwa`, política `NetworkOnly` para `/api/*`), íconos PNG + maskable y prompt de instalación discreto en la barra superior.
 
 ## Identidad visual
