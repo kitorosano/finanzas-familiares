@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Check, Loader2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { cn } from '../../lib/format';
 import type { Category, CategoryType } from '../../types/models';
 import { DrawerModal } from '../DrawerModal';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { FormField, inputClass } from '../ui/FormFields';
+import { ModalFooter } from '../ui/ModalFooter';
+import { SegmentedControl } from '../ui/SegmentedControl';
 
 export interface CategoryFormModalProps {
   open: boolean;
@@ -125,38 +126,25 @@ export function CategoryFormModal({
         {formError && <ErrorAlert message={formError} compact />}
 
         {!editing && (
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-gray-100 p-1 dark:bg-gray-700/60">
-            <button
-              type="button"
-              onClick={() => {
-                setCategoryType('expense');
-                setParentId('');
-              }}
-              className={cn(
-                'rounded-lg py-1.5 text-xs font-semibold transition-colors',
-                categoryType === 'expense'
-                  ? 'bg-white text-rose-600 shadow-sm dark:bg-gray-800 dark:text-rose-400'
-                  : 'text-gray-600 dark:text-gray-300',
-              )}
-            >
-              Gasto
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setCategoryType('income');
-                setParentId('');
-              }}
-              className={cn(
-                'rounded-lg py-1.5 text-xs font-semibold transition-colors',
-                categoryType === 'income'
-                  ? 'bg-white text-emerald-600 shadow-sm dark:bg-gray-800 dark:text-emerald-400'
-                  : 'text-gray-600 dark:text-gray-300',
-              )}
-            >
-              Ingreso
-            </button>
-          </div>
+          <SegmentedControl<CategoryType>
+            value={categoryType}
+            onChange={(next) => {
+              setCategoryType(next);
+              setParentId('');
+            }}
+            options={[
+              {
+                id: 'expense',
+                label: 'Gasto',
+                activeClassName: 'bg-rose-600 text-white shadow-sm',
+              },
+              {
+                id: 'income',
+                label: 'Ingreso',
+                activeClassName: 'bg-emerald-600 text-white shadow-sm',
+              },
+            ]}
+          />
         )}
 
         <FormField htmlFor="cat-name" label="Nombre">
@@ -202,20 +190,12 @@ export function CategoryFormModal({
           </FormField>
         </div>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-        >
-          {submitting ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Check className="h-4 w-4" />
-          )}
-          <span>
-            {submitting ? 'Guardando...' : editing ? 'Guardar' : 'Crear'}
-          </span>
-        </button>
+        <ModalFooter
+          onCancel={onClose}
+          submitLabel={editing ? 'Guardar' : 'Crear'}
+          submittingLabel="Guardando..."
+          submitting={submitting}
+        />
       </form>
     </DrawerModal>
   );

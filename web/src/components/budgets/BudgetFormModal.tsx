@@ -11,6 +11,7 @@ import type { Budget, Category, CurrencyCode } from '../../types/models';
 import { DrawerModal } from '../DrawerModal';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { FormField, ToggleRow, inputClass } from '../ui/FormFields';
+import { ModalFooter } from '../ui/ModalFooter';
 
 export interface BudgetFormModalProps {
   open: boolean;
@@ -298,23 +299,12 @@ export function BudgetFormModal({
           />
         )}
 
-        <div className="flex items-center justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={submitting}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            <span>{isEditing ? 'Guardar' : 'Crear'}</span>
-          </button>
-        </div>
+        <ModalFooter
+          onCancel={onClose}
+          submitLabel={isEditing ? 'Guardar' : 'Crear'}
+          submittingLabel="Guardando..."
+          submitting={submitting}
+        />
       </form>
     </DrawerModal>
   );

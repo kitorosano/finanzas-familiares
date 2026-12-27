@@ -1,14 +1,13 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
-  Archive,
   ChevronLeft,
   ChevronRight,
   Eye,
   EyeOff,
   Pencil,
   Plus,
-  RotateCcw,
+  Power,
   Target,
 } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -21,7 +20,8 @@ import {
   monthRange,
 } from '../../lib/format';
 import type { Budget, Category, CurrencyCode } from '../../types/models';
-import { Card, CardHeader } from '../ui/Card';
+import { Badge } from '../ui/Badge';
+import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { IconButton } from '../ui/IconButton';
@@ -132,10 +132,10 @@ export function BudgetsSection({
             type="button"
             onClick={() => setShowAllPeriods((v) => !v)}
             className={cn(
-              'rounded-lg border px-2.5 py-1 text-xs font-medium transition-colors',
+              'rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
               showAllPeriods
-                ? 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800/60 dark:bg-blue-900/30 dark:text-blue-300'
-                : 'border-gray-200 bg-white text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300',
+                ? 'border-blue-600 bg-blue-600 text-white shadow-sm'
+                : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700',
             )}
           >
             {showAllPeriods ? 'Por mes' : 'Todos'}
@@ -143,6 +143,7 @@ export function BudgetsSection({
           <IconButton
             label={includeInactive ? 'Ocultar inactivos' : 'Mostrar inactivos'}
             variant="outline"
+            size="md"
             active={includeInactive}
             onClick={() => setIncludeInactive((v) => !v)}
           >
@@ -151,6 +152,17 @@ export function BudgetsSection({
             ) : (
               <EyeOff className="h-4 w-4" />
             )}
+          </IconButton>
+          <IconButton
+            label="Nuevo presupuesto"
+            variant="primary"
+            size="md"
+            onClick={() => {
+              setEditing(null);
+              setModalOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" />
           </IconButton>
         </div>
       </div>
@@ -165,25 +177,6 @@ export function BudgetsSection({
       )}
 
       <Card>
-        <CardHeader
-          icon={Target}
-          iconClassName="h-4 w-4 text-amber-600 dark:text-amber-400"
-          title="Presupuestos"
-          count={budgets.length}
-          action={
-            <IconButton
-              label="Nuevo presupuesto"
-              variant="primary"
-              onClick={() => {
-                setEditing(null);
-                setModalOpen(true);
-              }}
-            >
-              <Plus className="h-4 w-4" />
-            </IconButton>
-          }
-        />
-
         {loading && budgets.length === 0 ? (
           <div className="space-y-3 p-4">
             <div className="h-20 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-700" />
@@ -218,23 +211,15 @@ export function BudgetsSection({
                         <span className="truncate text-sm font-semibold text-gray-900 dark:text-white">
                           {b.name || b.categoryName}
                         </span>
-                        {b.name && (
-                          <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-                            {b.categoryName}
-                          </span>
-                        )}
-                        {!b.isActive && (
-                          <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500 dark:bg-gray-700 dark:text-gray-400">
-                            Inactivo
-                          </span>
-                        )}
+                        {b.name && <Badge variant="neutral">{b.categoryName}</Badge>}
+                        {!b.isActive && <Badge variant="neutral">Inactivo</Badge>}
                       </div>
                       <div className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
                         {formatDate(b.periodStart)} — {formatDate(b.periodEnd)}
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex shrink-0 items-center gap-0.5">
                       <IconButton
                         label="Editar presupuesto"
                         onClick={() => {
@@ -242,18 +227,14 @@ export function BudgetsSection({
                           setModalOpen(true);
                         }}
                       >
-                        <Pencil className="h-4 w-4" />
+                        <Pencil className="h-3.5 w-3.5" />
                       </IconButton>
                       <IconButton
                         label={b.isActive ? 'Desactivar' : 'Reactivar'}
                         variant={b.isActive ? 'danger' : 'success'}
                         onClick={() => void toggleActive(b)}
                       >
-                        {b.isActive ? (
-                          <Archive className="h-4 w-4" />
-                        ) : (
-                          <RotateCcw className="h-4 w-4" />
-                        )}
+                        <Power className="h-3.5 w-3.5" />
                       </IconButton>
                     </div>
                   </div>

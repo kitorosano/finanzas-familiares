@@ -5,7 +5,7 @@ import type {
   CurrencyCode,
   UpdateAccountInput,
 } from '../types/models';
-import { formatDateInput } from './format';
+import { formatDateInput, parseDecimalNumber } from './format';
 
 export interface AccountFormState {
   name: string;
@@ -78,10 +78,11 @@ export function buildAccountPayload(
 
   let creditLimitNum: number | undefined;
   if (isCreditCard && form.creditLimit.trim() !== '') {
-    creditLimitNum = Number(form.creditLimit);
-    if (!Number.isFinite(creditLimitNum) || creditLimitNum < 0) {
+    const parsedLimit = parseDecimalNumber(form.creditLimit);
+    if (parsedLimit === null || parsedLimit < 0) {
       return { error: 'El límite debe ser un número válido >= 0.' };
     }
+    creditLimitNum = parsedLimit;
   }
 
   let closingDayNum: number | undefined;
@@ -142,8 +143,8 @@ export function buildAccountPayload(
   if (inst) createPayload.institution = inst;
 
   if (form.openingBalance.trim() !== '') {
-    const ob = Number(form.openingBalance);
-    if (!Number.isFinite(ob)) {
+    const ob = parseDecimalNumber(form.openingBalance);
+    if (ob === null) {
       return { error: 'El saldo inicial no es válido.' };
     }
     createPayload.openingBalance = ob;

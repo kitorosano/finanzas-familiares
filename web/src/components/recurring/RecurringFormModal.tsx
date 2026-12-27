@@ -1,10 +1,8 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Loader2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { RECURRING_FREQUENCY_LABELS } from '../../lib/constants';
 import {
   accountOptionLabel,
-  cn,
   formatDateInput,
   parsePositiveNumber,
 } from '../../lib/format';
@@ -18,6 +16,8 @@ import type {
 import { DrawerModal } from '../DrawerModal';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { FormField, ToggleRow, inputClass } from '../ui/FormFields';
+import { ModalFooter } from '../ui/ModalFooter';
+import { SegmentedControl } from '../ui/SegmentedControl';
 
 export interface RecurringFormModalProps {
   open: boolean;
@@ -199,25 +199,22 @@ export function RecurringFormModal({
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         {error && <ErrorAlert message={error} />}
 
-        <div className="grid grid-cols-2 gap-1 rounded-xl border border-gray-200 bg-gray-100 p-1 dark:border-gray-700 dark:bg-gray-700/50">
-          {(['expense', 'income'] as const).map((type) => (
-            <button
-              key={type}
-              type="button"
-              onClick={() => setTransactionType(type)}
-              className={cn(
-                'rounded-lg py-1.5 text-sm font-medium transition-colors',
-                transactionType === type
-                  ? type === 'expense'
-                    ? 'bg-rose-600 text-white shadow-sm'
-                    : 'bg-emerald-600 text-white shadow-sm'
-                  : 'text-gray-600 hover:text-gray-900 dark:text-gray-300',
-              )}
-            >
-              {type === 'expense' ? 'Gasto' : 'Ingreso'}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl<RecurringTransactionType>
+          value={transactionType}
+          onChange={setTransactionType}
+          options={[
+            {
+              id: 'expense',
+              label: 'Gasto',
+              activeClassName: 'bg-rose-600 text-white shadow-sm',
+            },
+            {
+              id: 'income',
+              label: 'Ingreso',
+              activeClassName: 'bg-emerald-600 text-white shadow-sm',
+            },
+          ]}
+        />
 
         <FormField htmlFor="rec-desc" label="Descripción">
           <input
@@ -338,23 +335,12 @@ export function RecurringFormModal({
           />
         )}
 
-        <div className="flex items-center justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={submitting}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            <span>{isEditing ? 'Guardar' : 'Crear'}</span>
-          </button>
-        </div>
+        <ModalFooter
+          onCancel={onClose}
+          submitLabel={isEditing ? 'Guardar' : 'Crear'}
+          submittingLabel="Guardando..."
+          submitting={submitting}
+        />
       </form>
     </DrawerModal>
   );

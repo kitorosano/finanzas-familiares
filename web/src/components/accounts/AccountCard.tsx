@@ -2,6 +2,7 @@ import { AlertTriangle, Pencil, Power } from 'lucide-react';
 import { ACCOUNT_TYPE_META } from '../../lib/constants';
 import { cn, formatMoney } from '../../lib/format';
 import type { Account } from '../../types/models';
+import { Badge } from '../ui/Badge';
 import { IconButton } from '../ui/IconButton';
 
 export interface AccountCardProps {
@@ -50,19 +51,13 @@ export function AccountCard({
               {acc.name}
             </h2>
             <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-              <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-semibold text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-                {acc.currencyCode}
-              </span>
+              <Badge variant="neutral">{acc.currencyCode}</Badge>
               {acc.holderName && (
-                <span className="truncate rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-medium text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+                <Badge variant="info" className="max-w-full truncate">
                   {acc.holderName}
-                </span>
+                </Badge>
               )}
-              {!acc.isActive && (
-                <span className="rounded bg-gray-200 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-400">
-                  Inactiva
-                </span>
-              )}
+              {!acc.isActive && <Badge variant="neutral">Inactiva</Badge>}
             </div>
           </div>
         </div>

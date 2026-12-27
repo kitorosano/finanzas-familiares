@@ -1,12 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, Loader2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { CURRENCIES } from '../../lib/constants';
-import { cn, formatDateInput } from '../../lib/format';
+import { cn, formatDateInput, parsePositiveNumber } from '../../lib/format';
 import type { CurrencyCode, ExchangeRate } from '../../types/models';
 import { DrawerModal } from '../DrawerModal';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { FormField, inputClass } from '../ui/FormFields';
+import { ModalFooter } from '../ui/ModalFooter';
 
 export interface ExchangeRateFormModalProps {
   open: boolean;
@@ -57,8 +57,8 @@ export function ExchangeRateFormModal({
       setFormError('Las monedas deben ser distintas.');
       return;
     }
-    const numericRate = Number(rateValue);
-    if (!Number.isFinite(numericRate) || numericRate <= 0) {
+    const numericRate = parsePositiveNumber(rateValue);
+    if (!numericRate) {
       setFormError('La cotización debe ser mayor a 0.');
       return;
     }
@@ -167,10 +167,9 @@ export function ExchangeRateFormModal({
           <FormField htmlFor="rate-value" label="Valor">
             <input
               id="rate-value"
-              type="number"
+              type="text"
+              inputMode="decimal"
               required
-              step="0.0001"
-              min="0.0001"
               value={rateValue}
               onChange={(e) => setRateValue(e.target.value)}
               placeholder="42.50"
@@ -204,20 +203,12 @@ export function ExchangeRateFormModal({
           />
         </FormField>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-        >
-          {submitting ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Check className="h-4 w-4" />
-          )}
-          <span>
-            {submitting ? 'Guardando...' : editing ? 'Guardar' : 'Crear'}
-          </span>
-        </button>
+        <ModalFooter
+          onCancel={onClose}
+          submitLabel={editing ? 'Guardar' : 'Crear'}
+          submittingLabel="Guardando..."
+          submitting={submitting}
+        />
       </form>
     </DrawerModal>
   );

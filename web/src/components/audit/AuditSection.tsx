@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ChevronDown, ChevronUp, Loader2, ShieldCheck } from 'lucide-react';
+import { ChevronDown, ChevronUp, ShieldCheck } from 'lucide-react';
 import { api } from '../../lib/api';
 import { AUDIT_ACTION_META, AUDIT_ENTITY_LABELS } from '../../lib/constants';
 import { cn, formatDateTime } from '../../lib/format';
 import type { AuditAction, AuditLogRow } from '../../types/models';
-import { Card, CardHeader } from '../ui/Card';
+import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { inputWhiteClass } from '../ui/FormFields';
+import { LoadMoreButton } from '../ui/LoadMoreButton';
 
 export interface AuditSectionProps {
   refreshKey: number;
@@ -116,13 +117,6 @@ export function AuditSection({ refreshKey }: AuditSectionProps) {
       )}
 
       <Card>
-        <CardHeader
-          icon={ShieldCheck}
-          iconClassName="h-4 w-4 text-slate-600 dark:text-slate-300"
-          title="Auditoría"
-          count={rows.length}
-        />
-
         {loading && rows.length === 0 ? (
           <div className="space-y-2 p-4">
             <div className="h-14 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-700" />
@@ -212,21 +206,14 @@ export function AuditSection({ refreshKey }: AuditSectionProps) {
             })}
           </ul>
         )}
-
-        {hasMore && nextCursor && (
-          <div className="border-t border-gray-100 p-3 text-center dark:border-gray-700/70">
-            <button
-              type="button"
-              disabled={loadingMore}
-              onClick={() => void loadPage(nextCursor)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-gray-200 bg-white px-4 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
-            >
-              {loadingMore && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              <span>Cargar más</span>
-            </button>
-          </div>
-        )}
       </Card>
+
+      {hasMore && nextCursor && (
+        <LoadMoreButton
+          loading={loadingMore}
+          onClick={() => void loadPage(nextCursor)}
+        />
+      )}
     </div>
   );
 }

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { cn, formatDate, formatMoney } from '../../lib/format';
 import type { Transaction } from '../../types/models';
+import { Badge } from '../ui/Badge';
 import { IconButton } from '../ui/IconButton';
 
 export interface TransactionRowProps {
@@ -85,15 +86,9 @@ export function TransactionRow({
             </span>
           )}
           {tx.installmentsCount && tx.installmentsCount > 1 && (
-            <span className="shrink-0 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-              {tx.installmentsCount}c
-            </span>
+            <Badge variant="neutral">{tx.installmentsCount}c</Badge>
           )}
-          {isVoid && (
-            <span className="shrink-0 rounded bg-gray-200 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-400">
-              Anulado
-            </span>
-          )}
+          {isVoid && <Badge variant="neutral">Anulado</Badge>}
         </div>
 
         <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-gray-500 dark:text-gray-400">

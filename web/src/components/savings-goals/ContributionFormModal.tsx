@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
-import { Loader2 } from 'lucide-react';
 import { api } from '../../lib/api';
 import {
   accountOptionLabel,
@@ -10,6 +9,7 @@ import type { Account, CurrencyCode, SavingsGoal } from '../../types/models';
 import { DrawerModal } from '../DrawerModal';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { FormField, inputClass } from '../ui/FormFields';
+import { ModalFooter } from '../ui/ModalFooter';
 
 export interface ContributionFormModalProps {
   open: boolean;
@@ -332,23 +332,13 @@ export function ContributionFormModal({
           />
         </FormField>
 
-        <div className="flex items-center justify-end gap-2 pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-xl border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={submitting || destinationAccounts.length === 0}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
-          >
-            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            <span>Registrar aporte</span>
-          </button>
-        </div>
+        <ModalFooter
+          onCancel={onClose}
+          submitLabel="Aportar"
+          submittingLabel="Registrando..."
+          submitting={submitting}
+          disabled={destinationAccounts.length === 0}
+        />
       </form>
     </DrawerModal>
   );
