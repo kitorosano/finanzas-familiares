@@ -7,9 +7,11 @@ import type { CurrencyCode } from '../../types/money.js';
 
 import type {
   CreatedPurchaseRow,
+  InsertTransactionIdempotencyParams,
   InsertTransactionParams,
   ListTransactionsQuery,
   TransactionForUpdateRow,
+  TransactionIdempotencyRow,
   TransactionQueryRow,
   TransactionRow,
   TransactionsListResult,
@@ -363,6 +365,75 @@ const TRANSACTION_QUERIES = {
       id::text AS id,
       voided_at
   `,
+
+  acquireIdempotencyLock: `
+    SELECT pg_advisory_xact_lock(
+      hashtextextended($1::text || ':' || $2::text, 0)
+    )
+  `,
+
+  findIdempotencyKey: `
+    SELECT
+      request_hash,
+      transaction_id::text AS transaction_id,
+      credit_card_purchase_id::text AS credit_card_purchase_id
+
+    FROM transaction_idempotency_keys
+
+    WHERE household_id = $1
+      AND idempotency_key = $2
+
+    LIMIT 1
+  `,
+
+  insertIdempotencyKey: `
+    INSERT INTO transaction_idempotency_keys (
+      household_id,
+      idempotency_key,
+      request_hash,
+      transaction_id,
+      credit_card_purchase_id,
+      created_by
+    )
+    VALUES (
+      $1::uuid,
+      $2,
+      $3,
+      $4::uuid,
+      $5::uuid,
+      $6::uuid
+    )
+  `,
+
+  getRowById: `
+    SELECT
+      id::text AS id,
+      transaction_type,
+      status,
+      occurred_at,
+      description,
+      amount::text AS amount,
+      currency_code,
+      exchange_rate_to_base::text AS exchange_rate_to_base,
+      amount_base::text AS amount_base,
+      account_id::text AS account_id,
+      category_id::text AS category_id,
+      transfer_account_id::text AS transfer_account_id,
+      transfer_amount::text AS transfer_amount,
+      transfer_currency_code,
+      transfer_exchange_rate_to_base::text AS transfer_exchange_rate_to_base,
+      transfer_amount_base::text AS transfer_amount_base,
+      notes,
+      created_by::text AS created_by,
+      created_at
+
+    FROM transactions
+
+    WHERE household_id = $1
+      AND id = $2
+
+    LIMIT 1
+  `,
 } as const;
 
 export async function getHouseholdBaseCurrency(
@@ -557,6 +628,57 @@ export async function voidTransaction(
     id: string;
     voided_at: Date;
   }>(TRANSACTION_QUERIES.void, [householdId, transactionId, userId]);
+
+  return result.rows[0];
+}
+
+export async function acquireTransactionIdempotencyLock(
+  client: PoolClient,
+  householdId: string,
+  idempotencyKey: string,
+): Promise<void> {
+  await client.query(TRANSACTION_QUERIES.acquireIdempotencyLock, [
+    householdId,
+    idempotencyKey,
+  ]);
+}
+
+export async function findTransactionIdempotencyKey(
+  client: PoolClient,
+  householdId: string,
+  idempotencyKey: string,
+): Promise<TransactionIdempotencyRow | undefined> {
+  const result = await client.query<TransactionIdempotencyRow>(
+    TRANSACTION_QUERIES.findIdempotencyKey,
+    [householdId, idempotencyKey],
+  );
+
+  return result.rows[0];
+}
+
+export async function insertTransactionIdempotencyKey(
+  client: PoolClient,
+  params: InsertTransactionIdempotencyParams,
+): Promise<void> {
+  await client.query(TRANSACTION_QUERIES.insertIdempotencyKey, [
+    params.householdId,
+    params.idempotencyKey,
+    params.requestHash,
+    params.transactionId,
+    params.creditCardPurchaseId,
+    params.userId,
+  ]);
+}
+
+export async function getTransactionRowById(
+  client: PoolClient,
+  householdId: string,
+  transactionId: string,
+): Promise<TransactionRow | undefined> {
+  const result = await client.query<TransactionRow>(
+    TRANSACTION_QUERIES.getRowById,
+    [householdId, transactionId],
+  );
 
   return result.rows[0];
 }

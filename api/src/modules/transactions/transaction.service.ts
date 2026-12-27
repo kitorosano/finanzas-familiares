@@ -14,18 +14,23 @@ import { getActiveCategories } from '../categories/category.db.js';
 
 import type { FastifyRequest } from 'fastify';
 import {
+  acquireTransactionIdempotencyLock,
   createCreditCardPurchase,
+  findTransactionIdempotencyKey,
   getHouseholdBaseCurrency,
   getTransactionById as getTransactionByIdFromDb,
   getTransactionByIdWithClient,
   getTransactionForUpdate,
+  getTransactionRowById,
   insertTransaction,
+  insertTransactionIdempotencyKey,
   listTransactions as listTransactionsFromDb,
   updateTransaction as updateTransactionInDb,
   voidTransaction as voidTransactionInDb,
 } from './transaction.db.js';
 import type {
   CreateTransactionBody,
+  CreateTransactionExecutionResult,
   CreateTransactionResult,
   ListTransactionsQuery,
   TransactionQueryRow,
@@ -34,7 +39,11 @@ import type {
   UpdateTransactionBody,
   VoidTransactionBody,
 } from './transaction.types.js';
-import { resolveExchangeRate } from './transaction.utils.js';
+import {
+  hashTransactionCreatePayload,
+  parseIdempotencyKey,
+  resolveExchangeRate,
+} from './transaction.utils.js';
 
 /**
  * Creates a financial transaction using an existing database transaction.
@@ -302,12 +311,80 @@ export async function createTransactionWithClient(
 export async function createTransaction(
   request: FastifyRequest,
   body: CreateTransactionBody,
-): Promise<CreateTransactionResult> {
+): Promise<CreateTransactionExecutionResult> {
   const scope = getHouseholdScope(request);
+  const idempotencyKey = parseIdempotencyKey(request.headers['idempotency-key']);
 
-  return withTransaction(async (client) =>
-    createTransactionWithClient(client, scope, body),
-  );
+  if (!idempotencyKey) {
+    const result = await withTransaction(async (client) =>
+      createTransactionWithClient(client, scope, body),
+    );
+
+    return {
+      ...result,
+      idempotentReplay: false,
+    };
+  }
+
+  const requestHash = hashTransactionCreatePayload(body);
+
+  return withTransaction(async (client) => {
+    await acquireTransactionIdempotencyLock(
+      client,
+      scope.householdId,
+      idempotencyKey,
+    );
+
+    const existing = await findTransactionIdempotencyKey(
+      client,
+      scope.householdId,
+      idempotencyKey,
+    );
+
+    if (existing) {
+      if (existing.request_hash !== requestHash) {
+        throw new AppError(
+          409,
+          ERROR_CODES.IDEMPOTENCY_KEY_CONFLICT,
+          'La clave de idempotencia ya fue utilizada con datos diferentes',
+        );
+      }
+
+      const existingTransaction = await getTransactionRowById(
+        client,
+        scope.householdId,
+        existing.transaction_id,
+      );
+
+      if (!existingTransaction) {
+        throw new Error(
+          'Idempotent transaction record references a missing transaction',
+        );
+      }
+
+      return {
+        transaction: existingTransaction,
+        creditCardPurchaseId: existing.credit_card_purchase_id,
+        idempotentReplay: true,
+      };
+    }
+
+    const result = await createTransactionWithClient(client, scope, body);
+
+    await insertTransactionIdempotencyKey(client, {
+      householdId: scope.householdId,
+      idempotencyKey,
+      requestHash,
+      transactionId: result.transaction.id,
+      creditCardPurchaseId: result.creditCardPurchaseId,
+      userId: scope.userId,
+    });
+
+    return {
+      ...result,
+      idempotentReplay: false,
+    };
+  });
 }
 
 export async function listTransactions(
