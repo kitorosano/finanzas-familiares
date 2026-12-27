@@ -5,11 +5,19 @@ import {
   EyeOff,
   KeyRound,
   Loader2,
+  Monitor,
+  Moon,
+  Palette,
   Save,
   SlidersHorizontal,
+  Sun,
   Users,
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import {
+  usePreferences,
+  type ThemeMode,
+} from '../../context/PreferencesContext';
 import { api } from '../../lib/api';
 import {
   CURRENCIES,
@@ -20,7 +28,18 @@ import { cn, formatDate } from '../../lib/format';
 import type { CurrencyCode, HouseholdDetail } from '../../types/models';
 import { Card, CardHeader } from '../ui/Card';
 import { ErrorAlert } from '../ui/ErrorAlert';
-import { FormField, ToggleRow, inputClass } from '../ui/FormFields';
+import { FormField, ToggleRow, inputClass, labelClass } from '../ui/FormFields';
+import { SegmentedControl } from '../ui/SegmentedControl';
+
+const THEME_OPTIONS: Array<{
+  id: ThemeMode;
+  label: string;
+  icon: typeof Sun;
+}> = [
+  { id: 'light', label: 'Claro', icon: Sun },
+  { id: 'dark', label: 'Oscuro', icon: Moon },
+  { id: 'system', label: 'Sistema', icon: Monitor },
+];
 
 export interface HouseholdSectionProps {
   refreshKey: number;
@@ -54,6 +73,8 @@ export function HouseholdSection({
   onChanged,
 }: HouseholdSectionProps) {
   const { user, refreshMe, updateHouseholdContext } = useAuth();
+  const { themeMode, setThemeMode, privacyMode, setPrivacyMode } =
+    usePreferences();
 
   const [household, setHousehold] = useState<HouseholdDetail | null>(null);
   const [loading, setLoading] = useState(true);
@@ -254,6 +275,31 @@ export function HouseholdSection({
           }}
         />
       )}
+
+      {/* 0. Apariencia y privacidad */}
+      <Card>
+        <CardHeader
+          icon={Palette}
+          iconClassName="h-4 w-4 text-violet-600 dark:text-violet-400"
+          title="Apariencia y privacidad"
+        />
+        <div className="space-y-4 p-4 sm:p-5">
+          <div>
+            <span className={labelClass}>Tema</span>
+            <SegmentedControl<ThemeMode>
+              options={THEME_OPTIONS}
+              value={themeMode}
+              onChange={setThemeMode}
+            />
+          </div>
+
+          <ToggleRow
+            label="Ocultar montos (modo privacidad)"
+            checked={privacyMode}
+            onChange={setPrivacyMode}
+          />
+        </div>
+      </Card>
 
       {/* 1. Miembros del hogar */}
       <Card>
