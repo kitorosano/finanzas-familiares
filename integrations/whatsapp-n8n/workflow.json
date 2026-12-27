@@ -1,0 +1,565 @@
+{
+  "name": "Finanzas Familiares — WhatsApp Cloud API (v1)",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "finanzas-whatsapp",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "wa-verify-webhook",
+      "name": "Webhook Verify (GET)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const q = $input.first().json.query || {};\nconst mode = q['hub.mode'];\nconst token = q['hub.verify_token'];\nconst challenge = q['hub.challenge'] || '';\nconst expected = $env.WHATSAPP_VERIFY_TOKEN || '';\n\nif (mode === 'subscribe' && expected && token === expected) {\n  return [{ json: { statusCode: 200, body: String(challenge) } }];\n}\n\nreturn [{ json: { statusCode: 403, body: 'Forbidden' } }];"
+      },
+      "id": "wa-verify-check",
+      "name": "Validate Verify Token",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "={{ $json.body }}",
+        "options": {
+          "responseCode": "={{ $json.statusCode }}"
+        }
+      },
+      "id": "wa-verify-respond",
+      "name": "Respond Verification",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        680,
+        120
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "finanzas-whatsapp",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "wa-incoming-webhook",
+      "name": "Webhook Messages (POST)",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        200,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || {};\nconst value = body?.entry?.[0]?.changes?.[0]?.value;\nconst messages = Array.isArray(value?.messages) ? value.messages : [];\n\nif (messages.length === 0) {\n  return [];\n}\n\nconst allowedRaw = ($env.WHATSAPP_ALLOWED_PHONES || '').trim();\nconst allowedSet = new Set(\n  allowedRaw\n    .split(',')\n    .map((p) => p.replace(/[^0-9]/g, ''))\n    .filter(Boolean),\n);\n\nconst results = [];\n\nfor (const msg of messages) {\n  const senderPhone = String(msg.from || '').replace(/[^0-9]/g, '');\n  const externalMessageId = String(msg.id || '').trim();\n\n  if (!senderPhone || !externalMessageId) continue;\n  if (allowedSet.size > 0 && !allowedSet.has(senderPhone)) continue;\n\n  let inputType = 'unsupported';\n  let text = '';\n  let interactiveId = null;\n\n  if (msg.type === 'text' && msg.text?.body) {\n    inputType = 'text';\n    text = String(msg.text.body).trim();\n  } else if (msg.type === 'interactive' && msg.interactive?.type === 'button_reply') {\n    inputType = 'interactive_button';\n    interactiveId = String(msg.interactive.button_reply.id || '').trim();\n    text = String(msg.interactive.button_reply.title || '').trim();\n  } else if (msg.type === 'interactive' && msg.interactive?.type === 'list_reply') {\n    inputType = 'interactive_list';\n    interactiveId = String(msg.interactive.list_reply.id || '').trim();\n    text = String(msg.interactive.list_reply.title || '').trim();\n  }\n\n  const receivedAt = msg.timestamp\n    ? new Date(Number(msg.timestamp) * 1000).toISOString()\n    : new Date().toISOString();\n\n  results.push({\n    json: {\n      channel: 'whatsapp',\n      externalMessageId,\n      senderPhone,\n      receivedAt,\n      inputType,\n      text,\n      interactiveId,\n    },\n  });\n}\n\nreturn results;"
+      },
+      "id": "wa-normalize",
+      "name": "Normalize & Filter Allowlist",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO whatsapp_integration.processed_messages (external_message_id, sender_phone)\nVALUES ($1, $2)\nON CONFLICT (external_message_id) DO NOTHING\nRETURNING external_message_id;",
+        "options": {
+          "queryReplacement": "={{ [$json.externalMessageId, $json.senderPhone] }}"
+        }
+      },
+      "id": "pg-dedup-wamid",
+      "name": "Deduplicate wamid (Postgres)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        680,
+        380
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict"
+          },
+          "conditions": [
+            {
+              "id": "cond-is-new",
+              "leftValue": "={{ $json.external_message_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "if-new-message",
+      "name": "Is New Message?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        920,
+        380
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "WITH expired AS (\n  UPDATE whatsapp_integration.transaction_drafts\n  SET status = 'expired'\n  WHERE sender_phone = $1\n    AND status IN ('collecting', 'awaiting_confirmation')\n    AND expires_at <= NOW()\n  RETURNING id\n)\nSELECT\n  id::text AS id,\n  sender_phone,\n  status,\n  transaction_type,\n  account_id::text AS account_id,\n  account_name,\n  TRIM(account_currency_code) AS account_currency_code,\n  account_type,\n  transfer_account_id::text AS transfer_account_id,\n  transfer_account_name,\n  TRIM(transfer_account_currency_code) AS transfer_account_currency_code,\n  category_id::text AS category_id,\n  category_name,\n  amount::float8 AS amount,\n  transfer_amount::float8 AS transfer_amount,\n  TRIM(currency_hint) AS currency_hint,\n  occurred_at,\n  description,\n  notes,\n  installments_count,\n  exchange_rate_to_base::float8 AS exchange_rate_to_base,\n  transfer_exchange_rate_to_base::float8 AS transfer_exchange_rate_to_base,\n  pending_field,\n  expires_at\nFROM whatsapp_integration.transaction_drafts\nWHERE sender_phone = $1\n  AND status IN ('collecting', 'awaiting_confirmation')\nLIMIT 1;",
+        "options": {
+          "queryReplacement": "={{ [$('Normalize & Filter Allowlist').item.json.senderPhone] }}"
+        }
+      },
+      "id": "pg-load-draft",
+      "name": "Expire & Load Active Draft",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1160,
+        360
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const msg = $('Normalize & Filter Allowlist').item.json;\nconst rawDraft = $input.first().json;\nconst existingDraft = rawDraft && rawDraft.id ? rawDraft : null;\n\nconst API_BASE = ($env.FINANZAS_API_BASE_URL || 'http://finanzas-api:3000').replace(/\\/$/, '');\nconst API_EMAIL = $env.FINANZAS_API_EMAIL || '';\nconst API_PASSWORD = $env.FINANZAS_API_PASSWORD || '';\nconst HOUSEHOLD_ID = $env.FINANZAS_HOUSEHOLD_ID || '';\n\nconst staticData = $getWorkflowStaticData('global');\n\nfunction norm(str) {\n  return String(str || '')\n    .toLowerCase()\n    .normalize('NFD')\n    .replace(/[\\u0300-\\u036f]/g, '')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfunction escapeRegex(str) {\n  return str.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&');\n}\n\nconst PHONE_HOLDER_MAP = (() => {\n  const raw = $env.WHATSAPP_PHONE_HOLDERS || '59892728300:Kebu,59891259334:Vicky';\n  const map = {};\n  for (const entry of raw.split(',')) {\n    const [phone, holder] = entry.split(':').map((s) => (s || '').trim());\n    if (phone && holder) map[phone.replace(/\\D/g, '')] = norm(holder);\n  }\n  return map;\n})();\n\nconst senderHolderNorm = PHONE_HOLDER_MAP[String(msg.senderPhone || '').replace(/\\D/g, '')] || null;\n\nfunction formatAccountLabel(acc) {\n  return acc.holderName ? `${acc.name} (${acc.holderName})` : acc.name;\n}\n\nfunction formatAccountDescription(acc) {\n  return [acc.holderName, acc.currencyCode, acc.accountType].filter(Boolean).join(' · ');\n}\n\nfunction sortAccountsForSender(list) {\n  if (!senderHolderNorm) return list;\n  return [...list].sort((a, b) => {\n    const rank = (acc) => {\n      const h = norm(acc.holderName);\n      if (h === senderHolderNorm) return 0;\n      if (!h) return 1; // cuentas compartidas como Dinero\n      return 2;\n    };\n    const diff = rank(a) - rank(b);\n    if (diff !== 0) return diff;\n    return a.name.localeCompare(b.name, 'es');\n  });\n}\n\nfunction extractCookieHeader(headers) {\n  const setCookie = headers?.['set-cookie'];\n  const list = Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [];\n  const found = list.find((c) => c.startsWith('finanzas_refresh='));\n  return found ? found.split(';')[0] : null;\n}\n\nasync function loginFinanzas() {\n  const payload = { email: API_EMAIL, password: API_PASSWORD };\n  if (HOUSEHOLD_ID) payload.householdId = HOUSEHOLD_ID;\n\n  const resp = await this.helpers.httpRequest({\n    method: 'POST',\n    url: `${API_BASE}/auth/login`,\n    body: payload,\n    json: true,\n    returnFullResponse: true,\n  });\n\n  const data = resp.body;\n  const cookie = extractCookieHeader(resp.headers);\n  staticData.finanzasAuth = {\n    accessToken: data.accessToken,\n    expiresAt: Date.now() + Math.max(60, (data.expiresIn || 900) - 60) * 1000,\n    refreshCookie: cookie,\n    baseCurrencyCode: data.household?.baseCurrencyCode || 'UYU',\n  };\n  return staticData.finanzasAuth;\n}\n\nasync function getAuth(forceRefresh = false) {\n  const cached = staticData.finanzasAuth;\n  if (!forceRefresh && cached?.accessToken && cached.expiresAt > Date.now()) {\n    return cached;\n  }\n\n  if (cached?.refreshCookie) {\n    try {\n      const resp = await this.helpers.httpRequest({\n        method: 'POST',\n        url: `${API_BASE}/auth/refresh`,\n        headers: { Cookie: cached.refreshCookie },\n        json: true,\n        returnFullResponse: true,\n      });\n      const data = resp.body;\n      const cookie = extractCookieHeader(resp.headers) || cached.refreshCookie;\n      staticData.finanzasAuth = {\n        accessToken: data.accessToken,\n        expiresAt: Date.now() + Math.max(60, (data.expiresIn || 900) - 60) * 1000,\n        refreshCookie: cookie,\n        baseCurrencyCode: data.household?.baseCurrencyCode || cached.baseCurrencyCode || 'UYU',\n      };\n      return staticData.finanzasAuth;\n    } catch {\n      // Fallback to login\n    }\n  }\n\n  return loginFinanzas.call(this);\n}\n\nasync function apiRequest(method, path, body = undefined, extraHeaders = {}) {\n  let auth = await getAuth.call(this, false);\n  for (let attempt = 0; attempt < 2; attempt++) {\n    try {\n      const resp = await this.helpers.httpRequest({\n        method,\n        url: `${API_BASE}${path}`,\n        headers: {\n          Authorization: `Bearer ${auth.accessToken}`,\n          ...extraHeaders,\n        },\n        body,\n        json: true,\n        returnFullResponse: true,\n        ignoreHttpStatusErrors: true,\n      });\n      const status = resp.statusCode || 200;\n      if (status >= 200 && status < 300) {\n        return { ok: true, status, data: resp.body, auth };\n      }\n      if (status === 401 && attempt === 0) {\n        auth = await getAuth.call(this, true);\n        continue;\n      }\n      const errBody = resp.body && typeof resp.body === 'object' ? resp.body : {};\n      return {\n        ok: false,\n        status,\n        errorCode: errBody.error || 'UNKNOWN_ERROR',\n        errorMessage: errBody.message || `HTTP ${status}`,\n        auth,\n      };\n    } catch (err) {\n      const status = err.statusCode || err.httpCode || err.response?.status;\n      if (status === 401 && attempt === 0) {\n        auth = await getAuth.call(this, true);\n        continue;\n      }\n      const errBody = err.response?.data || err.response?.body || err.cause?.response?.body || {};\n      return {\n        ok: false,\n        status: status || 500,\n        errorCode: errBody.error || 'UNKNOWN_ERROR',\n        errorMessage: errBody.message || err.message || 'Error inesperado',\n        auth,\n      };\n    }\n  }\n}\n\nfunction buildTextReply(to, bodyText) {\n  return {\n    messaging_product: 'whatsapp',\n    recipient_type: 'individual',\n    to,\n    type: 'text',\n    text: { body: bodyText },\n  };\n}\n\nfunction buildButtonsReply(to, bodyText, buttons) {\n  return {\n    messaging_product: 'whatsapp',\n    recipient_type: 'individual',\n    to,\n    type: 'interactive',\n    interactive: {\n      type: 'button',\n      body: { text: bodyText },\n      action: {\n        buttons: buttons.slice(0, 3).map((b) => ({\n          type: 'reply',\n          reply: { id: b.id, title: String(b.title).slice(0, 20) },\n        })),\n      },\n    },\n  };\n}\n\nfunction buildListReply(to, bodyText, buttonText, rows, sectionTitle = 'Opciones') {\n  return {\n    messaging_product: 'whatsapp',\n    recipient_type: 'individual',\n    to,\n    type: 'interactive',\n    interactive: {\n      type: 'list',\n      body: { text: bodyText },\n      action: {\n        button: String(buttonText).slice(0, 20),\n        sections: [\n          {\n            title: String(sectionTitle).slice(0, 24),\n            rows: rows.slice(0, 10).map((r) => ({\n              id: r.id,\n              title: String(r.title).slice(0, 24),\n              ...(r.description ? { description: String(r.description).slice(0, 72) } : {}),\n            })),\n          },\n        ],\n      },\n    },\n  };\n}\n\nfunction buildPaginatedListReply(to, bodyText, buttonText, allRows, pagePrefix, page = 0, sectionTitle = 'Opciones') {\n  if (allRows.length <= 10) {\n    return buildListReply(to, bodyText, buttonText, allRows, sectionTitle);\n  }\n  const hasPrev = page > 0;\n  const pageSize = hasPrev ? 8 : 9;\n  const start = page === 0 ? 0 : 9 + (page - 1) * 8;\n  const slice = allRows.slice(start, start + pageSize);\n  const hasNext = start + pageSize < allRows.length;\n\n  const rows = [...slice];\n  if (hasNext) {\n    rows.push({\n      id: `${pagePrefix}:${page + 1}`,\n      title: 'Ver más opciones ➡️',\n      description: `Mostrar siguientes (${allRows.length - (start + slice.length)} más)`,\n    });\n  }\n  if (hasPrev) {\n    rows.push({\n      id: `${pagePrefix}:${page - 1}`,\n      title: '⬅️ Ver anteriores',\n      description: 'Volver a la página anterior',\n    });\n  }\n  const pageLabel = `${sectionTitle} (${page + 1})`;\n  return buildListReply(to, bodyText, buttonText, rows, pageLabel);\n}\n\nfunction parseAmount(rawText) {\n  const cleaned = rawText.replace(/\\s+/g, ' ');\n  const withoutInstallments = cleaned.replace(/\\b(?:en\\s+)?\\d{1,3}\\s+cuotas?\\b/gi, '');\n  const match = withoutInstallments.match(/(?:\\$|uyu|usd|ars|brl|u\\$s)?\\s*(\\d{1,3}(?:\\.\\d{3})+(?:,\\d{1,2})?|\\d+(?:[.,]\\d{1,2})?)/i);\n  if (!match) return null;\n  let numStr = match[1];\n  if (/^\\d{1,3}(\\.\\d{3})+(,\\d{1,2})?$/.test(numStr)) {\n    numStr = numStr.replace(/\\./g, '').replace(',', '.');\n  } else if (numStr.includes(',') && !numStr.includes('.')) {\n    numStr = numStr.replace(',', '.');\n  }\n  const val = Number(numStr);\n  return Number.isFinite(val) && val > 0 ? val : null;\n}\n\nfunction parseCurrencyHint(textNorm) {\n  if (/\\b(usd|u\\$s|dolar|dolares)\\b/.test(textNorm)) return 'USD';\n  if (/\\b(uyu|pesos?|peso uruguayo)\\b/.test(textNorm)) return 'UYU';\n  if (/\\b(ars|pesos argentinos)\\b/.test(textNorm)) return 'ARS';\n  if (/\\b(brl|reales?)\\b/.test(textNorm)) return 'BRL';\n  return null;\n}\n\nfunction parseTransactionType(textNorm) {\n  if (/\\b(transferi|transferencia|pase|movi|enviar plata)\\b/.test(textNorm)) return 'transfer';\n  if (/\\b(cobre|ingrese|ingreso|sueldo|aguinaldo|me pagaron|recibi|nuevo ingreso)\\b/.test(textNorm)) return 'income';\n  if (/\\b(gaste|gasto|compre|pague|nuevo gasto)\\b/.test(textNorm)) return 'expense';\n  return null;\n}\n\nfunction parseInstallments(textNorm) {\n  const m = textNorm.match(/\\b(\\d{1,3})\\s+cuotas?\\b/);\n  if (m) {\n    const n = Number(m[1]);\n    if (Number.isInteger(n) && n >= 1 && n <= 240) return n;\n  }\n  if (/\\b(contado|1 pago|un pago)\\b/.test(textNorm)) return 1;\n  return null;\n}\n\nfunction parseTransferSegments(textNorm) {\n  // 1. Con \"de/desde\": \"transferi 500 de bbva a brou\"\n  const explicit = textNorm.match(/\\b(?:de|desde)\\s+(.+?)\\s+(?:a|hacia|para)\\s+(.+)$/);\n  if (explicit) {\n    return { fromText: explicit[1].trim(), toText: explicit[2].trim() };\n  }\n  // 2. Sin \"de\": \"transferi 650 prex a brou\", \"pase 300 brou a bbva\"\n  const stripped = textNorm\n    .replace(/\\b(?:transferi|transferencia|pase|movi|enviar plata)\\b/g, ' ')\n    .replace(/(?:\\$|u\\$s)?\\s*\\d{1,3}(?:\\.\\d{3})*(?:[.,]\\d{1,2})?/g, ' ')\n    .replace(/\\b(?:uyu|usd|ars|brl|pesos?|dolares?|dolar|reales?)\\b/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n  const implicit = stripped.match(/^(.+?)\\s+(?:a|hacia|para)\\s+(.+)$/);\n  if (implicit) {\n    return { fromText: implicit[1].trim(), toText: implicit[2].trim() };\n  }\n  return null;\n}\n\nfunction disambiguateAccountsByHolder(matches, defaultHolderNorm, explicitHolder) {\n  if (matches.length === 1) return { match: matches[0], ambiguous: [] };\n  if (matches.length > 1 && defaultHolderNorm && !explicitHolder) {\n    const owned = matches.filter((a) => norm(a.holderName) === defaultHolderNorm);\n    if (owned.length === 1) return { match: owned[0], ambiguous: [] };\n    if (owned.length > 1) return { match: null, ambiguous: owned };\n  }\n  return { match: null, ambiguous: matches };\n}\n\nconst ACCOUNT_STOP_WORDS = new Set([\n  'gasto', 'gastos', 'gaste', 'compre', 'pague', 'ingreso', 'ingresos', 'ingrese',\n  'cobre', 'recibi', 'transferi', 'transferencia', 'pase', 'movi', 'nuevo', 'nueva',\n  'pesos', 'peso', 'cuenta', 'cuotas', 'cuota', 'contado', 'desde', 'hacia', 'para',\n  'ayer', 'con', 'en', 'de', 'del', 'el', 'la', 'los', 'las', 'un', 'una', 'por',\n]);\n\nfunction matchAccount(textNorm, pool, defaultHolderNorm, isDirectPrompt = false) {\n  if (!textNorm || pool.length === 0) return { match: null, ambiguous: [] };\n\n  const knownHolders = [...new Set(pool.map((a) => norm(a.holderName)).filter(Boolean))];\n  const mentionedHolders = knownHolders.filter((h) => new RegExp(`\\\\b${escapeRegex(h)}\\\\b`).test(textNorm));\n\n  let candidatePool = pool;\n  let searchText = textNorm;\n  let explicitHolder = null;\n  if (mentionedHolders.length === 1) {\n    explicitHolder = mentionedHolders[0];\n    candidatePool = pool.filter((a) => norm(a.holderName) === explicitHolder);\n    searchText = textNorm\n      .replace(new RegExp(`\\\\b${escapeRegex(explicitHolder)}\\\\b`, 'g'), ' ')\n      .replace(/\\s+/g, ' ')\n      .trim();\n  }\n\n  if (!searchText) return { match: null, ambiguous: [] };\n\n  // 1. Exact account name match\n  const exact = candidatePool.filter((a) => norm(a.name) === searchText);\n  if (exact.length > 0) {\n    return disambiguateAccountsByHolder(exact, defaultHolderNorm, explicitHolder);\n  }\n\n  // 2. Account name contained as whole word/phrase inside searchText (prefer longest name)\n  const containedInText = candidatePool.filter((a) => {\n    const n = norm(a.name);\n    return n.length >= 3 && new RegExp(`\\\\b${escapeRegex(n)}\\\\b`).test(searchText);\n  });\n  if (containedInText.length > 0) {\n    const maxLen = Math.max(...containedInText.map((a) => norm(a.name).length));\n    const best = containedInText.filter((a) => norm(a.name).length === maxLen);\n    return disambiguateAccountsByHolder(best, defaultHolderNorm, explicitHolder);\n  }\n\n  // 3. Direct prompt partial match (e.g. \"fondo\", \"itau\", \"itau usd\")\n  if (isDirectPrompt && searchText.length >= 3) {\n    const partial = candidatePool.filter((a) => {\n      const n = norm(a.name);\n      const inst = norm(a.institution || '');\n      return n.includes(searchText) || (inst.length >= 3 && inst.includes(searchText));\n    });\n    if (partial.length > 0) {\n      return disambiguateAccountsByHolder(partial, defaultHolderNorm, explicitHolder);\n    }\n\n    // Multi-word token match (e.g. \"itau usd\" matches \"Itaú Débito USD\" & \"Itaú Crédito USD\")\n    const tokens = searchText.split(' ').filter((w) => w.length >= 2 && !ACCOUNT_STOP_WORDS.has(w));\n    if (tokens.length >= 2) {\n      const byAllTokens = candidatePool.filter((a) => {\n        const haystack = `${norm(a.name)} ${norm(a.institution || '')} ${norm(a.currencyCode || '')}`;\n        return tokens.every((t) => new RegExp(`\\\\b${escapeRegex(t)}`).test(haystack));\n      });\n      if (byAllTokens.length > 0) {\n        return disambiguateAccountsByHolder(byAllTokens, defaultHolderNorm, explicitHolder);\n      }\n    }\n  }\n\n  // 4. Free-text institution + currency match (e.g. \"gasto 200 antel itau usd\" -> narrows to Itaú USD accounts)\n  if (!isDirectPrompt) {\n    const institutions = [...new Set(candidatePool.map((a) => norm(a.institution)).filter((i) => i.length >= 3))];\n    const matchedInst = institutions.filter((inst) => new RegExp(`\\\\b${escapeRegex(inst)}\\\\b`).test(searchText));\n    if (matchedInst.length === 1) {\n      const byInst = candidatePool.filter((a) => norm(a.institution) === matchedInst[0]);\n      if (byInst.length > 0) {\n        return disambiguateAccountsByHolder(byInst, defaultHolderNorm, explicitHolder);\n      }\n    }\n  }\n\n  return { match: null, ambiguous: [] };\n}\n\nconst CATEGORY_STOP_WORDS = new Set([\n  'gasto', 'gastos', 'gaste', 'compre', 'pague', 'ingreso', 'ingresos', 'ingrese',\n  'cobre', 'recibi', 'transferi', 'transferencia', 'nuevo', 'nueva', 'otros', 'otras',\n  'pesos', 'peso', 'dolares', 'dolar', 'dinero', 'plata', 'cuenta', 'cuotas', 'cuota',\n  'contado', 'desde', 'hacia', 'para', 'ayer', 'registrar', 'registra',\n]);\n\nconst CATEGORY_SYNONYMS = {\n  alimentacion: ['almacen', 'super', 'supermercado', 'verduleria', 'carniceria', 'panaderia', 'feria', 'comida', 'comestibles', 'kiosco'],\n  restaurantes: ['restaurante', 'bar', 'cafe', 'cafeteria', 'delivery', 'pedidosya', 'rappi', 'pizza', 'hamburguesa', 'cena', 'almuerzo', 'merienda'],\n  transporte: ['combustible', 'nafta', 'gasoil', 'uber', 'taxi', 'bondi', 'omnibus', 'stm', 'peaje', 'estacionamiento', 'boleto'],\n  servicios: ['ute', 'ose', 'antel', 'internet', 'luz', 'agua', 'celular', 'netflix', 'spotify'],\n  salud: ['farmacia', 'medico', 'mutualista', 'dentista', 'remedios', 'medicamentos'],\n  vivienda: ['alquiler', 'gastos comunes', 'hipoteca'],\n  salario: ['sueldo', 'aguinaldo', 'vacacional'],\n};\n\nfunction matchCategory(textNorm, items, isDirectPrompt = false) {\n  if (!textNorm || items.length === 0) return { match: null, ambiguous: [] };\n\n  const exact = items.filter((it) => norm(it.name) === textNorm);\n  if (exact.length === 1) return { match: exact[0], ambiguous: [] };\n\n  const contained = items.filter((it) => {\n    const n = norm(it.name);\n    return n.length >= 3 && new RegExp(`\\\\b${escapeRegex(n)}\\\\b`).test(textNorm);\n  });\n  if (contained.length === 1) return { match: contained[0], ambiguous: [] };\n  if (contained.length > 1) return { match: null, ambiguous: contained };\n\n  if (isDirectPrompt && textNorm.length >= 3) {\n    const partial = items.filter((it) => norm(it.name).includes(textNorm));\n    if (partial.length === 1) return { match: partial[0], ambiguous: [] };\n    if (partial.length > 1) return { match: null, ambiguous: partial };\n  }\n\n  const bySynonym = items.filter((it) => {\n    const syns = CATEGORY_SYNONYMS[norm(it.name)] || [];\n    return syns.some((kw) => new RegExp(`\\\\b${escapeRegex(kw)}\\\\b`).test(textNorm));\n  });\n  if (bySynonym.length === 1) return { match: bySynonym[0], ambiguous: [] };\n  if (bySynonym.length > 1) return { match: null, ambiguous: bySynonym };\n\n  const words = textNorm.split(' ').filter((w) => w.length >= 4 && !CATEGORY_STOP_WORDS.has(w));\n  if (words.length > 0) {\n    const byWord = items.filter((it) => {\n      const targetWords = norm(it.name).split(' ').filter((w) => !CATEGORY_STOP_WORDS.has(w));\n      return words.some((w) => targetWords.some((tw) => tw.includes(w)));\n    });\n    if (byWord.length === 1) return { match: byWord[0], ambiguous: [] };\n    if (byWord.length > 1) return { match: null, ambiguous: byWord };\n  }\n\n  return { match: null, ambiguous: [] };\n}\n\nfunction formatSummary(draft) {\n  const typeLabel = draft.transaction_type === 'income' ? 'Ingreso' : draft.transaction_type === 'transfer' ? 'Transferencia' : 'Gasto';\n  const lines = [\n    'Voy a registrar este movimiento:',\n    `• Tipo: ${typeLabel}`,\n    `• Importe: ${draft.amount} ${draft.account_currency_code || ''}`.trim(),\n  ];\n  if (draft.transaction_type === 'transfer') {\n    lines.push(`• Origen: ${draft.account_name}`);\n    lines.push(`• Destino: ${draft.transfer_account_name}`);\n    if (draft.transfer_account_currency_code && draft.transfer_account_currency_code !== draft.account_currency_code) {\n      lines.push(`• Importe acreditado: ${draft.transfer_amount} ${draft.transfer_account_currency_code}`);\n    }\n  } else {\n    lines.push(`• Cuenta: ${draft.account_name}`);\n    lines.push(`• Categoría: ${draft.category_name}`);\n    if (draft.account_type === 'credit_card' && draft.installments_count) {\n      lines.push(`• Cuotas: ${draft.installments_count}`);\n    }\n  }\n  if (draft.exchange_rate_to_base) {\n    lines.push(`• Tipo de cambio: ${draft.exchange_rate_to_base}`);\n  }\n  if (draft.description) lines.push(`• Detalle: ${draft.description}`);\n  lines.push('', '¿Confirmás el registro?');\n  return lines.join('\\n');\n}\n\n// 1. Mensajes multimedia no soportados en v1\nif (msg.inputType === 'unsupported') {\n  return [{\n    json: {\n      dbAction: 'none',\n      whatsappPayload: buildTextReply(msg.senderPhone, 'Por ahora solo puedo procesar mensajes de texto o respuestas de botones/listas. Escribime el movimiento, por ejemplo: \"Gasté 350 en combustible con Itaú\".'),\n    },\n  }];\n}\n\nconst textNorm = norm(msg.text);\nconst interactiveId = msg.interactiveId || '';\n\n// 2. Comando cancelar\nif (interactiveId === 'CANCEL_DRAFT' || /^(cancelar|anular|salir|borrar borrador)$/.test(textNorm)) {\n  if (!existingDraft) {\n    return [{\n      json: {\n        dbAction: 'none',\n        whatsappPayload: buildTextReply(msg.senderPhone, 'No tenés ningún borrador pendiente para cancelar.'),\n      },\n    }];\n  }\n  return [{\n    json: {\n      dbAction: 'cancel',\n      draftId: existingDraft.id,\n      whatsappPayload: buildTextReply(msg.senderPhone, 'Borrador cancelado. Cuando quieras registrar otro movimiento, escribime.'),\n    },\n  }];\n}\n\n// 3. Comando confirmar (solo si el borrador está listo)\nif (\n  existingDraft &&\n  existingDraft.status === 'awaiting_confirmation' &&\n  (interactiveId === 'CONFIRM_DRAFT' || /^(si|confirmar|confirmo|ok|dale)$/.test(textNorm))\n) {\n  let txPayload;\n  if (existingDraft.transaction_type === 'transfer') {\n    txPayload = {\n      transactionType: 'transfer',\n      accountId: existingDraft.account_id,\n      transferAccountId: existingDraft.transfer_account_id,\n      amount: Number(existingDraft.amount),\n      transferAmount: Number(existingDraft.transfer_amount || existingDraft.amount),\n      occurredAt: existingDraft.occurred_at || new Date().toISOString(),\n      description: existingDraft.description || 'Transferencia WhatsApp',\n      status: 'posted',\n      ...(existingDraft.exchange_rate_to_base ? { exchangeRateToBase: Number(existingDraft.exchange_rate_to_base) } : {}),\n      ...(existingDraft.transfer_exchange_rate_to_base ? { transferExchangeRateToBase: Number(existingDraft.transfer_exchange_rate_to_base) } : {}),\n    };\n  } else {\n    txPayload = {\n      transactionType: existingDraft.transaction_type,\n      accountId: existingDraft.account_id,\n      categoryId: existingDraft.category_id,\n      amount: Number(existingDraft.amount),\n      occurredAt: existingDraft.occurred_at || new Date().toISOString(),\n      description: existingDraft.description || existingDraft.category_name || 'Movimiento WhatsApp',\n      status: 'posted',\n      ...(existingDraft.account_type === 'credit_card' && existingDraft.installments_count\n        ? { installmentsCount: Number(existingDraft.installments_count) }\n        : {}),\n      ...(existingDraft.exchange_rate_to_base ? { exchangeRateToBase: Number(existingDraft.exchange_rate_to_base) } : {}),\n    };\n  }\n\n  const txResp = await apiRequest.call(this, 'POST', '/transactions', txPayload, {\n    'Idempotency-Key': `whatsapp-draft:${existingDraft.id}`,\n  });\n\n  if (txResp.ok) {\n    const createdTx = txResp.data?.transaction;\n    return [{\n      json: {\n        dbAction: 'confirm',\n        draftId: existingDraft.id,\n        confirmedTransactionId: createdTx?.id || null,\n        whatsappPayload: buildTextReply(\n          msg.senderPhone,\n          `✅ Movimiento registrado correctamente (${existingDraft.amount} ${existingDraft.account_currency_code || ''} en ${existingDraft.account_name}).`,\n        ),\n      },\n    }];\n  }\n\n  if (txResp.errorCode === 'EXCHANGE_RATE_NOT_FOUND' || txResp.errorCode === 'EXCHANGE_RATE_REQUIRED') {\n    const updatedDraft = {\n      ...existingDraft,\n      status: 'collecting',\n      pending_field: 'exchange_rate_to_base',\n    };\n    return [{\n      json: {\n        dbAction: 'update',\n        draft: updatedDraft,\n        whatsappPayload: buildTextReply(\n          msg.senderPhone,\n          `💱 No hay cotización cargada para ${existingDraft.account_currency_code}. Escribime qué tipo de cambio usar (ej: 40.5) o \"cancelar\".`,\n        ),\n      },\n    }];\n  }\n\n  const errorMap = {\n    ACCOUNT_INACTIVE: 'La cuenta elegida está inactiva. Cancelá o elegí otra cuenta.',\n    CATEGORY_TYPE_MISMATCH: 'La categoría no corresponde al tipo de movimiento.',\n    USE_CREDIT_CARD_PAYMENT: 'Para pagar una tarjeta de crédito hay que usar el flujo de pago de tarjeta (aún no disponible por WhatsApp).',\n  };\n  const friendly = errorMap[txResp.errorCode] || `No se pudo registrar el movimiento: ${txResp.errorMessage}`;\n\n  return [{\n    json: {\n      dbAction: 'none',\n      whatsappPayload: buildTextReply(msg.senderPhone, `⚠️ ${friendly}`),\n    },\n  }];\n}\n\n// 4. Asegurar sesión antes de consultar catálogos en paralelo\ntry {\n  await getAuth.call(this, false);\n} catch {\n  return [{\n    json: {\n      dbAction: 'none',\n      whatsappPayload: buildTextReply(msg.senderPhone, '⚠️ Hubo un problema temporal al consultar tus cuentas y categorías. Intentá de nuevo en unos segundos.'),\n    },\n  }];\n}\n\nconst [accountsResp, categoriesResp] = await Promise.all([\n  apiRequest.call(this, 'GET', '/accounts?includeInactive=false'),\n  apiRequest.call(this, 'GET', '/categories?includeInactive=false'),\n]);\n\nif (!accountsResp.ok || !categoriesResp.ok) {\n  return [{\n    json: {\n      dbAction: 'none',\n      whatsappPayload: buildTextReply(msg.senderPhone, '⚠️ Hubo un problema temporal al consultar tus cuentas y categorías. Intentá de nuevo en unos segundos.'),\n    },\n  }];\n}\n\nconst accounts = sortAccountsForSender(accountsResp.data?.data || []);\nconst categories = categoriesResp.data?.data || [];\nconst baseCurrency = accountsResp.auth?.baseCurrencyCode || 'UYU';\n\n// 4b. Paginación de desplegables interactivos (sin modificar el borrador)\nif (existingDraft && interactiveId.startsWith('ACC_PAGE:')) {\n  const page = Number(interactiveId.slice(9)) || 0;\n  const pool = existingDraft.currency_hint\n    ? accounts.filter((a) => a.currencyCode === existingDraft.currency_hint)\n    : accounts;\n  const listPool = pool.length > 0 ? pool : accounts;\n  const label = existingDraft.transaction_type === 'transfer' ? '¿Desde qué cuenta sale la transferencia?' : '¿Qué cuenta usaste?';\n  return [{\n    json: {\n      dbAction: 'none',\n      whatsappPayload: buildPaginatedListReply(\n        msg.senderPhone,\n        label,\n        'Elegir cuenta',\n        listPool.map((a) => ({ id: `ACC:${a.id}`, title: a.name, description: formatAccountDescription(a) })),\n        'ACC_PAGE',\n        page,\n        'Cuentas',\n      ),\n    },\n  }];\n}\n\nif (existingDraft && interactiveId.startsWith('DEST_ACC_PAGE:')) {\n  const page = Number(interactiveId.slice(14)) || 0;\n  const destAccounts = accounts.filter((a) => a.id !== existingDraft.account_id);\n  return [{\n    json: {\n      dbAction: 'none',\n      whatsappPayload: buildPaginatedListReply(\n        msg.senderPhone,\n        '¿A qué cuenta destino va la transferencia?',\n        'Elegir destino',\n        destAccounts.map((a) => ({ id: `DEST_ACC:${a.id}`, title: a.name, description: formatAccountDescription(a) })),\n        'DEST_ACC_PAGE',\n        page,\n        'Cuentas destino',\n      ),\n    },\n  }];\n}\n\nif (existingDraft && interactiveId.startsWith('CAT_PAGE:')) {\n  const page = Number(interactiveId.slice(9)) || 0;\n  const catPool = categories.filter((c) => c.categoryType === existingDraft.transaction_type);\n  return [{\n    json: {\n      dbAction: 'none',\n      whatsappPayload: buildPaginatedListReply(\n        msg.senderPhone,\n        '¿En qué categoría lo registramos?',\n        'Elegir categoría',\n        catPool.map((c) => ({ id: `CAT:${c.id}`, title: c.name })),\n        'CAT_PAGE',\n        page,\n        'Categorías',\n      ),\n    },\n  }];\n}\n\n// 5. Inicializar o continuar borrador\nconst isGuidedStart = /^(registrar?|nuevo gasto|nuevo ingreso|transferencia|nueva transferencia)$/.test(textNorm);\nconst draft = isGuidedStart || !existingDraft\n  ? {\n      id: existingDraft?.id || null,\n      sender_phone: msg.senderPhone,\n      status: 'collecting',\n      transaction_type: null,\n      account_id: null,\n      account_name: null,\n      account_currency_code: null,\n      account_type: null,\n      transfer_account_id: null,\n      transfer_account_name: null,\n      transfer_account_currency_code: null,\n      category_id: null,\n      category_name: null,\n      amount: null,\n      transfer_amount: null,\n      currency_hint: null,\n      occurred_at: msg.receivedAt,\n      description: null,\n      notes: null,\n      installments_count: null,\n      exchange_rate_to_base: null,\n      transfer_exchange_rate_to_base: null,\n      pending_field: null,\n    }\n  : { ...existingDraft };\n\nlet ambiguousAccounts = [];\nlet ambiguousDestAccounts = [];\n\n// 6. Aplicar selección por botón/lista interactiva\nif (interactiveId.startsWith('TYPE:')) {\n  draft.transaction_type = interactiveId.slice(5);\n} else if (interactiveId.startsWith('ACC:')) {\n  const acc = accounts.find((a) => a.id === interactiveId.slice(4));\n  if (acc) {\n    draft.account_id = acc.id;\n    draft.account_name = formatAccountLabel(acc);\n    draft.account_currency_code = acc.currencyCode;\n    draft.account_type = acc.accountType;\n  }\n} else if (interactiveId.startsWith('DEST_ACC:')) {\n  const acc = accounts.find((a) => a.id === interactiveId.slice(9));\n  if (acc) {\n    draft.transfer_account_id = acc.id;\n    draft.transfer_account_name = formatAccountLabel(acc);\n    draft.transfer_account_currency_code = acc.currencyCode;\n  }\n} else if (interactiveId.startsWith('CAT:')) {\n  const cat = categories.find((c) => c.id === interactiveId.slice(4));\n  if (cat) {\n    draft.category_id = cat.id;\n    draft.category_name = cat.name;\n  }\n} else if (interactiveId.startsWith('INST:')) {\n  draft.installments_count = Number(interactiveId.slice(5)) || 1;\n} else {\n  // 7. Extracción determinista desde texto libre\n  const detectedType = parseTransactionType(textNorm);\n  if (detectedType && !draft.transaction_type) {\n    draft.transaction_type = detectedType;\n  }\n\n  const detectedCurrency = parseCurrencyHint(textNorm);\n  if (detectedCurrency && !draft.currency_hint) {\n    draft.currency_hint = detectedCurrency;\n  }\n\n  const detectedAmount = parseAmount(msg.text);\n  if (detectedAmount) {\n    if (draft.pending_field === 'transfer_amount') {\n      draft.transfer_amount = detectedAmount;\n    } else if (draft.pending_field === 'exchange_rate_to_base') {\n      draft.exchange_rate_to_base = detectedAmount;\n    } else if (draft.pending_field === 'installments_count' && Number.isInteger(detectedAmount)) {\n      draft.installments_count = detectedAmount;\n    } else if (!draft.amount) {\n      draft.amount = detectedAmount;\n    }\n  }\n\n  const detectedInstallments = parseInstallments(textNorm);\n  if (detectedInstallments && !draft.installments_count) {\n    draft.installments_count = detectedInstallments;\n  }\n\n  if (/\\bayer\\b/.test(textNorm)) {\n    draft.occurred_at = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();\n  }\n\n  const transferSegs = draft.transaction_type === 'transfer' ? parseTransferSegments(textNorm) : null;\n\n  // Resolver cuenta origen si falta o se está respondiendo por cuenta origen\n  if ((!draft.account_id && draft.pending_field !== 'transfer_account_id') || draft.pending_field === 'account_id') {\n    const accPool = draft.currency_hint\n      ? accounts.filter((a) => a.currencyCode === draft.currency_hint)\n      : accounts;\n    const searchPool = accPool.length > 0 ? accPool : accounts;\n    const accountText = transferSegs ? transferSegs.fromText : textNorm;\n    const { match, ambiguous } = matchAccount(accountText, searchPool, senderHolderNorm, draft.pending_field === 'account_id');\n    if (match) {\n      draft.account_id = match.id;\n      draft.account_name = formatAccountLabel(match);\n      draft.account_currency_code = match.currencyCode;\n      draft.account_type = match.accountType;\n    } else if (ambiguous.length > 1) {\n      ambiguousAccounts = ambiguous;\n    }\n  }\n\n  // Resolver cuenta destino en transferencias\n  if (\n    draft.transaction_type === 'transfer' &&\n    draft.pending_field !== 'account_id' &&\n    (!draft.transfer_account_id || draft.pending_field === 'transfer_account_id')\n  ) {\n    const destPool = accounts.filter((a) => a.id !== draft.account_id);\n    const destText = transferSegs ? transferSegs.toText : (draft.pending_field === 'transfer_account_id' ? textNorm : '');\n    if (destText) {\n      const { match, ambiguous } = matchAccount(destText, destPool, senderHolderNorm, draft.pending_field === 'transfer_account_id');\n      if (match) {\n        draft.transfer_account_id = match.id;\n        draft.transfer_account_name = formatAccountLabel(match);\n        draft.transfer_account_currency_code = match.currencyCode;\n      } else if (ambiguous.length > 1) {\n        ambiguousDestAccounts = ambiguous;\n      }\n    }\n  }\n\n  // Resolver categoría en gasto/ingreso\n  if ((draft.transaction_type === 'expense' || draft.transaction_type === 'income') && (!draft.category_id || draft.pending_field === 'category_id')) {\n    const catPool = categories.filter((c) => c.categoryType === draft.transaction_type);\n    const { match, ambiguous } = matchCategory(textNorm, catPool, draft.pending_field === 'category_id');\n    if (match) {\n      draft.category_id = match.id;\n      draft.category_name = match.name;\n    } else if (ambiguous.length > 1 && draft.pending_field === 'category_id') {\n      return [{\n        json: {\n          dbAction: 'none',\n          whatsappPayload: buildPaginatedListReply(\n            msg.senderPhone,\n            'Encontré varias categorías parecidas. ¿Cuál elegís?',\n            'Elegir categoría',\n            ambiguous.map((c) => ({ id: `CAT:${c.id}`, title: c.name })),\n            'CAT_PAGE',\n            0,\n            'Categorías',\n          ),\n        },\n      }];\n    }\n  }\n\n  if (!draft.description && !isGuidedStart && msg.text.length >= 3 && !draft.pending_field) {\n    draft.description = msg.text.slice(0, 120);\n  }\n}\n\n// Igualar transfer_amount automáticamente si ambas cuentas tienen misma moneda\nif (\n  draft.transaction_type === 'transfer' &&\n  draft.amount &&\n  draft.account_currency_code &&\n  draft.transfer_account_currency_code &&\n  draft.account_currency_code === draft.transfer_account_currency_code\n) {\n  draft.transfer_amount = draft.amount;\n}\n\n// 8. Calcular siguiente campo faltante\nlet nextField = null;\nif (!draft.transaction_type) {\n  nextField = 'transaction_type';\n} else if (!draft.amount) {\n  nextField = 'amount';\n} else if (!draft.account_id) {\n  nextField = 'account_id';\n} else if (draft.transaction_type === 'transfer' && !draft.transfer_account_id) {\n  nextField = 'transfer_account_id';\n} else if (draft.transaction_type === 'transfer' && !draft.transfer_amount) {\n  nextField = 'transfer_amount';\n} else if ((draft.transaction_type === 'expense' || draft.transaction_type === 'income') && !draft.category_id) {\n  nextField = 'category_id';\n} else if (draft.transaction_type === 'expense' && draft.account_type === 'credit_card' && !draft.installments_count) {\n  nextField = 'installments_count';\n}\n\ndraft.pending_field = nextField;\ndraft.status = nextField ? 'collecting' : 'awaiting_confirmation';\n\n// 9. Armar respuesta de WhatsApp según estado (siempre con desplegable interactivo para cuentas y categorías)\nlet whatsappPayload;\nif (nextField === 'transaction_type') {\n  whatsappPayload = buildButtonsReply(msg.senderPhone, '¿Qué tipo de movimiento querés registrar?', [\n    { id: 'TYPE:expense', title: 'Gasto' },\n    { id: 'TYPE:income', title: 'Ingreso' },\n    { id: 'TYPE:transfer', title: 'Transferencia' },\n  ]);\n} else if (nextField === 'amount') {\n  whatsappPayload = buildTextReply(msg.senderPhone, '¿Cuál fue el importe?');\n} else if (nextField === 'account_id') {\n  const currencyFiltered = draft.currency_hint\n    ? accounts.filter((a) => a.currencyCode === draft.currency_hint)\n    : accounts;\n  const listPool = ambiguousAccounts.length > 1\n    ? ambiguousAccounts\n    : (currencyFiltered.length > 0 ? currencyFiltered : accounts);\n  const label = ambiguousAccounts.length > 1\n    ? 'Encontré más de una cuenta coincidente. ¿Cuál querés usar?'\n    : (draft.transaction_type === 'transfer' ? '¿Desde qué cuenta sale la transferencia?' : '¿Qué cuenta usaste?');\n  whatsappPayload = buildPaginatedListReply(\n    msg.senderPhone,\n    label,\n    'Elegir cuenta',\n    listPool.map((a) => ({ id: `ACC:${a.id}`, title: a.name, description: formatAccountDescription(a) })),\n    'ACC_PAGE',\n    0,\n    'Cuentas',\n  );\n} else if (nextField === 'transfer_account_id') {\n  const destAccounts = ambiguousDestAccounts.length > 1\n    ? ambiguousDestAccounts\n    : accounts.filter((a) => a.id !== draft.account_id);\n  const label = ambiguousDestAccounts.length > 1\n    ? 'Encontré más de una cuenta destino coincidente. ¿Cuál querés usar?'\n    : '¿A qué cuenta destino va la transferencia?';\n  whatsappPayload = buildPaginatedListReply(\n    msg.senderPhone,\n    label,\n    'Elegir destino',\n    destAccounts.map((a) => ({ id: `DEST_ACC:${a.id}`, title: a.name, description: formatAccountDescription(a) })),\n    'DEST_ACC_PAGE',\n    0,\n    'Cuentas destino',\n  );\n} else if (nextField === 'transfer_amount') {\n  whatsappPayload = buildTextReply(msg.senderPhone, `¿Qué importe se acreditó en ${draft.transfer_account_name} (${draft.transfer_account_currency_code})?`);\n} else if (nextField === 'category_id') {\n  const catPool = categories.filter((c) => c.categoryType === draft.transaction_type);\n  whatsappPayload = buildPaginatedListReply(\n    msg.senderPhone,\n    '¿En qué categoría lo registramos?',\n    'Elegir categoría',\n    catPool.map((c) => ({ id: `CAT:${c.id}`, title: c.name })),\n    'CAT_PAGE',\n    0,\n    'Categorías',\n  );\n} else if (nextField === 'installments_count') {\n  whatsappPayload = buildButtonsReply(msg.senderPhone, 'Es una compra con tarjeta de crédito. ¿En cuántas cuotas? (o escribime el número)', [\n    { id: 'INST:1', title: '1 cuota (contado)' },\n    { id: 'INST:3', title: '3 cuotas' },\n    { id: 'INST:6', title: '6 cuotas' },\n  ]);\n} else {\n  whatsappPayload = buildButtonsReply(msg.senderPhone, formatSummary(draft), [\n    { id: 'CONFIRM_DRAFT', title: 'Confirmar' },\n    { id: 'CANCEL_DRAFT', title: 'Cancelar' },\n  ]);\n}\n\nreturn [{\n  json: {\n    dbAction: draft.id ? 'update' : 'insert',\n    draft,\n    whatsappPayload,\n  },\n}];\n"
+      },
+      "id": "state-machine-code",
+      "name": "Extract, Validate & Build Reply",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1400,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.dbAction }}",
+                    "rightValue": "insert",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "insert"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.dbAction }}",
+                    "rightValue": "update",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "update"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.dbAction }}",
+                    "rightValue": "confirm",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "confirm"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.dbAction }}",
+                    "rightValue": "cancel",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "cancel"
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict"
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.dbAction }}",
+                    "rightValue": "none",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              },
+              "renameOutput": true,
+              "outputKey": "none"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "switch-db-action",
+      "name": "Route Draft Persistence",
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.2,
+      "position": [
+        1640,
+        360
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "INSERT INTO whatsapp_integration.transaction_drafts (\n  sender_phone, status, transaction_type,\n  account_id, account_name, account_currency_code, account_type,\n  transfer_account_id, transfer_account_name, transfer_account_currency_code,\n  category_id, category_name,\n  amount, transfer_amount, currency_hint,\n  occurred_at, description, notes,\n  installments_count, exchange_rate_to_base, transfer_exchange_rate_to_base,\n  pending_field, expires_at\n) VALUES (\n  $1, $2, $3,\n  $4::uuid, $5, $6, $7,\n  $8::uuid, $9, $10,\n  $11::uuid, $12,\n  $13::numeric, $14::numeric, $15,\n  $16::timestamptz, $17, $18,\n  $19::integer, $20::numeric, $21::numeric,\n  $22, NOW() + INTERVAL '30 minutes'\n) RETURNING id::text AS id;",
+        "options": {
+          "queryReplacement": "={{ [$json.draft.sender_phone, $json.draft.status, $json.draft.transaction_type, $json.draft.account_id, $json.draft.account_name, $json.draft.account_currency_code, $json.draft.account_type, $json.draft.transfer_account_id, $json.draft.transfer_account_name, $json.draft.transfer_account_currency_code, $json.draft.category_id, $json.draft.category_name, $json.draft.amount, $json.draft.transfer_amount, $json.draft.currency_hint, $json.draft.occurred_at, $json.draft.description, $json.draft.notes, $json.draft.installments_count, $json.draft.exchange_rate_to_base, $json.draft.transfer_exchange_rate_to_base, $json.draft.pending_field] }}"
+        }
+      },
+      "id": "pg-insert-draft",
+      "name": "Insert Draft (Postgres)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1900,
+        140
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE whatsapp_integration.transaction_drafts\nSET\n  status = $2,\n  transaction_type = $3,\n  account_id = $4::uuid,\n  account_name = $5,\n  account_currency_code = $6,\n  account_type = $7,\n  transfer_account_id = $8::uuid,\n  transfer_account_name = $9,\n  transfer_account_currency_code = $10,\n  category_id = $11::uuid,\n  category_name = $12,\n  amount = $13::numeric,\n  transfer_amount = $14::numeric,\n  currency_hint = $15,\n  occurred_at = $16::timestamptz,\n  description = $17,\n  notes = $18,\n  installments_count = $19::integer,\n  exchange_rate_to_base = $20::numeric,\n  transfer_exchange_rate_to_base = $21::numeric,\n  pending_field = $22,\n  expires_at = NOW() + INTERVAL '30 minutes'\nWHERE id = $1::uuid\nRETURNING id::text AS id;",
+        "options": {
+          "queryReplacement": "={{ [$json.draft.id, $json.draft.status, $json.draft.transaction_type, $json.draft.account_id, $json.draft.account_name, $json.draft.account_currency_code, $json.draft.account_type, $json.draft.transfer_account_id, $json.draft.transfer_account_name, $json.draft.transfer_account_currency_code, $json.draft.category_id, $json.draft.category_name, $json.draft.amount, $json.draft.transfer_amount, $json.draft.currency_hint, $json.draft.occurred_at, $json.draft.description, $json.draft.notes, $json.draft.installments_count, $json.draft.exchange_rate_to_base, $json.draft.transfer_exchange_rate_to_base, $json.draft.pending_field] }}"
+        }
+      },
+      "id": "pg-update-draft",
+      "name": "Update Draft (Postgres)",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1900,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE whatsapp_integration.transaction_drafts\nSET status = 'confirmed', confirmed_transaction_id = $2::uuid, pending_field = NULL\nWHERE id = $1::uuid;",
+        "options": {
+          "queryReplacement": "={{ [$json.draftId, $json.confirmedTransactionId] }}"
+        }
+      },
+      "id": "pg-confirm-draft",
+      "name": "Mark Draft Confirmed",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1900,
+        420
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE whatsapp_integration.transaction_drafts\nSET status = 'cancelled', pending_field = NULL\nWHERE id = $1::uuid;",
+        "options": {
+          "queryReplacement": "={{ [$json.draftId] }}"
+        }
+      },
+      "id": "pg-cancel-draft",
+      "name": "Mark Draft Cancelled",
+      "type": "n8n-nodes-base.postgres",
+      "typeVersion": 2.5,
+      "position": [
+        1900,
+        560
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v21.0/{{ $env.WHATSAPP_PHONE_NUMBER_ID }}/messages",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.WHATSAPP_ACCESS_TOKEN }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($('Extract, Validate & Build Reply').item.json.whatsappPayload) }}",
+        "options": {}
+      },
+      "id": "wa-send-reply",
+      "name": "Send WhatsApp Reply (Cloud API)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2200,
+        380
+      ]
+    }
+  ],
+  "connections": {
+    "Webhook Verify (GET)": {
+      "main": [
+        [
+          {
+            "node": "Validate Verify Token",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Verify Token": {
+      "main": [
+        [
+          {
+            "node": "Respond Verification",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook Messages (POST)": {
+      "main": [
+        [
+          {
+            "node": "Normalize & Filter Allowlist",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalize & Filter Allowlist": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate wamid (Postgres)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate wamid (Postgres)": {
+      "main": [
+        [
+          {
+            "node": "Is New Message?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Is New Message?": {
+      "main": [
+        [
+          {
+            "node": "Expire & Load Active Draft",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Expire & Load Active Draft": {
+      "main": [
+        [
+          {
+            "node": "Extract, Validate & Build Reply",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract, Validate & Build Reply": {
+      "main": [
+        [
+          {
+            "node": "Route Draft Persistence",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Route Draft Persistence": {
+      "main": [
+        [
+          {
+            "node": "Insert Draft (Postgres)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update Draft (Postgres)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Draft Confirmed",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Mark Draft Cancelled",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Send WhatsApp Reply (Cloud API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert Draft (Postgres)": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Reply (Cloud API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Update Draft (Postgres)": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Reply (Cloud API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Draft Confirmed": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Reply (Cloud API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mark Draft Cancelled": {
+      "main": [
+        [
+          {
+            "node": "Send WhatsApp Reply (Cloud API)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}

@@ -1,0 +1,89 @@
+# Integración WhatsApp Cloud API + n8n — Guía de puesta en marcha
+
+Esta carpeta contiene los artefactos listos para desplegar el flujo conversacional v1 (extracción determinista, validación contra la API, preguntas pendientes y confirmación explícita) en la instancia local de `n8n-traefik/`.
+
+## Contenido
+
+- [schema.sql](./schema.sql): crea el esquema `whatsapp_integration` con las tablas `processed_messages` y `transaction_drafts` en PostgreSQL.
+- [workflow.json](./workflow.json): workflow importable en n8n con verificación de webhook de Meta, deduplicación por `wamid`, caché de sesión JWT + cookie `finanzas_refresh`, máquina de estados de borrador, listas/botones interactivos y confirmación idempotente contra `POST /transactions`.
+
+---
+
+## 1. Aplicar migración `022` de la API y esquema de n8n
+
+Desde el VPS donde corre `finanzas-postgres`:
+
+```bash
+# 1) Migración 022 en la API (Idempotency-Key para POST /transactions)
+docker exec -i finanzas-postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" < finanzas/migrations/022_transaction_idempotency.sql
+
+# 2) Esquema aislado para borradores y deduplicación de n8n
+docker exec -i finanzas-postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" < finanzas/integrations/whatsapp-n8n/schema.sql
+```
+
+## 2. Reconstruir y levantar `finanzas-api`
+
+Verificá que `finanzas/.env` tenga configuradas todas las variables de `.env.example` (`POSTGRES_*`, `JWT_ACCESS_SECRET`, `REFRESH_TOKEN_PEPPER`, `ACCESS_TOKEN_TTL_SECONDS`, `REFRESH_TOKEN_TTL_SECONDS`) y levantá la API:
+
+```bash
+cd finanzas/api
+docker compose --env-file ../.env up -d --build
+```
+
+Validá que responda desde la red interna `n8n-traefik_default`:
+
+```bash
+docker exec n8n wget -qO- http://finanzas-api:3000/ready
+```
+
+## 3. Variables de entorno necesarias en `n8n`
+
+Agregá estas variables al servicio `n8n` en `n8n-traefik/docker-compose.yml` (o mediante `.env` de `n8n-traefik/`):
+
+```env
+FINANZAS_API_BASE_URL=http://finanzas-api:3000
+FINANZAS_API_EMAIL=bot-whatsapp@tu-hogar.com
+FINANZAS_API_PASSWORD=tu-password-seguro
+FINANZAS_HOUSEHOLD_ID=uuid-opcional-si-hay-mas-de-un-hogar
+
+WHATSAPP_VERIFY_TOKEN=token-secreto-para-webhook-meta
+WHATSAPP_ACCESS_TOKEN=token-permanente-whatsapp-cloud-api
+WHATSAPP_PHONE_NUMBER_ID=id-del-numero-en-meta
+WHATSAPP_ALLOWED_PHONES=59899123456,59899654321
+```
+
+> **Nota:** Creá un usuario dedicado en `finanzas` (o usá un miembro del hogar) con contraseña configurada vía `npm run auth:setup-password`.
+
+## 4. Importar el workflow en n8n
+
+1. Abrí n8n → **Workflows** → **Import from File** → seleccioná `finanzas/integrations/whatsapp-n8n/workflow.json`.
+2. Creá una credencial de **Postgres** apuntando a `host: finanzas-postgres`, `port: 5432`, `database`, `user`, `password` y asignala a todos los nodos Postgres del workflow.
+3. Activá el workflow.
+4. En **Meta for Developers → WhatsApp → Configuration → Webhook**, configurá:
+   - **Callback URL:** `https://<SUBDOMAIN>.<DOMAIN_NAME>/webhook/finanzas-whatsapp`
+   - **Verify Token:** el mismo valor de `WHATSAPP_VERIFY_TOKEN`
+   - Suscribite al campo `messages`.
+
+## 5. Prueba rápida (sin esperar a Meta)
+
+Podés verificar la validación del webhook:
+
+```bash
+curl "https://<SUBDOMAIN>.<DOMAIN_NAME>/webhook/finanzas-whatsapp?hub.mode=subscribe&hub.verify_token=<WHATSAPP_VERIFY_TOKEN>&hub.challenge=ok123"
+```
+
+Debe responder `ok123` con HTTP `200`.
+
+## Comandos y ejemplos soportados en v1
+
+- **Lenguaje natural:**
+  - `"Gasté 350 pesos en combustible con Itaú"`
+  - `"Gasté 350"` *(pregunta cuenta y luego categoría sin perder el importe)*
+  - `"Cobré 25.000 de sueldo en BROU"`
+  - `"Transferí 2000 de Prex a BROU"`
+  - `"Compré 1200 en 3 cuotas con Visa"`
+- **Flujo guiado explícito:**
+  - `registrar`, `nuevo gasto`, `nuevo ingreso`, `transferencia`
+- **Control del borrador en curso:**
+  - `confirmar` / `sí` (o botón **Confirmar**)
+  - `cancelar` (o botón **Cancelar**)

@@ -24,6 +24,26 @@ export interface CreateTransactionResult {
   creditCardPurchaseId: string | null;
 }
 
+export interface CreateTransactionExecutionResult
+  extends CreateTransactionResult {
+  idempotentReplay: boolean;
+}
+
+export interface TransactionIdempotencyRow {
+  request_hash: string;
+  transaction_id: string;
+  credit_card_purchase_id: string | null;
+}
+
+export interface InsertTransactionIdempotencyParams {
+  householdId: string;
+  idempotencyKey: string;
+  requestHash: string;
+  transactionId: string;
+  creditCardPurchaseId: string | null;
+  userId: string;
+}
+
 export interface CreateTransactionBase {
   accountId: string;
   amount: number;

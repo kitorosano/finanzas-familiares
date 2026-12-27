@@ -108,9 +108,12 @@ export const transactionRoutes: FastifyPluginAsync = async (app) => {
       schema: TRANSACTION_CREATE_SCHEMA,
     },
     async (request, reply) => {
-      const result = await createTransaction(request, request.body);
+      const { idempotentReplay, ...result } = await createTransaction(
+        request,
+        request.body,
+      );
 
-      return reply.code(201).send(result);
+      return reply.code(idempotentReplay ? 200 : 201).send(result);
     },
   );
 };
