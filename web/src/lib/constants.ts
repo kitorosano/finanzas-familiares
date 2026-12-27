@@ -156,11 +156,47 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   budgets: 'Presupuestos',
   categories: 'Categorías',
   exchange_rates: 'Cotizaciones',
+  households: 'Hogar',
   recurring_transactions: 'Recurrentes',
   savings_goals: 'Objetivos',
   savings_goal_contributions: 'Aportes',
   transactions: 'Movimientos',
+  users: 'Usuarios',
 };
+
+export const HOUSEHOLD_ROLE_META: Record<
+  string,
+  { label: string; className: string }
+> = {
+  owner: {
+    label: 'Propietario',
+    className:
+      'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/30 dark:text-blue-300 dark:border-blue-800/50',
+  },
+  admin: {
+    label: 'Admin',
+    className:
+      'bg-violet-50 text-violet-700 border-violet-200 dark:bg-violet-900/30 dark:text-violet-300 dark:border-violet-800/50',
+  },
+  member: {
+    label: 'Miembro',
+    className:
+      'bg-gray-100 text-gray-700 border-gray-200 dark:bg-gray-700 dark:text-gray-200 dark:border-gray-600',
+  },
+};
+
+export const HOUSEHOLD_TIMEZONES: Array<{ value: string; label: string }> = [
+  { value: 'America/Montevideo', label: 'Uruguay (America/Montevideo)' },
+  {
+    value: 'America/Argentina/Buenos_Aires',
+    label: 'Argentina (America/Argentina/Buenos_Aires)',
+  },
+  { value: 'America/Sao_Paulo', label: 'Brasil (America/Sao_Paulo)' },
+  { value: 'America/Santiago', label: 'Chile (America/Santiago)' },
+  { value: 'America/New_York', label: 'EE. UU. Este (America/New_York)' },
+  { value: 'Europe/Madrid', label: 'España (Europe/Madrid)' },
+  { value: 'UTC', label: 'UTC' },
+];
 
 export const CHART_COLORS = [
   '#2563eb', // blue-600

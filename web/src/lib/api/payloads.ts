@@ -1,4 +1,5 @@
 import type {
+  ChangePasswordInput,
   CreateBudgetInput,
   CreateRecurringTransactionInput,
   CreateSavingsGoalContributionInput,
@@ -6,6 +7,7 @@ import type {
   CreateTransactionInput,
   PayCreditCardInput,
   UpdateBudgetInput,
+  UpdateHouseholdInput,
   UpdateRecurringTransactionInput,
   UpdateSavingsGoalInput,
   UpdateTransactionInput,
@@ -275,4 +277,52 @@ export function cleanRecurringUpdatePayload(
   if (endDate.include) out.endDate = endDate.value;
   if (input.isActive !== undefined) out.isActive = input.isActive;
   return out;
+}
+
+export function cleanHouseholdUpdatePayload(
+  input: UpdateHouseholdInput,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (input.name !== undefined) {
+    const trimmed = input.name.trim();
+    if (trimmed) out.name = trimmed;
+  }
+  if (input.baseCurrencyCode) {
+    out.baseCurrencyCode = input.baseCurrencyCode;
+  }
+  if (input.timeZone !== undefined) {
+    const trimmed = input.timeZone.trim();
+    if (trimmed) out.timeZone = trimmed;
+  }
+  if (
+    input.cardDueAlertDays !== undefined &&
+    Number.isFinite(input.cardDueAlertDays)
+  ) {
+    out.cardDueAlertDays = Math.trunc(input.cardDueAlertDays);
+  }
+  if (
+    input.budgetAlertWarningPct !== undefined &&
+    Number.isFinite(input.budgetAlertWarningPct)
+  ) {
+    out.budgetAlertWarningPct = Math.trunc(input.budgetAlertWarningPct);
+  }
+  if (
+    input.budgetAlertCriticalPct !== undefined &&
+    Number.isFinite(input.budgetAlertCriticalPct)
+  ) {
+    out.budgetAlertCriticalPct = Math.trunc(input.budgetAlertCriticalPct);
+  }
+  if (input.whatsappAlertsEnabled !== undefined) {
+    out.whatsappAlertsEnabled = Boolean(input.whatsappAlertsEnabled);
+  }
+  return out;
+}
+
+export function cleanChangePasswordPayload(
+  input: ChangePasswordInput,
+): Record<string, unknown> {
+  return {
+    currentPassword: input.currentPassword,
+    newPassword: input.newPassword,
+  };
 }

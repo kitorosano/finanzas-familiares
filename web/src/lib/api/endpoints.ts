@@ -7,6 +7,8 @@ import type {
   Budget,
   Category,
   CategoryType,
+  ChangePasswordInput,
+  ChangePasswordResponse,
   CreateAccountInput,
   CreateBudgetInput,
   CreateCategoryInput,
@@ -22,8 +24,12 @@ import type {
   CreditCardStatement,
   CreditCardStatementDetail,
   CurrencyCode,
+  DashboardAlerts,
   DashboardSummary,
+  DashboardTrends,
+  DashboardTrendsWindow,
   ExchangeRate,
+  HouseholdDetail,
   ListAuditParams,
   ListBudgetsParams,
   ListCreditCardStatementsParams,
@@ -45,6 +51,7 @@ import type {
   UpdateBudgetInput,
   UpdateCategoryInput,
   UpdateExchangeRateInput,
+  UpdateHouseholdInput,
   UpdateRecurringTransactionInput,
   UpdateSavingsGoalInput,
   UpdateTransactionInput,
@@ -59,7 +66,9 @@ import {
 import {
   cleanBudgetCreatePayload,
   cleanBudgetUpdatePayload,
+  cleanChangePasswordPayload,
   cleanContributionCreatePayload,
+  cleanHouseholdUpdatePayload,
   cleanPayCreditCardPayload,
   cleanRecurringCreatePayload,
   cleanRecurringUpdatePayload,
@@ -109,10 +118,46 @@ export const api = {
     }
   },
 
+  async changePassword(
+    input: ChangePasswordInput,
+  ): Promise<ChangePasswordResponse> {
+    return request<ChangePasswordResponse>('/auth/change-password', {
+      method: 'POST',
+      body: cleanChangePasswordPayload(input),
+    });
+  },
+
+  async getHousehold(): Promise<HouseholdDetail> {
+    const res = await request<{ data: HouseholdDetail }>('/household');
+    return res.data;
+  },
+
+  async updateHousehold(input: UpdateHouseholdInput): Promise<HouseholdDetail> {
+    const res = await request<{ data: HouseholdDetail }>('/household', {
+      method: 'PATCH',
+      body: cleanHouseholdUpdatePayload(input),
+    });
+    return res.data;
+  },
+
   async getDashboardSummary(from: string, to: string): Promise<DashboardSummary> {
     const res = await request<{ data: DashboardSummary }>(
       `/dashboard/summary${buildQuery({ from, to })}`,
     );
+    return res.data;
+  },
+
+  async getDashboardTrends(
+    months: DashboardTrendsWindow = 6,
+  ): Promise<DashboardTrends> {
+    const res = await request<{ data: DashboardTrends }>(
+      `/dashboard/trends${buildQuery({ months })}`,
+    );
+    return res.data;
+  },
+
+  async getDashboardAlerts(): Promise<DashboardAlerts> {
+    const res = await request<{ data: DashboardAlerts }>('/dashboard/alerts');
     return res.data;
   },
 
