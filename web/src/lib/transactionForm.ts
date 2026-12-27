@@ -24,6 +24,7 @@ export interface TransactionFormState {
   occurredDate: string;
   description: string;
   notes: string;
+  tagIds: string[];
   status: TransactionStatus;
   showNotes: boolean;
 }
@@ -62,6 +63,7 @@ export function emptyTransactionForm(params: {
     occurredDate: formatDateInput(),
     description: '',
     notes: '',
+    tagIds: [],
     status: 'posted',
     showNotes: false,
   };
@@ -89,6 +91,7 @@ export function transactionToForm(
     occurredDate: formatDateInput(tx.occurredAt),
     description: tx.description ?? '',
     notes: tx.notes ?? '',
+    tagIds: tx.tags?.map((t) => t.id) ?? [],
     status: tx.status === 'pending' ? 'pending' : 'posted',
     showNotes: Boolean(tx.notes),
   };
@@ -141,6 +144,31 @@ export function buildTransactionPayload(params: {
     const dateToSend =
       cleanDate && cleanDate !== originalDate ? cleanDate : undefined;
 
+    if (initialTransaction.creditCardPurchaseId) {
+      const originalStatus =
+        initialTransaction.status === 'pending' ? 'pending' : 'posted';
+      const originalDesc = initialTransaction.description?.trim() || null;
+      const originalNotes = initialTransaction.notes?.trim() || null;
+      const onlyTagsChanged =
+        form.accountId === initialTransaction.accountId &&
+        (form.categoryId || null) === (initialTransaction.categoryId ?? null) &&
+        numericAmount === Number(initialTransaction.amount) &&
+        !dateToSend &&
+        (cleanDescription ?? null) === originalDesc &&
+        (cleanNotes ?? null) === originalNotes &&
+        form.status === originalStatus &&
+        (!parsedSourceFx ||
+          parsedSourceFx === Number(initialTransaction.exchangeRateToBase));
+
+      if (onlyTagsChanged) {
+        return {
+          updatePayload: {
+            tagIds: form.tagIds,
+          },
+        };
+      }
+    }
+
     if (form.txType === 'transfer') {
       if (
         !form.transferAccountId ||
@@ -172,6 +200,7 @@ export function buildTransactionPayload(params: {
           ...(dateToSend ? { occurredAt: dateToSend } : {}),
           description: cleanDescription ?? null,
           notes: cleanNotes ?? null,
+          tagIds: form.tagIds,
           status: form.status,
           ...(parsedSourceFx ? { exchangeRateToBase: parsedSourceFx } : {}),
           ...(parsedDestFx
@@ -193,6 +222,7 @@ export function buildTransactionPayload(params: {
         ...(dateToSend ? { occurredAt: dateToSend } : {}),
         description: cleanDescription ?? null,
         notes: cleanNotes ?? null,
+        tagIds: form.tagIds,
         status: form.status,
         ...(parsedSourceFx ? { exchangeRateToBase: parsedSourceFx } : {}),
       },
@@ -231,6 +261,7 @@ export function buildTransactionPayload(params: {
         ...(cleanDate ? { occurredAt: cleanDate } : {}),
         ...(cleanDescription ? { description: cleanDescription } : {}),
         ...(cleanNotes ? { notes: cleanNotes } : {}),
+        ...(form.tagIds.length > 0 ? { tagIds: form.tagIds } : {}),
         ...(parsedSourceFx ? { exchangeRateToBase: parsedSourceFx } : {}),
         ...(parsedDestFx ? { transferExchangeRateToBase: parsedDestFx } : {}),
       },
@@ -259,6 +290,7 @@ export function buildTransactionPayload(params: {
       ...(cleanDate ? { occurredAt: cleanDate } : {}),
       ...(cleanDescription ? { description: cleanDescription } : {}),
       ...(cleanNotes ? { notes: cleanNotes } : {}),
+      ...(form.tagIds.length > 0 ? { tagIds: form.tagIds } : {}),
       ...(parsedSourceFx ? { exchangeRateToBase: parsedSourceFx } : {}),
       ...(parsedInstallments !== undefined
         ? { installmentsCount: parsedInstallments }

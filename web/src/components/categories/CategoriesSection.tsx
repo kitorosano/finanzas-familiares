@@ -1,41 +1,86 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ArrowDownLeft,
   ArrowUpRight,
+  Check,
   Eye,
   EyeOff,
+  Hash,
+  Loader2,
   Lock,
   Pencil,
   Plus,
   Power,
+  Trash2,
+  X,
 } from 'lucide-react';
-import { api } from '../../lib/api';
+import { api, ApiError } from '../../lib/api';
+import {
+  TAG_COLORS,
+  TAG_COLOR_BADGE_VARIANT,
+  TAG_COLOR_SWATCH,
+} from '../../lib/constants';
 import { cn } from '../../lib/format';
-import type { Category, CategoryType } from '../../types/models';
+import type { Category, CategoryType, Tag, TagColor } from '../../types/models';
 import { Badge } from '../ui/Badge';
 import { Card, CardHeader } from '../ui/Card';
 import { ErrorAlert } from '../ui/ErrorAlert';
+import { inputClass } from '../ui/FormFields';
 import { IconButton } from '../ui/IconButton';
 import { CategoryFormModal } from './CategoryFormModal';
 
 export interface CategoriesSectionProps {
+  tags?: Tag[];
   refreshKey: number;
   onChanged: () => void;
 }
 
 export function CategoriesSection({
+  tags,
   refreshKey,
   onChanged,
 }: CategoriesSectionProps) {
   const [categories, setCategories] = useState<Category[]>([]);
+  const [localTags, setLocalTags] = useState<Tag[]>(tags ?? []);
   const [showInactive, setShowInactive] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
 
+  const [newTagName, setNewTagName] = useState('');
+  const [newTagColor, setNewTagColor] = useState<TagColor>('blue');
+  const [creatingTag, setCreatingTag] = useState(false);
+  const [tagError, setTagError] = useState<string | null>(null);
+  const [confirmDeleteTagId, setConfirmDeleteTagId] = useState<string | null>(
+    null,
+  );
+  const [deletingTagId, setDeletingTagId] = useState<string | null>(null);
+
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Category | null>(null);
   const [defaultType, setDefaultType] = useState<CategoryType>('expense');
+
+  useEffect(() => {
+    if (tags !== undefined) {
+      setLocalTags(tags);
+    }
+  }, [tags]);
+
+  useEffect(() => {
+    if (tags !== undefined) return;
+    let active = true;
+    api
+      .listTags()
+      .then((list) => {
+        if (active) setLocalTags(list);
+      })
+      .catch(() => {
+        // Non-fatal
+      });
+    return () => {
+      active = false;
+    };
+  }, [tags, refreshKey]);
 
   const loadCategories = useCallback(async () => {
     setLoading(true);
@@ -93,6 +138,55 @@ export function CategoriesSection({
       );
     } finally {
       setTogglingId(null);
+    }
+  };
+
+  const handleCreateTag = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const trimmed = newTagName.trim();
+    if (!trimmed || creatingTag) return;
+
+    setCreatingTag(true);
+    setTagError(null);
+    try {
+      const created = await api.createTag({
+        name: trimmed,
+        color: newTagColor,
+      });
+      setLocalTags((prev) =>
+        [...prev.filter((t) => t.id !== created.id), created].sort((a, b) =>
+          a.name.localeCompare(b.name),
+        ),
+      );
+      setNewTagName('');
+      onChanged();
+    } catch (err) {
+      setTagError(
+        err instanceof ApiError
+          ? err.message
+          : 'No se pudo crear la etiqueta.',
+      );
+    } finally {
+      setCreatingTag(false);
+    }
+  };
+
+  const handleDeleteTag = async (tagId: string) => {
+    setDeletingTagId(tagId);
+    setTagError(null);
+    try {
+      await api.deleteTag(tagId);
+      setLocalTags((prev) => prev.filter((t) => t.id !== tagId));
+      setConfirmDeleteTagId(null);
+      onChanged();
+    } catch (err) {
+      setTagError(
+        err instanceof ApiError
+          ? err.message
+          : 'No se pudo eliminar la etiqueta.',
+      );
+    } finally {
+      setDeletingTagId(null);
     }
   };
 
@@ -233,6 +327,142 @@ export function CategoriesSection({
           {renderGroup('Ingresos', incomeCategories, 'income')}
         </div>
       )}
+
+      <Card>
+        <CardHeader
+          compact
+          icon={Hash}
+          iconClassName="h-4 w-4 text-blue-600 dark:text-blue-400"
+          title="Etiquetas"
+          count={localTags.length}
+        />
+
+        <div className="space-y-3 p-4">
+          <form
+            onSubmit={(e) => void handleCreateTag(e)}
+            className="flex flex-col gap-2.5 sm:flex-row sm:items-center"
+          >
+            <input
+              type="text"
+              maxLength={40}
+              placeholder="Nueva etiqueta (ej: vacaciones)"
+              aria-label="Nombre de nueva etiqueta"
+              value={newTagName}
+              onChange={(e) => {
+                setNewTagName(e.target.value);
+                if (tagError) setTagError(null);
+              }}
+              className={cn(inputClass, 'sm:flex-1')}
+            />
+
+            <div className="flex items-center justify-between gap-2 sm:justify-end">
+              <div
+                role="radiogroup"
+                aria-label="Color de etiqueta"
+                className="flex items-center gap-1.5"
+              >
+                {TAG_COLORS.map((color) => {
+                  const selected = newTagColor === color;
+                  return (
+                    <button
+                      key={color}
+                      type="button"
+                      onClick={() => setNewTagColor(color)}
+                      aria-label={`Color ${color}`}
+                      aria-pressed={selected}
+                      className={cn(
+                        'h-6 w-6 rounded-full transition-transform focus:outline-none',
+                        TAG_COLOR_SWATCH[color],
+                        selected
+                          ? 'scale-110 ring-2 ring-blue-500 ring-offset-2 dark:ring-offset-gray-800'
+                          : 'opacity-75 hover:opacity-100',
+                      )}
+                    />
+                  );
+                })}
+              </div>
+
+              <button
+                type="submit"
+                disabled={creatingTag || !newTagName.trim()}
+                className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-xl bg-blue-600 px-3.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-50"
+              >
+                {creatingTag ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Plus className="h-3.5 w-3.5" />
+                )}
+                <span>Crear</span>
+              </button>
+            </div>
+          </form>
+
+          {tagError && <ErrorAlert message={tagError} compact />}
+        </div>
+
+        {localTags.length === 0 ? (
+          <div className="border-t border-gray-100 px-4 py-6 text-center text-xs text-gray-500 dark:border-gray-700/70 dark:text-gray-400">
+            Aún no hay etiquetas. Creá una arriba para agrupar movimientos.
+          </div>
+        ) : (
+          <ul className="divide-y divide-gray-100 border-t border-gray-100 dark:divide-gray-700/70 dark:border-gray-700/70">
+            {localTags.map((tag) => {
+              const confirming = confirmDeleteTagId === tag.id;
+              return (
+                <li
+                  key={tag.id}
+                  className="flex items-center justify-between gap-2 px-4 py-2.5"
+                >
+                  <div className="flex min-w-0 items-center gap-2">
+                    <Badge
+                      variant={TAG_COLOR_BADGE_VARIANT[tag.color]}
+                      className="text-xs"
+                    >
+                      #{tag.name}
+                    </Badge>
+                    <span className="truncate text-xs text-gray-500 tabular-nums dark:text-gray-400">
+                      {tag.usageCount}{' '}
+                      {tag.usageCount === 1 ? 'movimiento' : 'movimientos'}
+                    </span>
+                  </div>
+
+                  {confirming ? (
+                    <div className="flex shrink-0 items-center gap-1">
+                      <span className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                        ¿Eliminar?
+                      </span>
+                      <IconButton
+                        label="Confirmar eliminación"
+                        variant="danger"
+                        loading={deletingTagId === tag.id}
+                        onClick={() => {
+                          void handleDeleteTag(tag.id);
+                        }}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                      </IconButton>
+                      <IconButton
+                        label="Cancelar eliminación"
+                        onClick={() => setConfirmDeleteTagId(null)}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </IconButton>
+                    </div>
+                  ) : (
+                    <IconButton
+                      label={`Eliminar etiqueta #${tag.name}`}
+                      variant="danger"
+                      onClick={() => setConfirmDeleteTagId(tag.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </IconButton>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
 
       <CategoryFormModal
         open={modalOpen}

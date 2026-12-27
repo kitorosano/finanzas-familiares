@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import {
   ArrowLeftRight,
   RotateCcw,
+  Search,
   SlidersHorizontal,
+  X,
 } from 'lucide-react';
 import {
   EMPTY_FILTERS,
@@ -11,19 +13,22 @@ import {
 } from '../components/transactions/TransactionFiltersDrawer';
 import { TransactionRow } from '../components/transactions/TransactionRow';
 import { VoidTransactionModal } from '../components/transactions/VoidTransactionModal';
+import { Badge } from '../components/ui/Badge';
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorAlert } from '../components/ui/ErrorAlert';
 import { FilterChips } from '../components/ui/FilterChips';
+import { inputWhiteClass } from '../components/ui/FormFields';
 import { LoadMoreButton } from '../components/ui/LoadMoreButton';
 import { api } from '../lib/api';
 import {
   DEFAULT_PAGE_SIZE,
+  TAG_COLOR_BADGE_VARIANT,
   TRANSACTION_TYPE_CHIPS,
   type TypeFilter,
 } from '../lib/constants';
 import { cn } from '../lib/format';
-import type { Account, Category, Transaction } from '../types/models';
+import type { Account, Category, Tag, Transaction } from '../types/models';
 
 export interface TransactionsPageProps {
   refreshKey: number;
@@ -37,6 +42,8 @@ export default function TransactionsPage({
   onChanged,
 }: TransactionsPageProps) {
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
+  const [searchInput, setSearchInput] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [filters, setFilters] = useState<AdvancedFilters>(EMPTY_FILTERS);
   const [draftFilters, setDraftFilters] =
     useState<AdvancedFilters>(EMPTY_FILTERS);
@@ -44,6 +51,7 @@ export default function TransactionsPage({
 
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [tags, setTags] = useState<Tag[]>([]);
 
   const [transactions, setTransactions] = useState<Transaction[]>([]);
   const [total, setTotal] = useState(0);
@@ -55,15 +63,24 @@ export default function TransactionsPage({
   const [voidTarget, setVoidTarget] = useState<Transaction | null>(null);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setDebouncedSearch(searchInput.trim());
+    }, 300);
+    return () => window.clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
     let active = true;
     Promise.all([
       api.listAccounts({ includeInactive: true }),
       api.listCategories({ includeInactive: true }),
+      api.listTags().catch(() => [] as Tag[]),
     ])
-      .then(([accs, cats]) => {
+      .then(([accs, cats, tagList]) => {
         if (!active) return;
         setAccounts(accs);
         setCategories(cats);
+        setTags(tagList);
       })
       .catch(() => {
         // Non-fatal: filter dropdowns simply stay empty
@@ -77,11 +94,17 @@ export default function TransactionsPage({
     let count = 0;
     if (filters.accountId) count += 1;
     if (filters.categoryId) count += 1;
+    if (filters.tagId) count += 1;
     if (filters.occurredFrom) count += 1;
     if (filters.occurredTo) count += 1;
     if (filters.includeVoid) count += 1;
     return count;
   }, [filters]);
+
+  const activeTag = useMemo(
+    () => (filters.tagId ? tags.find((t) => t.id === filters.tagId) ?? null : null),
+    [filters.tagId, tags],
+  );
 
   const fetchPage = useCallback(
     async (nextOffset: number, append: boolean) => {
@@ -97,6 +120,8 @@ export default function TransactionsPage({
           transactionType: typeFilter === 'all' ? undefined : typeFilter,
           accountId: filters.accountId || undefined,
           categoryId: filters.categoryId || undefined,
+          tagId: filters.tagId || undefined,
+          search: debouncedSearch || undefined,
           occurredFrom: filters.occurredFrom || undefined,
           occurredTo: filters.occurredTo || undefined,
           limit: DEFAULT_PAGE_SIZE,
@@ -119,8 +144,10 @@ export default function TransactionsPage({
     },
     [
       typeFilter,
+      debouncedSearch,
       filters.accountId,
       filters.categoryId,
+      filters.tagId,
       filters.occurredFrom,
       filters.occurredTo,
     ],
@@ -149,8 +176,44 @@ export default function TransactionsPage({
     setFilterOpen(false);
   };
 
+  const handleTagClick = useCallback((tagId: string) => {
+    setFilters((prev) => {
+      const nextTagId = prev.tagId === tagId ? '' : tagId;
+      const next = { ...prev, tagId: nextTagId };
+      setDraftFilters(next);
+      return next;
+    });
+  }, []);
+
   return (
     <div className="space-y-3.5">
+      <div className="relative">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 dark:text-gray-500" />
+        <input
+          type="text"
+          maxLength={100}
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+          placeholder="Buscar por descripción, categoría, cuenta o etiqueta..."
+          aria-label="Buscar movimientos"
+          className={cn(inputWhiteClass, 'pl-9 pr-9 shadow-sm')}
+        />
+        {searchInput && (
+          <button
+            type="button"
+            onClick={() => {
+              setSearchInput('');
+              setDebouncedSearch('');
+            }}
+            aria-label="Limpiar búsqueda"
+            title="Limpiar búsqueda"
+            className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-600 dark:hover:text-gray-200"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        )}
+      </div>
+
       <div className="flex items-center justify-between gap-2">
         <FilterChips<TypeFilter>
           ariaLabel="Filtrar por tipo"
@@ -193,6 +256,26 @@ export default function TransactionsPage({
         </button>
       </div>
 
+      {activeTag && (
+        <div className="flex items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
+          <span>Etiqueta activa:</span>
+          <button
+            type="button"
+            onClick={() => handleTagClick(activeTag.id)}
+            title="Quitar filtro de etiqueta"
+            className="inline-flex items-center rounded-full transition-opacity hover:opacity-80"
+          >
+            <Badge
+              variant={TAG_COLOR_BADGE_VARIANT[activeTag.color]}
+              className="gap-1 py-0.5 text-[11px]"
+            >
+              <span>#{activeTag.name}</span>
+              <X className="h-3 w-3" />
+            </Badge>
+          </button>
+        </div>
+      )}
+
       {error && <ErrorAlert message={error} />}
 
       <Card>
@@ -214,12 +297,17 @@ export default function TransactionsPage({
             icon={ArrowLeftRight}
             message="No hay movimientos para mostrar"
             action={
-              (typeFilter !== 'all' || activeFilterCount > 0) && (
+              (typeFilter !== 'all' ||
+                activeFilterCount > 0 ||
+                debouncedSearch !== '') && (
                 <button
                   type="button"
                   onClick={() => {
                     setTypeFilter('all');
+                    setSearchInput('');
+                    setDebouncedSearch('');
                     setFilters(EMPTY_FILTERS);
+                    setDraftFilters(EMPTY_FILTERS);
                   }}
                   className="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
                 >
@@ -237,6 +325,7 @@ export default function TransactionsPage({
                 transaction={tx}
                 onEdit={onEdit}
                 onVoid={setVoidTarget}
+                onTagClick={handleTagClick}
               />
             ))}
           </ul>
@@ -259,6 +348,7 @@ export default function TransactionsPage({
         draft={draftFilters}
         accounts={accounts}
         categories={categories}
+        tags={tags}
         onChange={setDraftFilters}
         onApply={handleApplyFilters}
         onReset={handleResetFilters}

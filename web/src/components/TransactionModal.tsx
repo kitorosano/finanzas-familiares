@@ -5,8 +5,12 @@ import {
   ArrowUpRight,
   Check,
   Clock,
+  Hash,
+  Loader2,
+  Plus,
 } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
+import { TAG_COLOR_BADGE_VARIANT } from '../lib/constants';
 import { accountOptionLabel, cn } from '../lib/format';
 import {
   buildTransactionPayload,
@@ -18,10 +22,13 @@ import type {
   Account,
   Category,
   CurrencyCode,
+  Tag,
+  TagSummary,
   Transaction,
   TransactionType,
 } from '../types/models';
 import { DrawerModal } from './DrawerModal';
+import { Badge } from './ui/Badge';
 import { ErrorAlert } from './ui/ErrorAlert';
 import { FormField, inputClass } from './ui/FormFields';
 import { ModalFooter } from './ui/ModalFooter';
@@ -33,6 +40,8 @@ export interface TransactionModalProps {
   onSaved: () => void;
   accounts: Account[];
   categories: Category[];
+  tags?: Tag[];
+  onTagCreated?: (tag: Tag) => void;
   baseCurrencyCode: CurrencyCode;
   initialTransaction?: Transaction | null;
   defaultType?: TransactionType;
@@ -51,6 +60,8 @@ export function TransactionModal({
   onSaved,
   accounts,
   categories,
+  tags = [],
+  onTagCreated,
   baseCurrencyCode,
   initialTransaction = null,
   defaultType = 'expense',
@@ -63,6 +74,30 @@ export function TransactionModal({
   );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [newTagName, setNewTagName] = useState('');
+  const [creatingTag, setCreatingTag] = useState(false);
+  const [tagError, setTagError] = useState<string | null>(null);
+  const [createdTags, setCreatedTags] = useState<Tag[]>([]);
+
+  const selectableTags = useMemo(() => {
+    const map = new Map<string, TagSummary>();
+    for (const tag of tags) {
+      map.set(tag.id, tag);
+    }
+    for (const tag of createdTags) {
+      map.set(tag.id, tag);
+    }
+    if (initialTransaction?.tags) {
+      for (const tag of initialTransaction.tags) {
+        if (!map.has(tag.id)) {
+          map.set(tag.id, tag);
+        }
+      }
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      a.name.localeCompare(b.name),
+    );
+  }, [tags, createdTags, initialTransaction]);
 
   const selectableAccounts = useMemo(() => {
     const active = accounts.filter((a) => a.isActive);
@@ -143,6 +178,10 @@ export function TransactionModal({
     if (!open) return;
     setError(null);
     setSubmitting(false);
+    setNewTagName('');
+    setCreatingTag(false);
+    setTagError(null);
+    setCreatedTags([]);
     setForm(
       initialTransaction
         ? transactionToForm(initialTransaction, baseCurrencyCode)
@@ -162,6 +201,58 @@ export function TransactionModal({
     categories,
     baseCurrencyCode,
   ]);
+
+  const toggleTagId = (tagId: string) => {
+    setForm((prev) => ({
+      ...prev,
+      tagIds: prev.tagIds.includes(tagId)
+        ? prev.tagIds.filter((id) => id !== tagId)
+        : [...prev.tagIds, tagId],
+    }));
+  };
+
+  const handleQuickCreateTag = async () => {
+    const trimmed = newTagName.trim();
+    if (!trimmed || creatingTag) return;
+
+    const existing = selectableTags.find(
+      (t) => t.name.toLowerCase() === trimmed.toLowerCase(),
+    );
+    if (existing) {
+      setForm((prev) => ({
+        ...prev,
+        tagIds: prev.tagIds.includes(existing.id)
+          ? prev.tagIds
+          : [...prev.tagIds, existing.id],
+      }));
+      setNewTagName('');
+      setTagError(null);
+      return;
+    }
+
+    setCreatingTag(true);
+    setTagError(null);
+    try {
+      const created = await api.createTag({ name: trimmed });
+      setCreatedTags((prev) => [...prev.filter((t) => t.id !== created.id), created]);
+      onTagCreated?.(created);
+      setForm((prev) => ({
+        ...prev,
+        tagIds: prev.tagIds.includes(created.id)
+          ? prev.tagIds
+          : [...prev.tagIds, created.id],
+      }));
+      setNewTagName('');
+    } catch (err) {
+      setTagError(
+        err instanceof ApiError
+          ? err.message
+          : 'No se pudo crear la etiqueta.',
+      );
+    } finally {
+      setCreatingTag(false);
+    }
+  };
 
   const handleTypeChange = (nextType: TransactionType) => {
     if (isEditing) return;
@@ -473,6 +564,91 @@ export function TransactionModal({
             className={cn(inputClass, 'py-2.5')}
           />
         </FormField>
+
+        <div>
+          <span className="mb-1.5 flex items-center gap-1 text-xs font-medium text-gray-700 dark:text-gray-300">
+            <Hash className="h-3.5 w-3.5 text-gray-400" />
+            <span>Etiquetas</span>
+          </span>
+
+          {selectableTags.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-1.5">
+              {selectableTags.map((tag) => {
+                const selected = form.tagIds.includes(tag.id);
+                return (
+                  <button
+                    key={tag.id}
+                    type="button"
+                    onClick={() => toggleTagId(tag.id)}
+                    aria-pressed={selected}
+                    className={cn(
+                      'rounded-full transition-all focus:outline-none focus:ring-2 focus:ring-blue-500/40',
+                      selected && 'ring-2 ring-blue-500/50',
+                    )}
+                  >
+                    {selected ? (
+                      <Badge
+                        variant={TAG_COLOR_BADGE_VARIANT[tag.color]}
+                        className="gap-1 px-2.5 py-1 text-xs"
+                      >
+                        <Check className="h-3 w-3" />
+                        <span>#{tag.name}</span>
+                      </Badge>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full border border-gray-200 bg-gray-50 px-2.5 py-1 text-xs font-medium text-gray-600 transition-colors hover:bg-gray-100 dark:border-gray-600 dark:bg-gray-700/60 dark:text-gray-300 dark:hover:bg-gray-700">
+                        #{tag.name}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          <div className="flex items-center gap-1.5">
+            <input
+              id="tx-new-tag"
+              type="text"
+              maxLength={40}
+              placeholder="+ Nueva etiqueta"
+              aria-label="Nueva etiqueta"
+              value={newTagName}
+              onChange={(e) => {
+                setNewTagName(e.target.value);
+                if (tagError) setTagError(null);
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  void handleQuickCreateTag();
+                }
+              }}
+              className={cn(inputClass, 'py-1.5')}
+            />
+            <button
+              type="button"
+              onClick={() => {
+                void handleQuickCreateTag();
+              }}
+              disabled={creatingTag || !newTagName.trim()}
+              aria-label="Crear etiqueta"
+              title="Crear etiqueta"
+              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white shadow-sm transition-colors hover:bg-blue-700 disabled:opacity-50"
+            >
+              {creatingTag ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Plus className="h-4 w-4" />
+              )}
+            </button>
+          </div>
+
+          {tagError && (
+            <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+              {tagError}
+            </p>
+          )}
+        </div>
 
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-gray-600 dark:bg-gray-700/60">

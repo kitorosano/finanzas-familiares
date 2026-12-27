@@ -9,7 +9,13 @@ import {
   Loader2,
   TrendingUp,
 } from 'lucide-react';
-import { cn, formatMoney, formatPercent } from '../../lib/format';
+import { usePreferences } from '../../context/PreferencesContext';
+import {
+  cn,
+  formatMoney,
+  formatPercent,
+  isPrivacyMasked,
+} from '../../lib/format';
 import type {
   CategoryComparison,
   CurrencyCode,
@@ -82,6 +88,7 @@ function formatFullMonth(ym: string): string {
 }
 
 function formatCompactAxisValue(value: number): string {
+  if (isPrivacyMasked()) return '•••';
   const abs = Math.abs(value);
   const sign = value < 0 ? '-' : '';
   if (abs >= 1_000_000) {
@@ -927,6 +934,9 @@ export function HistoricalTrendsSection({
   onChangeMonths,
   onManageRates,
 }: HistoricalTrendsSectionProps) {
+  const { privacyMode } = usePreferences();
+  void privacyMode;
+
   return (
     <section className="space-y-4" aria-label="Evolución histórica">
       <div className="flex items-center justify-between gap-2 pt-1">
