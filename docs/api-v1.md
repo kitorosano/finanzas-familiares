@@ -73,6 +73,69 @@ Documentación oficial de endpoints, contratos de entrada, autenticación y cód
 - **Auth:** Bearer JWT.
 - **Respuesta `200`:** Revoca la sesión en DB, limpia cookie `finanzas_refresh` y devuelve `{ "message": "Sesión cerrada correctamente" }`.
 
+### `POST /auth/change-password`
+- **Auth:** Bearer JWT.
+- **Rate limit:** 5 requests / 15 minutos.
+- **Body (`additionalProperties: false`):**
+  ```json
+  {
+    "currentPassword": "********",
+    "newPassword": "nueva-password-segura"
+  }
+  ```
+  - `currentPassword`: `string` (mín. 1 carácter). Se verifica contra el hash Argon2 actual.
+  - `newPassword`: `string` (8..128 caracteres, debe diferir de `currentPassword`).
+- **Comportamiento:** Actualiza la contraseña, revoca el resto de las sesiones activas del usuario (manteniendo la sesión actual) y registra auditoría en `users`.
+- **Respuesta `200`:** `{ "message": "Contraseña actualizada correctamente" }`.
+
+---
+
+## 3.1 Hogar y configuración (`/household`)
+
+### `GET /household`
+- **Auth:** Bearer JWT.
+- **Respuesta `200`:** Datos del hogar activo, umbrales de alertas y lista de miembros:
+  ```json
+  {
+    "data": {
+      "id": "uuid",
+      "name": "Familia",
+      "baseCurrencyCode": "UYU",
+      "timeZone": "America/Montevideo",
+      "cardDueAlertDays": 3,
+      "budgetAlertWarningPct": 80,
+      "budgetAlertCriticalPct": 100,
+      "whatsappAlertsEnabled": true,
+      "createdAt": "2026-01-01T00:00:00.000Z",
+      "updatedAt": "2026-12-27T08:00:00.000Z",
+      "members": [
+        {
+          "id": "uuid",
+          "userId": "uuid",
+          "displayName": "Nombre",
+          "email": "usuario@ejemplo.com",
+          "role": "owner",
+          "isActive": true,
+          "joinedAt": "2026-01-01T00:00:00.000Z"
+        }
+      ]
+    }
+  }
+  ```
+
+### `PATCH /household`
+- **Auth:** Bearer JWT.
+- **Body (`additionalProperties: false`, al menos 1 campo):**
+  - `name` (`string`)
+  - `baseCurrencyCode` (`UYU` | `USD` | `ARS` | `BRL`)
+  - `timeZone` (`string`, zona horaria IANA válida, ej. `America/Montevideo`)
+  - `cardDueAlertDays` (`integer`, `0..30`)
+  - `budgetAlertWarningPct` (`integer`, `1..100`)
+  - `budgetAlertCriticalPct` (`integer`, `1..500`, debe ser `>= budgetAlertWarningPct` efectivo)
+  - `whatsappAlertsEnabled` (`boolean`)
+- **Comportamiento:** Actualiza la configuración del hogar y registra auditoría (`entityName: "households"`).
+- **Respuesta `200`:** `{ "data": { ...mismo objeto completo del hogar con members... } }`.
+
 ---
 
 ## 4. Cuentas (`/accounts`)
@@ -237,7 +300,102 @@ Acepta dos variantes mutuamente excluyentes (`oneOf`):
 | Método | Ruta | Query | Respuesta |
 | --- | --- | --- | --- |
 | `GET` | `/dashboard/summary` | `from` (`YYYY-MM-DD`), `to` (`YYYY-MM-DD`) | `200 { "data": {...} }` (flujo de caja, patrimonio neto, saldos por cuenta, deuda de tarjetas, próximos vencimientos a 30 días) |
+| `GET` | `/dashboard/trends` | `months` (int `3..12`, default `6`) | `200 { "data": {...} }` (flujo mensual histórico, evolución del patrimonio neto y comparativa de gastos por categoría mes actual vs anterior) |
+| `GET` | `/dashboard/alerts` | `cardDueDays` (`0..30`), `warningPct` (`1..100`), `criticalPct` (`1..500`) — todos opcionales | `200 { "data": {...} }` (alertas de vencimientos de tarjetas y ejecución de presupuestos según umbrales del hogar o overrides) |
 | `GET` | `/audit` | `limit`, `cursor`, `action`, `entityName` | `200` (listado paginado por cursor) |
+
+### `GET /dashboard/trends`
+- **Query (`additionalProperties: false`):** `months` (entero `3..12`, default `6`).
+- **Respuesta `200`:**
+  ```json
+  {
+    "data": {
+      "baseCurrencyCode": "UYU",
+      "monthsCount": 6,
+      "monthlyCashFlow": [
+        {
+          "month": "2026-07",
+          "income": "120000.00",
+          "expenses": "85000.00",
+          "savings": "35000.00",
+          "savingsRate": 29.17
+        }
+      ],
+      "netWorthHistory": [
+        {
+          "month": "2026-07",
+          "assets": "500000.00",
+          "liabilities": "45000.00",
+          "netWorth": "455000.00",
+          "conversionStatus": "complete"
+        }
+      ],
+      "categoryComparison": {
+        "currentMonth": "2026-12",
+        "previousMonth": "2026-11",
+        "categories": [
+          {
+            "categoryId": "uuid",
+            "categoryName": "Supermercado",
+            "currentAmount": "24000.00",
+            "previousAmount": "21000.00",
+            "deltaAmount": "3000.00",
+            "deltaPercentage": 14.29
+          }
+        ]
+      }
+    }
+  }
+  ```
+
+### `GET /dashboard/alerts`
+- **Query opcional (`additionalProperties: false`):** `cardDueDays` (`0..30`), `warningPct` (`1..100`), `criticalPct` (`1..500`). Si se omiten, se usan los valores guardados en el hogar.
+- **Respuesta `200`:**
+  ```json
+  {
+    "data": {
+      "settings": {
+        "cardDueAlertDays": 3,
+        "budgetAlertWarningPct": 80,
+        "budgetAlertCriticalPct": 100,
+        "whatsappAlertsEnabled": true
+      },
+      "baseCurrencyCode": "UYU",
+      "evaluatedAt": "2026-12-27T13:00:00.000Z",
+      "cardDueAlerts": [
+        {
+          "statementId": "uuid",
+          "accountId": "uuid",
+          "accountName": "Visa Itaú",
+          "dueDate": "2026-12-30",
+          "daysUntilDue": 3,
+          "currencyCode": "UYU",
+          "outstandingAmount": "12500.00",
+          "outstandingAmountBase": "12500.00",
+          "paymentStatus": "unpaid",
+          "severity": "due_soon"
+        }
+      ],
+      "budgetAlerts": [
+        {
+          "budgetId": "uuid",
+          "name": "Supermercado",
+          "categoryId": "uuid",
+          "categoryName": "Supermercado",
+          "periodStart": "2026-12-01",
+          "periodEnd": "2026-12-31",
+          "currencyCode": "UYU",
+          "amountBase": "20000.00",
+          "spentAmountBase": "17500.00",
+          "executionPercentage": 87.5,
+          "severity": "warning"
+        }
+      ]
+    }
+  }
+  ```
+  - `cardDueAlerts[].severity`: `"overdue"` si `daysUntilDue < 0`, o `"due_soon"` en caso contrario.
+  - `budgetAlerts[].severity`: `"critical"` si `executionPercentage >= criticalPct`, o `"warning"` si `>= warningPct`.
 
 ---
 

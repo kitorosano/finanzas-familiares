@@ -22,7 +22,9 @@ El proyecto busca centralizar la información financiera del hogar en una única
 
 - Login y gestión de sesiones.
 - Refresh y cierre de sesión.
+- Cambio de contraseña (`POST /auth/change-password`) con revocación de otras sesiones activas.
 - Endpoint de usuario autenticado.
+- Consulta y configuración del hogar, miembros y umbrales de alertas (`GET/PATCH /household`).
 - Autorización y aislamiento por hogar.
 - Contexto de hogar y usuario para las operaciones.
 - Auditoría de acciones financieras y administrativas.
@@ -109,6 +111,8 @@ El proyecto busca centralizar la información financiera del hogar en una única
 - Deuda de tarjetas diferenciada por moneda.
 - Identificación de importes que no pueden convertirse por falta de cotización.
 - Próximos vencimientos de estados de cuenta pendientes o parcialmente pagados, dentro de los siguientes 30 días.
+- Evolución histórica (`GET /dashboard/trends`): flujo de caja mensual, tasa de ahorro, historial de patrimonio neto (3 a 12 meses) y comparativa de gastos por categoría mes actual vs anterior.
+- Alertas proactivas (`GET /dashboard/alerts`): detección de vencimientos próximos/vencidos de tarjetas y presupuestos por encima de los umbrales configurados, integradas con notificaciones diarias por WhatsApp vía n8n (`integrations/n8n-crons/alerts-cron.json`).
 
 ### Infraestructura y calidad
 
@@ -127,7 +131,7 @@ PWA mobile-first en `web/` (React 19, Vite, TypeScript, Tailwind CSS, Flowbite, 
 - Dashboard mensual con patrimonio neto, flujo de caja, **gráfica donut de gastos por categoría**, **comparativa ingresos vs gastos y composición de patrimonio**, ejecución de presupuestos, objetivos activos y próximos vencimientos de tarjetas.
 - Movimientos: alta/edición/anulación (`void`), filtros por tipo/cuenta/categoría/fechas y paginación.
 - Cuentas: listado, creación, edición, activación/desactivación y configuración de tarjetas de crédito.
-- Hub **Más** con tarjetas de crédito (estados, cuotas, pagos/anticipos), presupuestos (CRUD y progreso), objetivos de ahorro (CRUD, aportes y anulación), transacciones recurrentes (CRUD, pausa/reanudación, ejecución manual e historial), categorías, cotizaciones históricas y auditoría paginada por cursor.
+- Hub **Más** con tarjetas de crédito (estados, cuotas, pagos/anticipos), presupuestos (CRUD y progreso), objetivos de ahorro (CRUD, aportes y anulación), transacciones recurrentes (CRUD, pausa/reanudación, ejecución manual e historial), categorías, cotizaciones históricas, **reportes históricos y evolución** (ingresos/gastos/ahorro, patrimonio neto y comparativa por categoría), **configuración del hogar y miembros** (datos del hogar, umbrales de alertas por WhatsApp y cambio de contraseña) y auditoría paginada por cursor.
 - Instalable como **PWA** (Android Chrome, iOS Safari y Desktop) con Service Worker (`vite-plugin-pwa`, política `NetworkOnly` para `/api/*`), íconos PNG + maskable y prompt de instalación discreto en la barra superior.
 
 ## Identidad visual
@@ -171,4 +175,4 @@ cd web && docker compose up -d --build
 - [Referencia de API v1 (endpoints, payloads y errores)](./docs/api-v1.md)
 - [Contrato de integración WhatsApp Cloud API + n8n](./docs/whatsapp-n8n-contract.md)
 - [Guía de puesta en marcha de WhatsApp + n8n](./integrations/whatsapp-n8n/README.md)
-- [Workflows cron en n8n (cotizaciones y recurrentes)](./integrations/n8n-crons/README.md)
+- [Workflows cron en n8n (cotizaciones, recurrentes y alertas)](./integrations/n8n-crons/README.md)
