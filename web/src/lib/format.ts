@@ -1,4 +1,5 @@
-import type { Account } from '../types/models';
+import type { Account, RecurringTransactionFrequency } from '../types/models';
+import { RECURRING_FREQUENCY_LABELS } from './constants';
 
 export function cn(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(' ');
@@ -139,4 +140,37 @@ export function monthRange(
 export function currentMonthRange(): { from: string; to: string } {
   const now = new Date();
   return monthRange(now.getFullYear(), now.getMonth());
+}
+
+export function formatDateTime(iso: string | Date | null | undefined): string {
+  if (!iso) return '—';
+  const d = typeof iso === 'string' ? new Date(iso) : iso;
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return new Intl.DateTimeFormat('es-UY', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(d);
+}
+
+export function formatPercent(
+  value: string | number | null | undefined,
+  digits: number = 0,
+): string {
+  if (value === null || value === undefined || value === '') return '—';
+  const num = typeof value === 'string' ? Number(value) : value;
+  if (!Number.isFinite(num)) return '—';
+  return `${num.toFixed(digits)}%`;
+}
+
+export function formatFrequency(
+  frequency: RecurringTransactionFrequency,
+  intervalValue: number = 1,
+): string {
+  const meta = RECURRING_FREQUENCY_LABELS[frequency];
+  if (!meta) return frequency;
+  if (intervalValue <= 1) return meta.singular;
+  return `Cada ${intervalValue} ${meta.plural}`;
 }

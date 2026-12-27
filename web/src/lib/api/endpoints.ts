@@ -1,25 +1,52 @@
 import type {
   Account,
   AccountType,
+  AuditLogResponse,
   AuthMeResponse,
   AuthResponse,
+  Budget,
   Category,
   CategoryType,
   CreateAccountInput,
+  CreateBudgetInput,
   CreateCategoryInput,
   CreateExchangeRateInput,
+  CreateRecurringTransactionInput,
+  CreateSavingsGoalContributionInput,
+  CreateSavingsGoalContributionResult,
+  CreateSavingsGoalInput,
   CreateTransactionInput,
   CreateTransactionResult,
+  CreditCard,
+  CreditCardPaymentResult,
+  CreditCardStatement,
+  CreditCardStatementDetail,
   CurrencyCode,
   DashboardSummary,
   ExchangeRate,
+  ListAuditParams,
+  ListBudgetsParams,
+  ListCreditCardStatementsParams,
   ListExchangeRatesParams,
+  ListRecurringTransactionExecutionsParams,
+  ListRecurringTransactionsParams,
+  ListSavingsGoalContributionsParams,
+  ListSavingsGoalsParams,
   ListTransactionsParams,
   PaginatedResponse,
+  PayCreditCardInput,
+  RecurringTransaction,
+  RecurringTransactionExecutionHistory,
+  RecurringTransactionExecutionResult,
+  SavingsGoal,
+  SavingsGoalContribution,
   Transaction,
   UpdateAccountInput,
+  UpdateBudgetInput,
   UpdateCategoryInput,
   UpdateExchangeRateInput,
+  UpdateRecurringTransactionInput,
+  UpdateSavingsGoalInput,
   UpdateTransactionInput,
 } from '../../types/models';
 import {
@@ -30,6 +57,14 @@ import {
   setAccessToken,
 } from './client';
 import {
+  cleanBudgetCreatePayload,
+  cleanBudgetUpdatePayload,
+  cleanContributionCreatePayload,
+  cleanPayCreditCardPayload,
+  cleanRecurringCreatePayload,
+  cleanRecurringUpdatePayload,
+  cleanSavingsGoalCreatePayload,
+  cleanSavingsGoalUpdatePayload,
   cleanTransactionCreatePayload,
   cleanTransactionUpdatePayload,
 } from './payloads';
@@ -208,5 +243,274 @@ export const api = {
       body: cleanObject(input),
     });
     return res.data;
+  },
+
+  async getLatestExchangeRate(
+    fromCurrencyCode: CurrencyCode,
+    toCurrencyCode: CurrencyCode,
+  ): Promise<string | null> {
+    if (fromCurrencyCode === toCurrencyCode) return '1';
+    try {
+      const res = await request<PaginatedResponse<ExchangeRate>>(
+        `/exchange-rates${buildQuery({
+          fromCurrencyCode,
+          toCurrencyCode,
+          limit: 1,
+        })}`,
+      );
+      return res.data[0]?.rate ?? null;
+    } catch {
+      return null;
+    }
+  },
+
+  // =======================================================
+  // CREDIT CARDS
+  // =======================================================
+
+  async listCreditCards(params?: {
+    currencyCode?: CurrencyCode;
+    includeInactive?: boolean;
+  }): Promise<CreditCard[]> {
+    const res = await request<{ data: CreditCard[] }>(
+      `/credit-cards${buildQuery(params)}`,
+    );
+    return res.data;
+  },
+
+  async getCreditCard(cardAccountId: string): Promise<CreditCard> {
+    const res = await request<{ data: CreditCard }>(
+      `/credit-cards/${cardAccountId}`,
+    );
+    return res.data;
+  },
+
+  async listCreditCardStatements(
+    cardAccountId: string,
+    params?: ListCreditCardStatementsParams,
+  ): Promise<PaginatedResponse<CreditCardStatement>> {
+    return request<PaginatedResponse<CreditCardStatement>>(
+      `/credit-cards/${cardAccountId}/statements${buildQuery(params)}`,
+    );
+  },
+
+  async getCreditCardStatementDetail(
+    cardAccountId: string,
+    statementId: string,
+  ): Promise<CreditCardStatementDetail> {
+    return request<CreditCardStatementDetail>(
+      `/credit-cards/${cardAccountId}/statements/${statementId}`,
+    );
+  },
+
+  async payCreditCard(
+    cardAccountId: string,
+    input: PayCreditCardInput,
+  ): Promise<CreditCardPaymentResult> {
+    return request<CreditCardPaymentResult>(
+      `/credit-cards/${cardAccountId}/payments`,
+      {
+        method: 'POST',
+        body: cleanPayCreditCardPayload(input),
+      },
+    );
+  },
+
+  // =======================================================
+  // BUDGETS
+  // =======================================================
+
+  async listBudgets(
+    params?: ListBudgetsParams,
+  ): Promise<PaginatedResponse<Budget>> {
+    return request<PaginatedResponse<Budget>>(
+      `/budgets${buildQuery(params)}`,
+    );
+  },
+
+  async getBudget(budgetId: string): Promise<Budget> {
+    const res = await request<{ data: Budget }>(`/budgets/${budgetId}`);
+    return res.data;
+  },
+
+  async createBudget(input: CreateBudgetInput): Promise<Budget> {
+    const res = await request<{ data: Budget }>('/budgets', {
+      method: 'POST',
+      body: cleanBudgetCreatePayload(input),
+    });
+    return res.data;
+  },
+
+  async updateBudget(
+    budgetId: string,
+    input: UpdateBudgetInput,
+  ): Promise<Budget> {
+    const res = await request<{ data: Budget }>(`/budgets/${budgetId}`, {
+      method: 'PATCH',
+      body: cleanBudgetUpdatePayload(input),
+    });
+    return res.data;
+  },
+
+  // =======================================================
+  // SAVINGS GOALS
+  // =======================================================
+
+  async listSavingsGoals(
+    params?: ListSavingsGoalsParams,
+  ): Promise<PaginatedResponse<SavingsGoal>> {
+    return request<PaginatedResponse<SavingsGoal>>(
+      `/savings-goals${buildQuery(params)}`,
+    );
+  },
+
+  async getSavingsGoal(goalId: string): Promise<SavingsGoal> {
+    const res = await request<{ data: SavingsGoal }>(`/savings-goals/${goalId}`);
+    return res.data;
+  },
+
+  async createSavingsGoal(input: CreateSavingsGoalInput): Promise<SavingsGoal> {
+    const res = await request<{ data: SavingsGoal }>('/savings-goals', {
+      method: 'POST',
+      body: cleanSavingsGoalCreatePayload(input),
+    });
+    return res.data;
+  },
+
+  async updateSavingsGoal(
+    goalId: string,
+    input: UpdateSavingsGoalInput,
+  ): Promise<SavingsGoal> {
+    const res = await request<{ data: SavingsGoal }>(
+      `/savings-goals/${goalId}`,
+      {
+        method: 'PATCH',
+        body: cleanSavingsGoalUpdatePayload(input),
+      },
+    );
+    return res.data;
+  },
+
+  async listSavingsGoalContributions(
+    goalId: string,
+    params?: ListSavingsGoalContributionsParams,
+  ): Promise<PaginatedResponse<SavingsGoalContribution>> {
+    return request<PaginatedResponse<SavingsGoalContribution>>(
+      `/savings-goals/${goalId}/contributions${buildQuery(params)}`,
+    );
+  },
+
+  async createSavingsGoalContribution(
+    goalId: string,
+    input: CreateSavingsGoalContributionInput,
+  ): Promise<CreateSavingsGoalContributionResult> {
+    return request<CreateSavingsGoalContributionResult>(
+      `/savings-goals/${goalId}/contributions`,
+      {
+        method: 'POST',
+        body: cleanContributionCreatePayload(input),
+      },
+    );
+  },
+
+  async voidSavingsGoalContribution(
+    goalId: string,
+    contributionId: string,
+    reason: string,
+  ): Promise<unknown> {
+    return request<unknown>(
+      `/savings-goals/${goalId}/contributions/${contributionId}/void`,
+      {
+        method: 'POST',
+        body: { reason: reason.trim() },
+      },
+    );
+  },
+
+  // =======================================================
+  // RECURRING TRANSACTIONS
+  // =======================================================
+
+  async listRecurringTransactions(
+    params?: ListRecurringTransactionsParams,
+  ): Promise<PaginatedResponse<RecurringTransaction>> {
+    return request<PaginatedResponse<RecurringTransaction>>(
+      `/recurring-transactions${buildQuery(params)}`,
+    );
+  },
+
+  async getRecurringTransaction(
+    recurringTransactionId: string,
+  ): Promise<RecurringTransaction> {
+    const res = await request<{ data: RecurringTransaction }>(
+      `/recurring-transactions/${recurringTransactionId}`,
+    );
+    return res.data;
+  },
+
+  async createRecurringTransaction(
+    input: CreateRecurringTransactionInput,
+  ): Promise<RecurringTransaction> {
+    const res = await request<{ data: RecurringTransaction }>(
+      '/recurring-transactions',
+      {
+        method: 'POST',
+        body: cleanRecurringCreatePayload(input),
+      },
+    );
+    return res.data;
+  },
+
+  async updateRecurringTransaction(
+    recurringTransactionId: string,
+    input: UpdateRecurringTransactionInput,
+  ): Promise<RecurringTransaction> {
+    const res = await request<{ data: RecurringTransaction }>(
+      `/recurring-transactions/${recurringTransactionId}`,
+      {
+        method: 'PATCH',
+        body: cleanRecurringUpdatePayload(input),
+      },
+    );
+    return res.data;
+  },
+
+  async executeDueRecurringTransactions(): Promise<RecurringTransactionExecutionResult> {
+    const res = await request<{ data: RecurringTransactionExecutionResult }>(
+      '/recurring-transactions/execute',
+      {
+        method: 'POST',
+        body: {},
+      },
+    );
+    return res.data;
+  },
+
+  async listRecurringTransactionExecutions(
+    params?: ListRecurringTransactionExecutionsParams,
+  ): Promise<PaginatedResponse<RecurringTransactionExecutionHistory>> {
+    return request<PaginatedResponse<RecurringTransactionExecutionHistory>>(
+      `/recurring-transactions/executions${buildQuery(params)}`,
+    );
+  },
+
+  async listRecurringTransactionExecutionsById(
+    recurringTransactionId: string,
+    params?: Omit<
+      ListRecurringTransactionExecutionsParams,
+      'recurringTransactionId'
+    >,
+  ): Promise<PaginatedResponse<RecurringTransactionExecutionHistory>> {
+    return request<PaginatedResponse<RecurringTransactionExecutionHistory>>(
+      `/recurring-transactions/${recurringTransactionId}/executions${buildQuery(params)}`,
+    );
+  },
+
+  // =======================================================
+  // AUDIT
+  // =======================================================
+
+  async listAuditLog(params?: ListAuditParams): Promise<AuditLogResponse> {
+    return request<AuditLogResponse>(`/audit${buildQuery(params)}`);
   },
 };
