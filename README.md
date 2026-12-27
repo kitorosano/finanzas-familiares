@@ -38,15 +38,17 @@ El proyecto busca centralizar la información financiera del hogar en una única
 - Validación de titular y configuración de tarjetas de crédito.
 - Auditoría de creación y actualización.
 
-### Categorías
+### Categorías y etiquetas
 
 - Categorías globales y del hogar.
 - Listado, detalle, creación y actualización.
 - Validación de tipo ingreso/gasto, jerarquía y estado.
+- Etiquetas libres por hogar (`GET/POST/PATCH/DELETE /tags`) con colores configurables, conteo de uso y asignación múltiple a transacciones.
 
 ### Transacciones
 
 - Registro, listado, detalle y actualización.
+- Búsqueda libre de texto (`search`) sobre descripción, notas, categoría, cuentas y etiquetas, y filtrado por etiqueta (`tagId`).
 - Anulación lógica (`void`).
 - Ingresos, gastos y transferencias.
 - Validación de cuentas y categorías.
@@ -62,6 +64,7 @@ El proyecto busca centralizar la información financiera del hogar en una única
 - Estados de cuenta.
 - Pagos de tarjeta.
 - Adelantos y funcionalidades relacionadas.
+- Proyección mensual de cuotas futuras (`GET /credit-cards/installments-projection`, 3 a 12 meses) con desglose por tarjeta.
 
 ### Presupuestos
 
@@ -112,11 +115,12 @@ El proyecto busca centralizar la información financiera del hogar en una única
 - Identificación de importes que no pueden convertirse por falta de cotización.
 - Próximos vencimientos de estados de cuenta pendientes o parcialmente pagados, dentro de los siguientes 30 días.
 - Evolución histórica (`GET /dashboard/trends`): flujo de caja mensual, tasa de ahorro, historial de patrimonio neto (3 a 12 meses) y comparativa de gastos por categoría mes actual vs anterior.
+- Disponible real (`GET /dashboard/available-balance`): saldo líquido en moneda base descontando estados de cuenta de tarjetas por pagar y gastos recurrentes restantes del mes.
 - Alertas proactivas (`GET /dashboard/alerts`): detección de vencimientos próximos/vencidos de tarjetas y presupuestos por encima de los umbrales configurados, integradas con notificaciones diarias por WhatsApp vía n8n (`integrations/n8n-crons/alerts-cron.json`).
 
 ### Infraestructura y calidad
 
-- Migraciones SQL versionadas (`scripts/apply-migrations.sh`, 23/23 aplicadas).
+- Migraciones SQL versionadas (`scripts/apply-migrations.sh`, 24/24 aplicadas).
 - Scripts operativos de backup/restauración (`scripts/backup-db.sh`, `scripts/restore-db.sh`) y limpieza transaccional de movimientos de prueba con backup previo (`scripts/reset-transactions.sh`).
 - Health check y readiness check.
 - Validación de schemas en rutas.
@@ -130,10 +134,11 @@ PWA mobile-first en `web/` (React 19, Vite, TypeScript, Tailwind CSS, Flowbite, 
 
 - Inicio de sesión con renovación automática de sesión por cookie `HttpOnly` (`SameSite=Strict`, `Secure`, `Path=/`).
 - Navegación sincronizada con la URL (`/`, `/movimientos`, `/cuentas`, `/mas/*`) que conserva la pantalla al recargar, y pull-to-refresh nativo en Android/iOS Safari + gesto propio en iOS PWA instalada (`standalone`).
-- Dashboard mensual en **Inicio** con banner de alertas, patrimonio neto, flujo de caja, **gráfica donut de gastos por categoría**, **comparativa ingresos vs gastos y composición de patrimonio**, ejecución de presupuestos, objetivos activos, próximos vencimientos de tarjetas y **evolución histórica (`6 meses` / `1 año`)** (ingresos/gastos/ahorro, patrimonio neto y comparativa por categoría mes actual vs anterior).
-- Movimientos: alta/edición/anulación (`void`), filtros por tipo/cuenta/categoría/fechas, ordenamiento por día y registro (`created_at`) y paginación progresiva.
+- Dashboard mensual en **Inicio** con banner de alertas, patrimonio neto, flujo de caja, **simulador de Disponible real** (saldo líquido menos tarjetas por pagar del mes/totales y recurrentes restantes, con simulación de gastos en vivo), **gráfica donut de gastos por categoría**, **comparativa ingresos vs gastos y composición de patrimonio**, ejecución de presupuestos, objetivos activos, próximos vencimientos de tarjetas y **evolución histórica (`6 meses` / `1 año`)** (ingresos/gastos/ahorro, patrimonio neto y comparativa por categoría mes actual vs anterior).
+- Movimientos: alta/edición/anulación (`void`), **búsqueda libre en tiempo real**, **etiquetas libres** (asignación, alta rápida y filtro por etiqueta), filtros por tipo/cuenta/categoría/fechas, ordenamiento por día y registro (`created_at`) y paginación progresiva.
 - Cuentas: listado, creación, edición, activación/desactivación y configuración de tarjetas de crédito.
-- Hub **Más** con tarjetas de crédito (estados, cuotas, pagos/anticipos y edición directa de límite/cierre/vencimiento), presupuestos (CRUD y progreso), objetivos de ahorro (CRUD, aportes y anulación), transacciones recurrentes (CRUD, pausa/reanudación, ejecución manual e historial), categorías, cotizaciones históricas, **configuración del hogar y miembros** (datos del hogar, moneda base, zona horaria, umbrales de alertas por WhatsApp y cambio de contraseña) y auditoría paginada por cursor.
+- Hub **Más** con tarjetas de crédito (estados, cuotas, **proyección gráfica de cuotas futuras a `6 meses` / `1 año` con desglose por tarjeta**, pagos/anticipos y edición directa de límite/cierre/vencimiento), presupuestos (CRUD y progreso), objetivos de ahorro (CRUD, aportes y anulación), transacciones recurrentes (CRUD, pausa/reanudación, ejecución manual e historial), categorías y **etiquetas**, cotizaciones históricas, **configuración del hogar y miembros** (datos del hogar, moneda base, zona horaria, umbrales de alertas por WhatsApp, apariencia/privacidad y cambio de contraseña) y auditoría paginada por cursor.
+- **Modo privacidad** (oculta montos y ejes de gráficas con un toque desde la barra superior o configuración) y **selector manual de tema** (`Claro` / `Oscuro` / `Sistema`) persistido localmente sin parpadeo inicial (anti-FOUC).
 - Instalable como **PWA** (Android Chrome, iOS Safari y Desktop) con Service Worker (`vite-plugin-pwa`, política `NetworkOnly` para `/api/*`), íconos PNG + maskable y prompt de instalación discreto en la barra superior.
 
 ## Identidad visual
