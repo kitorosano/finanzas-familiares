@@ -154,13 +154,13 @@ Funcionalidades previstas:
 - [x] Registro y consulta de transacciones **agrupadas por fecha**, con **presets rápidos de fecha**, chips removibles de filtros avanzados, **búsqueda de texto libre** y **etiquetas libres** (asignación múltiple y filtrado).
 - [x] Administración de categorías (propias del hogar, editables con estado activo/inactivo en modal y borrables sin uso) y **etiquetas** (`Más → Categorías`).
 - [x] Gestión de tarjetas y estados de cuenta (cuotas, **proyección futura de cuotas a 6/12 meses por tarjeta**, pagos, anticipos y edición directa de límite/cierre/vencimiento).
-- [x] Presupuestos (CRUD y seguimiento por categoría/período).
+- [x] Presupuestos (CRUD, **edición por tap** con estado activo/inactivo en modal y seguimiento por categoría/período).
 - [x] Objetivos de ahorro (CRUD, aportes y anulación).
-- [x] Administración de transacciones recurrentes (CRUD, pausa/reanudación, ejecución manual e historial).
-- [x] Historial de cotizaciones **agrupado por fecha** con filtros por moneda/fecha, edición al tocar la fila y **eliminación con confirmación inline** (`DELETE /exchange-rates/:exchangeRateId`).
-- [x] Visor de auditoría con paginación por cursor, **agrupación por fecha** y filtros por acción, entidad y rango de fechas (`createdFrom`/`createdTo`).
-- [x] Identidad visual, PWA instalable (Android, iOS y Desktop), navegación sincronizada por URL, **barra inferior personalizable** (5 slots con `Inicio` y `Más` fijos), **FAB contextual animado**, pull-to-refresh en iOS/Android, **modo privacidad** (ocultar montos) y pantallas dedicadas **Históricos** (`/historicos`), **Liquidez** (`/liquidez`) y **Apariencia** (`/mas/apariencia`, selector manual de tema `Claro` / `Oscuro` / `Sistema`).
-- [x] Configuración del hogar y sus miembros (datos del hogar, zona horaria, umbrales de alertas, listado de miembros y cambio de contraseña en `Más → Hogar`).
+- [x] Administración de transacciones recurrentes (CRUD, **edición por tap**, ejecución manual y drawer expandible de historial con filtro por recurrencia).
+- [x] Historial de cotizaciones **agrupado por fecha** con filtros por moneda/fecha, **paginador de 10 registros**, edición al tocar la fila y **eliminación con confirmación inline** (`DELETE /exchange-rates/:exchangeRateId`).
+- [x] Visor de auditoría con **paginador de 10 registros (`offset`/`total`)** retrocompatible con cursor, **agrupación por fecha** y filtros por acción, entidad y rango de fechas (`createdFrom`/`createdTo`).
+- [x] Identidad visual, PWA instalable (Android, iOS y Desktop), navegación sincronizada por URL, **barra inferior personalizable de 2 a 5 accesos** (`Inicio` y `Más` fijos + hasta 3 espacios configurables), **FAB contextual animado**, pull-to-refresh en iOS/Android, **modo privacidad** (ocultar montos) y pantallas dedicadas **Históricos** (`/historicos`), **Liquidez** (`/liquidez`), **Apariencia** (`/mas/apariencia`, selector manual de tema `Claro` / `Oscuro` / `Sistema`), **Notificaciones** (`/mas/notificaciones`) y **Usuario** (`/mas/usuario`: perfil con `PATCH /auth/me`, cambio de contraseña y cierre de sesión).
+- [x] Configuración del hogar y sus miembros (datos base del hogar, moneda base, zona horaria y listado de miembros en `Más → Hogar`; umbrales de alertas separados en `Más → Notificaciones`).
 
 La aplicación debe consumir exclusivamente la API para las operaciones financieras.
 
@@ -196,3 +196,11 @@ La prioridad es contar con:
 - Una interfaz para consultar y administrar las finanzas.
 
 Las importaciones bancarias, reportes avanzados y automatizaciones adicionales pueden incorporarse progresivamente.
+
+## 9. Próximas versiones / Backlog
+
+Funcionalidades planificadas para futuras iteraciones:
+
+- [ ] **Acciones por gesto swipe en listados:** incorporar acciones al deslizar (izquierda/derecha) en casi todos los listados de registros (editar, borrar, aportar, ver ejecuciones o historial, etc.), manteniendo siempre la regla de UX *"presionar para editar, arrastrar para otras acciones"*.
+- [ ] **Onboarding de usuario y hogar:** flujo completo de enrolamiento inicial guiado para dar de alta un nuevo usuario y configurar su hogar (moneda base, zona horaria, cuentas iniciales y preferencias).
+- [ ] **Invitaciones al hogar:** permitir invitar a un usuario a un hogar desde la pantalla `Hogar` (vía enlace compartible o código QR).

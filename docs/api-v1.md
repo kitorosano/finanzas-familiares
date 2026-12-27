@@ -69,6 +69,18 @@ Documentación oficial de endpoints, contratos de entrada, autenticación y cód
 - **Auth:** Bearer JWT.
 - **Respuesta `200`:** `{ "user": {...}, "household": {...}, "sessionId": "uuid" }`.
 
+### `PATCH /auth/me`
+- **Auth:** Bearer JWT.
+- **Body (`additionalProperties: false`):**
+  ```json
+  {
+    "displayName": "Nuevo Nombre"
+  }
+  ```
+  - `displayName`: `string` (`1..100` caracteres, se recorta con `trim()` y no puede quedar vacío; de lo contrario `400 VALIDATION_ERROR`).
+- **Comportamiento:** Actualiza el `display_name` del usuario autenticado dentro de una transacción con lock (`FOR UPDATE`), verifica usuario activo (`401 USER_INACTIVE`) y registra auditoría en `users`.
+- **Respuesta `200`:** `{ "user": { "id": "uuid", "email": "...", "displayName": "..." } }`.
+
 ### `POST /auth/logout`
 - **Auth:** Bearer JWT.
 - **Respuesta `200`:** Revoca la sesión en DB, limpia cookie `finanzas_refresh` y devuelve `{ "message": "Sesión cerrada correctamente" }`.
@@ -368,7 +380,7 @@ Acepta dos variantes mutuamente excluyentes (`oneOf`):
 | `GET` | `/dashboard/available-balance` | — | `200 { "data": {...} }` (saldo disponible real descontando tarjetas por pagar y gastos recurrentes restantes del mes) |
 | `GET` | `/dashboard/trends` | `months` (int `3..12`, default `6`) | `200 { "data": {...} }` (flujo mensual histórico, evolución del patrimonio neto y comparativa de gastos por categoría mes actual vs anterior) |
 | `GET` | `/dashboard/alerts` | `cardDueDays` (`0..30`), `warningPct` (`1..100`), `criticalPct` (`1..500`) — todos opcionales | `200 { "data": {...} }` (alertas de vencimientos de tarjetas y ejecución de presupuestos según umbrales del hogar o overrides) |
-| `GET` | `/audit` | `limit`, `cursor`, `action`, `entityName`, `createdFrom` (`date`), `createdTo` (`date`) | `200` (listado paginado por cursor; filtros de fecha evaluados en la zona horaria del hogar) |
+| `GET` | `/audit` | `limit`, `offset` (int `>= 0`), `cursor`, `action`, `entityName`, `createdFrom` (`date`), `createdTo` (`date`) | `200` (listado paginado por `offset` o `cursor` retrocompatible; devuelve `pagination: { limit, offset, total, hasMore, nextCursor }`; filtros de fecha evaluados en la zona horaria del hogar) |
 
 ### `GET /dashboard/available-balance`
 - **Auth:** Bearer JWT (sin parámetros requeridos).
