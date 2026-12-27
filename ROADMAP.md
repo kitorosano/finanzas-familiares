@@ -151,16 +151,16 @@ Funcionalidades previstas:
 - [x] Autenticación de usuarios (ambos miembros con contraseña configurada).
 - [x] Dashboard financiero con gráficas (gastos por categoría, flujo ingresos vs gastos, composición de patrimonio, ejecución de presupuestos, objetivos activos y próximos vencimientos).
 - [x] Gestión de cuentas (grilla 2 columnas clickeable, titular editable y ordenamiento inteligente).
-- [x] Registro y consulta de transacciones con **búsqueda de texto libre** y **etiquetas libres** (asignación múltiple y filtrado).
-- [x] Administración de categorías (propias del hogar, editables y borrables sin uso) y **etiquetas** (`Más → Categorías`).
+- [x] Registro y consulta de transacciones **agrupadas por fecha**, con **presets rápidos de fecha**, chips removibles de filtros avanzados, **búsqueda de texto libre** y **etiquetas libres** (asignación múltiple y filtrado).
+- [x] Administración de categorías (propias del hogar, editables con estado activo/inactivo en modal y borrables sin uso) y **etiquetas** (`Más → Categorías`).
 - [x] Gestión de tarjetas y estados de cuenta (cuotas, **proyección futura de cuotas a 6/12 meses por tarjeta**, pagos, anticipos y edición directa de límite/cierre/vencimiento).
 - [x] Presupuestos (CRUD y seguimiento por categoría/período).
 - [x] Objetivos de ahorro (CRUD, aportes y anulación).
 - [x] Administración de transacciones recurrentes (CRUD, pausa/reanudación, ejecución manual e historial).
-- [x] Historial de cotizaciones.
-- [x] Visor de auditoría con paginación por cursor y filtros.
-- [x] Identidad visual, PWA instalable (Android, iOS y Desktop), navegación sincronizada por URL, pull-to-refresh en iOS/Android, **modo privacidad** (ocultar montos) y **selector manual de tema** (`Claro` / `Oscuro` / `Sistema`).
-- [x] Configuración del hogar y sus miembros (datos del hogar, zona horaria, umbrales de alertas, listado de miembros, apariencia/privacidad y cambio de contraseña en `Más → Hogar`).
+- [x] Historial de cotizaciones **agrupado por fecha** con filtros por moneda/fecha, edición al tocar la fila y **eliminación con confirmación inline** (`DELETE /exchange-rates/:exchangeRateId`).
+- [x] Visor de auditoría con paginación por cursor, **agrupación por fecha** y filtros por acción, entidad y rango de fechas (`createdFrom`/`createdTo`).
+- [x] Identidad visual, PWA instalable (Android, iOS y Desktop), navegación sincronizada por URL, **barra inferior personalizable** (5 slots con `Inicio` y `Más` fijos), **FAB contextual animado**, pull-to-refresh en iOS/Android, **modo privacidad** (ocultar montos) y pantallas dedicadas **Históricos** (`/historicos`), **Liquidez** (`/liquidez`) y **Apariencia** (`/mas/apariencia`, selector manual de tema `Claro` / `Oscuro` / `Sistema`).
+- [x] Configuración del hogar y sus miembros (datos del hogar, zona horaria, umbrales de alertas, listado de miembros y cambio de contraseña en `Más → Hogar`).
 
 La aplicación debe consumir exclusivamente la API para las operaciones financieras.
 
@@ -169,7 +169,7 @@ La aplicación debe consumir exclusivamente la API para las operaciones financie
 Estas funcionalidades pueden desarrollarse una vez que los canales principales estén operativos.
 
 - [x] Reportes y estadísticas avanzadas por período, categoría y cuenta (comparativa mensual de gastos por categoría y tasa de ahorro).
-- [x] Evolución histórica de ingresos, gastos y patrimonio (`GET /dashboard/trends` 3–12 meses y selector `6 meses` / `1 año` en Inicio), **proyección futura de cuotas de tarjetas** (`GET /credit-cards/installments-projection`) y **cálculo de Disponible real** (`GET /dashboard/available-balance`).
+- [x] Evolución histórica de ingresos, gastos y patrimonio (`GET /dashboard/trends` 3–12 meses y selector `6 meses` / `1 año` en pantalla **Históricos**), **proyección futura de cuotas de tarjetas** (`GET /credit-cards/installments-projection`) y **cálculo de Disponible real** (`GET /dashboard/available-balance` en pantalla **Liquidez**).
 - [ ] Evaluar integración con Looker Studio.
 - [x] Notificaciones y automatizaciones mediante n8n (crons diarios de cotizaciones, transacciones recurrentes y alertas proactivas por WhatsApp de vencimientos de tarjetas y presupuestos en `integrations/n8n-crons/`).
 - [ ] *(Fuera de prioridad)* Importación de movimientos desde CSV, Excel o extractos bancarios.
