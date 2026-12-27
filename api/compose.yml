@@ -33,6 +33,16 @@ services:
     expose:
       - "3000"
 
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.finanzas-api.rule=Host(`finanzas.kebu.dev`) && PathPrefix(`/api`)"
+      - "traefik.http.routers.finanzas-api.priority=100"
+      - "traefik.http.routers.finanzas-api.entrypoints=websecure"
+      - "traefik.http.routers.finanzas-api.tls.certresolver=myresolver"
+      - "traefik.http.routers.finanzas-api.middlewares=finanzas-api-strip"
+      - "traefik.http.middlewares.finanzas-api-strip.stripprefix.prefixes=/api"
+      - "traefik.http.services.finanzas-api.loadbalancer.server.port=3000"
+
     networks:
       - n8n-traefik
 

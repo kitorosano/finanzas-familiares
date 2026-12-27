@@ -7,7 +7,7 @@ import type { PoolClient } from 'pg';
 import { env } from '../../config/env.js';
 import { AppError } from '../../errors/app-error.js';
 import { ERROR_CODES } from '../../errors/error-codes.js';
-import { ARGON2_OPTIONS, REFRESH_COOKIE_NAME } from './auth.constants.js';
+import { ARGON2_OPTIONS, REFRESH_COOKIE_NAME, REFRESH_COOKIE_PATH } from './auth.constants.js';
 
 import type { AuthHousehold, AuthResponse, AuthUser } from './auth.types.js';
 
@@ -65,7 +65,7 @@ export function clearRefreshCookie(reply: FastifyReply): void {
     httpOnly: true,
     secure: env.isProduction,
     sameSite: 'strict',
-    path: '/auth',
+    path: REFRESH_COOKIE_PATH,
   });
 }
 

@@ -84,7 +84,7 @@ Quedan explícitamente postergados para etapas posteriores:
 - [x] 22 migraciones SQL ordenadas (`001` a `022`).
 - [x] Completar variables de entorno en `api/compose.yml`.
 - [x] Definir procedimiento reproducible de aplicación de migraciones (`scripts/apply-migrations.sh`) y backups periódicos de `finanzas_pgdata` (`scripts/backup-db.sh` + cron diario).
-- [ ] Configurar exposición HTTPS por Traefik (solo si la aplicación web o clientes externos requieren acceso público; n8n puede consumir la API internamente en `http://finanzas-api:3000`).
+- [x] Configurar exposición HTTPS por Traefik (`https://finanzas.kebu.dev/api` con `StripPrefix=/api` y `REFRESH_COOKIE_PATH` configurable para el panel web en `https://finanzas.kebu.dev`; n8n continúa consumiendo internamente `http://finanzas-api:3000`).
 
 ### Calidad y documentación
 - [x] Documentación de endpoints, payloads y códigos de error en [api-v1.md](./api-v1.md).
