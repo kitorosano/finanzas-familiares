@@ -172,3 +172,14 @@ export function buildCreditCardsSummary(
     unconvertedCardCount,
   };
 }
+
+export function calculatePercentage(
+  numeratorCents: bigint,
+  denominatorCents: bigint,
+): number | null {
+  if (denominatorCents <= 0n) {
+    return null;
+  }
+
+  return Math.round((Number(numeratorCents) / Number(denominatorCents)) * 10000) / 100;
+}

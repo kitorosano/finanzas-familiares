@@ -1,0 +1,16 @@
+export const HOUSEHOLD_NAME_MIN_LENGTH = 1;
+export const HOUSEHOLD_NAME_MAX_LENGTH = 100;
+
+export const HOUSEHOLD_TIME_ZONE_MIN_LENGTH = 1;
+export const HOUSEHOLD_TIME_ZONE_MAX_LENGTH = 64;
+
+export const CARD_DUE_ALERT_DAYS_MIN = 0;
+export const CARD_DUE_ALERT_DAYS_MAX = 30;
+
+export const BUDGET_ALERT_WARNING_PCT_MIN = 1;
+export const BUDGET_ALERT_WARNING_PCT_MAX = 100;
+
+export const BUDGET_ALERT_CRITICAL_PCT_MIN = 1;
+export const BUDGET_ALERT_CRITICAL_PCT_MAX = 500;
+
+export const HOUSEHOLD_ADMIN_ROLES = new Set(['owner', 'admin']);

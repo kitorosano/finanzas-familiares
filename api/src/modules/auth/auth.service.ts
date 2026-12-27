@@ -5,25 +5,34 @@ import type { FastifyInstance } from 'fastify';
 import type { PoolClient } from 'pg';
 
 import { db } from '../../db/pool.js';
+import { withTransaction } from '../../db/transaction.js';
 import { AppError } from '../../errors/app-error.js';
 import { ERROR_CODES } from '../../errors/error-codes.js';
+import { setAuditActor } from '../audit/audit-context.js';
+import { writeAuditLog } from '../audit/audit.db.js';
+import type { HouseholdScope } from '../authorization/authorization.types.js';
 import {
   consumeRefreshToken,
   createRefreshToken as insertRefreshToken,
   createSession as insertSession,
   findRefreshSessionForUpdate,
   findUserByEmail,
+  findUserPasswordById,
+  findUserPasswordForUpdate,
   insertReplacementRefreshToken,
   linkReplacementRefreshToken,
   listUserHouseholds,
+  revokeOtherUserRefreshTokens,
+  revokeOtherUserSessions,
   revokeRefreshTokensForSession,
   revokeRefreshTokensOnLogout,
   revokeSessionForInactiveUser,
   revokeSessionOnLogout,
   revokeSessionOnRefreshTokenReuse,
   updateSessionLastUsed,
+  updateUserPasswordHash,
 } from './auth.db.js';
-import { REFRESH_TTL_MS } from './auth.constants.js';
+import { ARGON2_OPTIONS, REFRESH_TTL_MS } from './auth.constants.js';
 import {
   createAccessToken,
   createAuthResponse,
@@ -36,6 +45,7 @@ import {
 
 import type {
   AuthUser,
+  ChangePasswordBody,
   HouseholdRow,
   SessionMetadata,
   SessionResult,
@@ -356,4 +366,92 @@ export async function revokeSession(
   } finally {
     client.release();
   }
+}
+
+export async function changeUserPassword(
+  scope: HouseholdScope,
+  currentSessionId: string,
+  body: ChangePasswordBody,
+): Promise<void> {
+  if (body.newPassword.trim().length === 0) {
+    throw new AppError(
+      400,
+      ERROR_CODES.VALIDATION_ERROR,
+      'La nueva contraseña no puede estar vacía',
+    );
+  }
+
+  const user = await findUserPasswordById(scope.userId);
+  const hashToVerify = user?.password_hash ?? (await getDummyPasswordHash());
+
+  const currentPasswordValid = await argon2
+    .verify(hashToVerify, body.currentPassword)
+    .catch(() => false);
+
+  if (!user || !user.is_active) {
+    throw new AppError(
+      401,
+      ERROR_CODES.USER_INACTIVE,
+      'El usuario no está activo',
+    );
+  }
+
+  if (!user.password_hash || !currentPasswordValid) {
+    throw new AppError(
+      400,
+      ERROR_CODES.INVALID_CURRENT_PASSWORD,
+      'La contraseña actual es incorrecta',
+    );
+  }
+
+  if (body.newPassword === body.currentPassword) {
+    throw new AppError(
+      400,
+      ERROR_CODES.PASSWORD_UNCHANGED,
+      'La nueva contraseña debe ser diferente a la contraseña actual',
+    );
+  }
+
+  const newPasswordHash = await argon2.hash(body.newPassword, ARGON2_OPTIONS);
+
+  await withTransaction(async (client) => {
+    await setAuditActor(client, scope.userId);
+
+    const lockedUser = await findUserPasswordForUpdate(client, scope.userId);
+
+    if (!lockedUser || !lockedUser.is_active) {
+      throw new AppError(
+        401,
+        ERROR_CODES.USER_INACTIVE,
+        'El usuario no está activo',
+      );
+    }
+
+    if (lockedUser.password_hash !== user.password_hash) {
+      throw new AppError(
+        400,
+        ERROR_CODES.INVALID_CURRENT_PASSWORD,
+        'La contraseña actual es incorrecta',
+      );
+    }
+
+    await updateUserPasswordHash(client, scope.userId, newPasswordHash);
+
+    const revokedSessionsCount = await revokeOtherUserSessions(
+      client,
+      scope.userId,
+      currentSessionId,
+    );
+    await revokeOtherUserRefreshTokens(client, scope.userId, currentSessionId);
+
+    await writeAuditLog(client, scope, {
+      action: 'update',
+      entityName: 'users',
+      entityId: scope.userId,
+      newValues: {
+        passwordChanged: true,
+        otherSessionsRevoked: revokedSessionsCount,
+      },
+    });
+  });
 }

@@ -114,3 +114,156 @@ export interface DashboardSummaryDbRow {
     conversion_status: DashboardConversionStatus;
   }>;
 }
+
+export interface DashboardTrendsQuery {
+  months?: number;
+}
+
+export interface MonthlyCashFlowPoint {
+  month: string;
+  income: string;
+  expenses: string;
+  savings: string;
+  savingsRate: number | null;
+}
+
+export interface NetWorthHistoryPoint {
+  month: string;
+  assets: string;
+  liabilities: string;
+  netWorth: string;
+  conversionStatus: DashboardSummaryConversionStatus;
+}
+
+export interface CategoryComparisonItem {
+  categoryId: string | null;
+  categoryName: string;
+  currentAmount: string;
+  previousAmount: string;
+  deltaAmount: string;
+  deltaPercentage: number | null;
+}
+
+export interface CategoryComparison {
+  currentMonth: string;
+  previousMonth: string;
+  categories: CategoryComparisonItem[];
+}
+
+export interface DashboardTrends {
+  baseCurrencyCode: string;
+  monthsCount: number;
+  monthlyCashFlow: MonthlyCashFlowPoint[];
+  netWorthHistory: NetWorthHistoryPoint[];
+  categoryComparison: CategoryComparison;
+}
+
+export interface DashboardTrendsDbRow {
+  base_currency_code: string;
+  current_month: string;
+  previous_month: string;
+  monthly_cash_flow: Array<{
+    month: string;
+    income: string;
+    expenses: string;
+  }>;
+  net_worth_history: Array<{
+    month: string;
+    assets: string;
+    liabilities: string;
+    net_worth: string;
+    unconverted_count: number;
+  }>;
+  category_comparison: Array<{
+    category_id: string | null;
+    category_name: string;
+    current_amount: string;
+    previous_amount: string;
+  }>;
+}
+
+export interface DashboardAlertsQuery {
+  cardDueDays?: number;
+  warningPct?: number;
+  criticalPct?: number;
+}
+
+export type CardDueAlertSeverity = 'overdue' | 'due_soon';
+
+export type BudgetAlertSeverity = 'warning' | 'critical';
+
+export interface DashboardAlertSettings {
+  cardDueAlertDays: number;
+  budgetAlertWarningPct: number;
+  budgetAlertCriticalPct: number;
+  whatsappAlertsEnabled: boolean;
+}
+
+export interface CardDueAlertItem {
+  statementId: string;
+  accountId: string;
+  accountName: string;
+  dueDate: string;
+  daysUntilDue: number;
+  currencyCode: string;
+  outstandingAmount: string;
+  outstandingAmountBase: string | null;
+  paymentStatus: StatementPaymentStatus;
+  severity: CardDueAlertSeverity;
+}
+
+export interface BudgetAlertItem {
+  budgetId: string;
+  name: string | null;
+  categoryId: string;
+  categoryName: string;
+  periodStart: string;
+  periodEnd: string;
+  currencyCode: string;
+  amountBase: string;
+  spentAmountBase: string;
+  executionPercentage: number;
+  severity: BudgetAlertSeverity;
+}
+
+export interface DashboardAlerts {
+  settings: DashboardAlertSettings;
+  baseCurrencyCode: string;
+  evaluatedAt: string;
+  cardDueAlerts: CardDueAlertItem[];
+  budgetAlerts: BudgetAlertItem[];
+}
+
+export interface HouseholdAlertSettingsDbRow {
+  base_currency_code: string;
+  time_zone: string;
+  card_due_alert_days: number;
+  budget_alert_warning_pct: number;
+  budget_alert_critical_pct: number;
+  whatsapp_alerts_enabled: boolean;
+}
+
+export interface CardDueAlertDbRow {
+  statement_id: string;
+  account_id: string;
+  account_name: string;
+  due_date: string;
+  days_until_due: number;
+  currency_code: string;
+  outstanding_amount: string;
+  outstanding_amount_base: string | null;
+  payment_status: StatementPaymentStatus;
+}
+
+export interface BudgetAlertDbRow {
+  budget_id: string;
+  name: string | null;
+  category_id: string;
+  category_name: string;
+  period_start: string;
+  period_end: string;
+  currency_code: string;
+  amount_base: string;
+  spent_amount_base: string;
+  execution_percentage: number;
+}
