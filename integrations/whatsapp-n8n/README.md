@@ -92,3 +92,9 @@ Debe responder `ok123` con HTTP `200`.
 - **Control del borrador en curso:**
   - `confirmar` / `sí` (o botón **Confirmar**)
   - `cancelar` (o botón **Cancelar**)
+  - Corregir un campo sin cancelar: `era 600`, `era Prex`, `cambiar categoría`, `cambiar categoría a transporte`, `cambiar cuenta a BBVA`, `cambiar destino a BROU`, `cambiar detalle a ...`, `cambiar cuotas a 3`
+- **Consultas rápidas (solo lectura, sin alterar borradores):**
+  - `resumen` (flujo de caja del mes, patrimonio neto y próximos vencimientos)
+  - `saldo` / `saldo <cuenta>` / `saldo vicky` / `saldo todas`
+  - `ultimos` / `ultimos 10`
+  - `ayuda`
