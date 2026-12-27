@@ -4,12 +4,14 @@ import type {
   CreateRecurringTransactionInput,
   CreateSavingsGoalContributionInput,
   CreateSavingsGoalInput,
+  CreateTagInput,
   CreateTransactionInput,
   PayCreditCardInput,
   UpdateBudgetInput,
   UpdateHouseholdInput,
   UpdateRecurringTransactionInput,
   UpdateSavingsGoalInput,
+  UpdateTagInput,
   UpdateTransactionInput,
 } from '../../types/models';
 import { normalizeOccurredAt } from './client';
@@ -58,6 +60,15 @@ export function cleanTransactionCreatePayload(
     }
   }
 
+  if (Array.isArray(input.tagIds) && input.tagIds.length > 0) {
+    const uniqueTagIds = Array.from(
+      new Set(input.tagIds.map((id) => id.trim()).filter(Boolean)),
+    );
+    if (uniqueTagIds.length > 0) {
+      base.tagIds = uniqueTagIds;
+    }
+  }
+
   return base;
 }
 
@@ -76,12 +87,21 @@ export function cleanTransactionUpdatePayload(
     'transferAccountId',
     'transferAmount',
     'transferExchangeRateToBase',
+    'tagIds',
   ];
 
   const out: Record<string, unknown> = {};
   for (const key of allowedKeys) {
     const value = input[key];
     if (value === undefined) continue;
+    if (key === 'tagIds') {
+      if (Array.isArray(value)) {
+        out.tagIds = Array.from(
+          new Set(value.map((id) => id.trim()).filter(Boolean)),
+        );
+      }
+      continue;
+    }
     if (key === 'occurredAt') {
       const normalized = normalizeOccurredAt(value as string);
       if (normalized) out.occurredAt = normalized;
@@ -325,4 +345,29 @@ export function cleanChangePasswordPayload(
     currentPassword: input.currentPassword,
     newPassword: input.newPassword,
   };
+}
+
+export function cleanTagCreatePayload(
+  input: CreateTagInput,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {
+    name: input.name.trim(),
+  };
+  if (input.color) {
+    out.color = input.color;
+  }
+  return out;
+}
+
+export function cleanTagUpdatePayload(
+  input: UpdateTagInput,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  if (input.name !== undefined && input.name.trim()) {
+    out.name = input.name.trim();
+  }
+  if (input.color) {
+    out.color = input.color;
+  }
+  return out;
 }

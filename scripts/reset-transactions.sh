@@ -67,6 +67,7 @@ SELECT tabla, registros FROM (
   UNION ALL SELECT 'savings_goal_contributions', COUNT(*) FROM public.savings_goal_contributions
   UNION ALL SELECT 'recurring_transaction_executions', COUNT(*) FROM public.recurring_transaction_executions
   UNION ALL SELECT 'transaction_idempotency_keys', COUNT(*) FROM public.transaction_idempotency_keys
+  UNION ALL SELECT 'transaction_tags', COUNT(*) FROM public.transaction_tags
   UNION ALL SELECT 'whatsapp.transaction_drafts', COUNT(*) FROM whatsapp_integration.transaction_drafts
   UNION ALL SELECT 'audit_log (movimientos/aportes)', COUNT(*) FROM public.audit_log
     WHERE entity_name IN ('transactions', 'savings_goal_contributions')
@@ -113,6 +114,7 @@ docker exec -i "$CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 
 BEGIN;
 TRUNCATE TABLE
   public.transaction_idempotency_keys,
+  public.transaction_tags,
   public.savings_goal_contributions,
   public.credit_card_statement_payments,
   public.credit_card_installments,

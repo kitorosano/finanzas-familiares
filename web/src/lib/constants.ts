@@ -15,6 +15,7 @@ import type {
   RecurringTransactionFrequency,
   SavingsGoalStatus,
   StatementPaymentStatus,
+  TagColor,
   TransactionType,
 } from '../types/models';
 
@@ -160,8 +161,42 @@ export const AUDIT_ENTITY_LABELS: Record<string, string> = {
   recurring_transactions: 'Recurrentes',
   savings_goals: 'Objetivos',
   savings_goal_contributions: 'Aportes',
+  tags: 'Etiquetas',
   transactions: 'Movimientos',
   users: 'Usuarios',
+};
+
+export const TAG_COLORS: TagColor[] = [
+  'blue',
+  'emerald',
+  'rose',
+  'amber',
+  'violet',
+  'cyan',
+  'slate',
+];
+
+export const TAG_COLOR_BADGE_VARIANT: Record<
+  TagColor,
+  'info' | 'success' | 'danger' | 'warning' | 'violet' | 'neutral'
+> = {
+  blue: 'info',
+  emerald: 'success',
+  rose: 'danger',
+  amber: 'warning',
+  violet: 'violet',
+  cyan: 'info',
+  slate: 'neutral',
+};
+
+export const TAG_COLOR_SWATCH: Record<TagColor, string> = {
+  blue: 'bg-blue-500',
+  emerald: 'bg-emerald-500',
+  rose: 'bg-rose-500',
+  amber: 'bg-amber-500',
+  violet: 'bg-violet-500',
+  cyan: 'bg-cyan-500',
+  slate: 'bg-slate-500',
 };
 
 export const HOUSEHOLD_ROLE_META: Record<

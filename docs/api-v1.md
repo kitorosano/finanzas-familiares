@@ -165,17 +165,44 @@ Documentación oficial de endpoints, contratos de entrada, autenticación y cód
 
 ---
 
+## 5.1 Etiquetas (`/tags`)
+
+- Etiquetas libres por hogar para agrupar y filtrar movimientos transversalmente.
+- **Colores válidos (`color`):** `blue` (default), `emerald`, `rose`, `amber`, `violet`, `cyan`, `slate`.
+- **Nombre (`name`):** `string` de `1..40` caracteres (se normaliza eliminando prefijos `#` y espacios redundantes; único por hogar sin distinguir mayúsculas/minúsculas).
+
+| Método | Ruta | Query / Params | Body (campos obligatorios en **negrita**) | Respuesta |
+| --- | --- | --- | --- | --- |
+| `GET` | `/tags` | — | — | `200 { "data": [...] }` |
+| `POST` | `/tags` | — | **`name`** (`1..40`), `color` (opcional, default `"blue"`) | `201 { "data": {...} }` |
+| `PATCH` | `/tags/:tagId` | `tagId` (UUID) | Al menos 1 campo: `name` (`1..40`), `color` | `200 { "data": {...} }` |
+| `DELETE` | `/tags/:tagId` | `tagId` (UUID) | — | `204` (sin contenido) |
+
+- **Formato de elemento (`Tag`):**
+  ```json
+  {
+    "id": "uuid",
+    "name": "vacaciones",
+    "color": "emerald",
+    "usageCount": 4,
+    "createdAt": "2026-12-27T09:00:00.000Z"
+  }
+  ```
+
+---
+
 ## 6. Transacciones (`/transactions`)
 
 - **Tipos (`transactionType`):** `income`, `expense`, `transfer`.
 - **Estados al crear (`status`):** `pending`, `posted`. En consultas también existe `void`.
 - **Cuotas (`installmentsCount`):** entero entre `1` y `240` (solo aplicable a compras con tarjeta de crédito).
+- **Etiquetas (`tags` / `tagIds`):** cada transacción devuelta incluye `tags: [{ "id": "uuid", "name": "string", "color": "blue" }]`. En `POST` y `PATCH` se puede enviar `tagIds` (array de UUIDs únicos del hogar, máx. `10`).
 
 ### `GET /transactions`
-- **Query:** `accountId`, `categoryId`, `transactionType`, `status` (`pending` \| `posted` \| `void`), `occurredFrom` (`date`), `occurredTo` (`date`), `limit` (1–100, default 50), `offset` (>= 0, default 0).
+- **Query:** `accountId`, `categoryId`, `transactionType`, `status` (`pending` \| `posted` \| `void`), `occurredFrom` (`date`), `occurredTo` (`date`), `search` (`string`, `1..100`, busca en descripción, notas, categoría, cuentas y nombres de etiquetas), `tagId` (UUID de etiqueta), `limit` (1–100, default 50), `offset` (>= 0, default 0).
 
 ### `GET /transactions/:transactionId`
-- **Respuesta `200`:** `{ "data": {...} }`.
+- **Respuesta `200`:** `{ "data": {...} }` (incluye `tags`).
 
 ### `POST /transactions`
 Acepta dos variantes mutuamente excluyentes (`oneOf`):
@@ -192,11 +219,12 @@ Acepta dos variantes mutuamente excluyentes (`oneOf`):
   "notes": null,
   "status": "posted",
   "exchangeRateToBase": 40.5,
-  "installmentsCount": 1
+  "installmentsCount": 1,
+  "tagIds": ["uuid-etiqueta"]
 }
 ```
 - **Obligatorios:** `transactionType`, `accountId`, `amount` (> 0), `categoryId`.
-- **Opcionales:** `occurredAt`, `description`, `notes`, `status`, `exchangeRateToBase`, `installmentsCount`.
+- **Opcionales:** `occurredAt`, `description`, `notes`, `status`, `exchangeRateToBase`, `installmentsCount`, `tagIds` (`uuid[]`, únicos, máx. `10`).
 
 **Variante B — Transferencia (`transfer`):**
 ```json
@@ -211,11 +239,12 @@ Acepta dos variantes mutuamente excluyentes (`oneOf`):
   "notes": null,
   "status": "posted",
   "exchangeRateToBase": 40.5,
-  "transferExchangeRateToBase": 40.5
+  "transferExchangeRateToBase": 40.5,
+  "tagIds": ["uuid-etiqueta"]
 }
 ```
 - **Obligatorios:** `transactionType` (`"transfer"`), `accountId`, `amount` (> 0), `transferAccountId` (distinta de `accountId`), `transferAmount` (> 0).
-- **Opcionales:** `occurredAt`, `description`, `notes`, `status`, `exchangeRateToBase`, `transferExchangeRateToBase`.
+- **Opcionales:** `occurredAt`, `description`, `notes`, `status`, `exchangeRateToBase`, `transferExchangeRateToBase`, `tagIds` (`uuid[]`, únicos, máx. `10`).
 - **Idempotencia (opcional):** Header `Idempotency-Key` (1–128 caracteres visibles sin espacios extremos, con alcance por `householdId`).
   - Primera ejecución: crea la transacción y devuelve `201`.
   - Reintento con la misma `Idempotency-Key` y el mismo payload: devuelve `200` con la transacción originalmente creada (sin duplicar).
@@ -223,7 +252,7 @@ Acepta dos variantes mutuamente excluyentes (`oneOf`):
 - **Respuesta:** `201` (creada) o `200` (replay idempotente).
 
 ### `PATCH /transactions/:transactionId`
-- **Body (al menos 1 campo):** `accountId`, `amount`, `occurredAt`, `description`, `notes`, `status`, `exchangeRateToBase`, `categoryId`, `transferAccountId`, `transferAmount`, `transferExchangeRateToBase`.
+- **Body (al menos 1 campo):** `accountId`, `amount`, `occurredAt`, `description`, `notes`, `status`, `exchangeRateToBase`, `categoryId`, `transferAccountId`, `transferAmount`, `transferExchangeRateToBase`, `tagIds` (`uuid[]`, únicos, máx. `10`; enviar `[]` quita todas las etiquetas; actualizar únicamente `tagIds` también está permitido en transacciones vinculadas a compras/pagos de tarjeta).
 - **Respuesta `200`:** `{ "data": {...} }`.
 
 ### `POST /transactions/:transactionId/void`
@@ -237,10 +266,44 @@ Acepta dos variantes mutuamente excluyentes (`oneOf`):
 | Método | Ruta | Query / Params | Body | Respuesta |
 | --- | --- | --- | --- | --- |
 | `GET` | `/credit-cards` | `currencyCode`, `includeInactive` (default `false`) | — | `200 { "data": [...] }` |
+| `GET` | `/credit-cards/installments-projection` | `months` (int `3..12`, default `6`) | — | `200 { "data": {...} }` (proyección mensual de cuotas impagas por tarjeta) |
 | `GET` | `/credit-cards/:cardAccountId` | `cardAccountId` (UUID) | — | `200 { "data": {...} }` |
 | `GET` | `/credit-cards/:cardAccountId/statements` | `status`, `dueFrom`, `dueTo`, `limit`, `offset` | — | `200` (listado paginado) |
 | `GET` | `/credit-cards/:cardAccountId/statements/:statementId` | `cardAccountId`, `statementId` | — | `200` (estado, cuotas y pagos) |
 | `POST` | `/credit-cards/:cardAccountId/payments` | `cardAccountId` (UUID) | **`sourceAccountId`**, **`amount`** (> 0), `exchangeRateToBase`, `occurredAt`, `notes` | `201` |
+
+### `GET /credit-cards/installments-projection`
+- **Query (`additionalProperties: false`):** `months` (entero `3..12`, default `6`).
+- **Comportamiento:** Proyecta las cuotas impagas de compras publicadas (`posted`) para `months` meses calendario consecutivos a partir del mes actual según la zona horaria del hogar, excluyendo estados de cuenta ya pagados (`paid`).
+- **Respuesta `200`:**
+  ```json
+  {
+    "data": {
+      "baseCurrencyCode": "UYU",
+      "monthsCount": 6,
+      "totalCommittedBase": "42500.00",
+      "hasUnconverted": false,
+      "months": [
+        {
+          "month": "2026-12",
+          "totalBase": "8500.00",
+          "installmentsCount": 3,
+          "hasUnconverted": false,
+          "byCard": [
+            {
+              "accountId": "uuid",
+              "accountName": "Visa Itaú",
+              "currencyCode": "UYU",
+              "amount": "8500.00",
+              "amountBase": "8500.00",
+              "installmentsCount": 3
+            }
+          ]
+        }
+      ]
+    }
+  }
+  ```
 
 ---
 
@@ -300,9 +363,36 @@ Acepta dos variantes mutuamente excluyentes (`oneOf`):
 | Método | Ruta | Query | Respuesta |
 | --- | --- | --- | --- |
 | `GET` | `/dashboard/summary` | `from` (`YYYY-MM-DD`), `to` (`YYYY-MM-DD`) | `200 { "data": {...} }` (flujo de caja, patrimonio neto, saldos por cuenta, deuda de tarjetas, próximos vencimientos a 30 días) |
+| `GET` | `/dashboard/available-balance` | — | `200 { "data": {...} }` (saldo disponible real descontando tarjetas por pagar y gastos recurrentes restantes del mes) |
 | `GET` | `/dashboard/trends` | `months` (int `3..12`, default `6`) | `200 { "data": {...} }` (flujo mensual histórico, evolución del patrimonio neto y comparativa de gastos por categoría mes actual vs anterior) |
 | `GET` | `/dashboard/alerts` | `cardDueDays` (`0..30`), `warningPct` (`1..100`), `criticalPct` (`1..500`) — todos opcionales | `200 { "data": {...} }` (alertas de vencimientos de tarjetas y ejecución de presupuestos según umbrales del hogar o overrides) |
 | `GET` | `/audit` | `limit`, `cursor`, `action`, `entityName` | `200` (listado paginado por cursor) |
+
+### `GET /dashboard/available-balance`
+- **Auth:** Bearer JWT (sin parámetros requeridos).
+- **Comportamiento:** Calcula el saldo **Disponible real** del mes en curso según la zona horaria del hogar: suma de cuentas líquidas activas incluidas en patrimonio (`cash`, `bank`, `digital_wallet`) menos estados de cuenta de tarjeta con vencimiento hasta fin de mes y gastos recurrentes activos con `next_occurrence` entre hoy y fin de mes (`availableRealBase = liquidBalanceBase - pendingCardStatementsThisMonthBase - remainingRecurringExpensesBase`). También informa el total de todos los estados de tarjeta impagos (`pendingCardStatementsAllBase`) para simulación interactiva.
+- **Respuesta `200`:**
+  ```json
+  {
+    "data": {
+      "baseCurrencyCode": "UYU",
+      "evaluatedAt": "2026-12-27T09:30:00.000Z",
+      "monthEnd": "2026-12-31",
+      "liquidBalanceBase": "150000.00",
+      "liquidAccountCount": 3,
+      "unconvertedLiquidCount": 0,
+      "pendingCardStatementsThisMonthBase": "25000.00",
+      "pendingStatementsThisMonthCount": 1,
+      "pendingCardStatementsAllBase": "40000.00",
+      "pendingStatementsAllCount": 2,
+      "hasUnconvertedCards": false,
+      "remainingRecurringExpensesBase": "12000.00",
+      "remainingRecurringCount": 2,
+      "hasUnconvertedRecurring": false,
+      "availableRealBase": "113000.00"
+    }
+  }
+  ```
 
 ### `GET /dashboard/trends`
 - **Query (`additionalProperties: false`):** `months` (entero `3..12`, default `6`).
@@ -404,9 +494,10 @@ Acepta dos variantes mutuamente excluyentes (`oneOf`):
 Fuente: `api/src/errors/error-codes.ts`.
 
 - **HTTP / Genéricos:** `VALIDATION_ERROR` (400), `REQUEST_ERROR` (4xx), `UNSUPPORTED_MEDIA_TYPE` (415), `RATE_LIMIT_EXCEEDED` (429), `INTERNAL_SERVER_ERROR` (500).
-- **Autenticación y hogar:** `INVALID_CREDENTIALS`, `UNAUTHORIZED`, `INVALID_TOKEN`, `SESSION_EXPIRED`, `USER_INACTIVE`, `REFRESH_TOKEN_MISSING`, `INVALID_REFRESH_TOKEN`, `REFRESH_TOKEN_REUSE_DETECTED`, `HOUSEHOLD_ACCESS_DENIED`, `HOUSEHOLD_NOT_FOUND`, `NO_HOUSEHOLD_MEMBERSHIP`, `HOUSEHOLD_SELECTION_REQUIRED`.
+- **Autenticación y hogar:** `INVALID_CREDENTIALS`, `INVALID_CURRENT_PASSWORD`, `PASSWORD_UNCHANGED`, `UNAUTHORIZED`, `INVALID_TOKEN`, `SESSION_EXPIRED`, `USER_INACTIVE`, `REFRESH_TOKEN_MISSING`, `INVALID_REFRESH_TOKEN`, `REFRESH_TOKEN_REUSE_DETECTED`, `HOUSEHOLD_ACCESS_DENIED`, `HOUSEHOLD_NOT_FOUND`, `NO_HOUSEHOLD_MEMBERSHIP`, `HOUSEHOLD_SELECTION_REQUIRED`, `INVALID_HOUSEHOLD_NAME`, `INVALID_HOUSEHOLD_TIME_ZONE`, `INVALID_HOUSEHOLD_CURRENCY`, `INVALID_HOUSEHOLD_ALERT_SETTINGS`.
 - **Cuentas:** `ACCOUNT_NOT_FOUND`, `ACCOUNT_INACTIVE`, `ACCOUNT_HOLDER_NOT_FOUND`, `INVALID_ACCOUNT_NAME`, `INVALID_ACCOUNT_CURRENCY`, `INVALID_ACCOUNT_CREDIT_CARD_CONFIGURATION`.
 - **Categorías:** `CATEGORY_NOT_FOUND`, `CATEGORY_TYPE_MISMATCH`, `CATEGORY_ALREADY_EXISTS`, `CATEGORY_PARENT_NOT_FOUND`, `CATEGORY_PARENT_INACTIVE`, `CATEGORY_PARENT_TYPE_MISMATCH`, `INVALID_CATEGORY_NAME`, `CATEGORY_SYSTEM_READ_ONLY`, `CATEGORY_PARENT_CYCLE`, `CATEGORY_HAS_ACTIVE_DESCENDANTS`.
+- **Etiquetas:** `TAG_NOT_FOUND`, `TAG_ALREADY_EXISTS`, `INVALID_TAG_NAME`, `INVALID_TAG_IDS`.
 - **Transacciones:** `TRANSACTION_NOT_FOUND`, `TRANSACTION_ALREADY_VOID`, `INVALID_INSTALLMENTS`, `INVALID_TRANSFER_ACCOUNTS`, `TRANSFER_ACCOUNT_NOT_FOUND`, `TRANSFER_ACCOUNT_INACTIVE`, `TRANSFER_EXCHANGE_RATE_MISMATCH`, `INVALID_TRANSACTION_DATE_RANGE`, `INVALID_TRANSACTION_UPDATE_FIELDS`, `TRANSACTION_REQUIRES_SPECIALIZED_OPERATION`, `INVALID_TRANSACTION_VOID_REASON`, `INVALID_IDEMPOTENCY_KEY`, `IDEMPOTENCY_KEY_CONFLICT`.
 - **Monedas y cotizaciones:** `EXCHANGE_RATE_NOT_FOUND`, `EXCHANGE_RATE_REQUIRED`, `INVALID_EXCHANGE_RATE`, `CURRENCY_MISMATCH`, `EXCHANGE_RATE_ALREADY_EXISTS`, `INVALID_EXCHANGE_RATE_CURRENCY_PAIR`, `INVALID_EXCHANGE_RATE_DATE_RANGE`, `INVALID_EXCHANGE_RATE_SOURCE`.
 - **Tarjetas de crédito:** `CREDIT_CARD_NOT_FOUND`, `CREDIT_CARD_INACTIVE`, `CREDIT_CARD_EXPENSE_MUST_BE_POSTED`, `CREDIT_CARD_STATEMENT_NOT_FOUND`, `INVALID_DUE_DATE_RANGE`, `INVALID_PAYMENT_AMOUNT`, `INVALID_SOURCE_ACCOUNT`, `SOURCE_ACCOUNT_NOT_FOUND`, `SOURCE_ACCOUNT_INACTIVE`, `USE_CREDIT_CARD_PAYMENT`.

@@ -4,6 +4,7 @@ import { getHouseholdScope } from '../authorization/household-context.js';
 
 import {
   CREDIT_CARD_DETAIL_SCHEMA,
+  CREDIT_CARD_INSTALLMENTS_PROJECTION_SCHEMA,
   CREDIT_CARD_LIST_SCHEMA,
   CREDIT_CARD_PAYMENT_SCHEMA,
   CREDIT_CARD_STATEMENT_DETAIL_SCHEMA,
@@ -11,6 +12,7 @@ import {
 } from './credit-card.schema.js';
 import {
   getCreditCardById,
+  getCreditCardInstallmentsProjection,
   getCreditCardStatementDetail,
   listCreditCards,
   listCreditCardStatements,
@@ -18,6 +20,7 @@ import {
 } from './credit-card.service.js';
 
 import type {
+  CreditCardInstallmentsProjectionQuery,
   ListCreditCardsQuery,
   ListCreditCardStatementsQuery,
   PayCreditCardBody,
@@ -49,6 +52,26 @@ export const creditCardRoutes: FastifyPluginAsync = async (app) => {
 
       return {
         data: await listCreditCards(scope, request.query),
+      };
+    },
+  );
+
+  // =======================================================
+  // GET /credit-cards/installments-projection
+  // Proyección mensual de cuotas comprometidas
+  // =======================================================
+
+  app.get<{ Querystring: CreditCardInstallmentsProjectionQuery }>(
+    '/installments-projection',
+    {
+      preHandler: [app.authenticate],
+      schema: CREDIT_CARD_INSTALLMENTS_PROJECTION_SCHEMA,
+    },
+    async (request) => {
+      const scope = getHouseholdScope(request);
+
+      return {
+        data: await getCreditCardInstallmentsProjection(scope, request.query),
       };
     },
   );

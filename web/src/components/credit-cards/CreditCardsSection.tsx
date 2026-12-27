@@ -16,6 +16,7 @@ import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { IconButton } from '../ui/IconButton';
+import { InstallmentsProjectionCard } from './InstallmentsProjectionCard';
 import { PayCreditCardModal } from './PayCreditCardModal';
 import { StatementsDrawer } from './StatementsDrawer';
 
@@ -243,6 +244,10 @@ export function CreditCardsSection({
           </ul>
         )}
       </Card>
+
+      {cards.length > 0 && (
+        <InstallmentsProjectionCard refreshKey={refreshKey} />
+      )}
 
       <StatementsDrawer
         open={statementsCard !== null}

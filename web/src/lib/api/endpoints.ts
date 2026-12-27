@@ -4,6 +4,7 @@ import type {
   AuditLogResponse,
   AuthMeResponse,
   AuthResponse,
+  AvailableBalance,
   Budget,
   Category,
   CategoryType,
@@ -17,6 +18,7 @@ import type {
   CreateSavingsGoalContributionInput,
   CreateSavingsGoalContributionResult,
   CreateSavingsGoalInput,
+  CreateTagInput,
   CreateTransactionInput,
   CreateTransactionResult,
   CreditCard,
@@ -30,6 +32,7 @@ import type {
   DashboardTrendsWindow,
   ExchangeRate,
   HouseholdDetail,
+  InstallmentsProjection,
   ListAuditParams,
   ListBudgetsParams,
   ListCreditCardStatementsParams,
@@ -46,6 +49,7 @@ import type {
   RecurringTransactionExecutionResult,
   SavingsGoal,
   SavingsGoalContribution,
+  Tag,
   Transaction,
   UpdateAccountInput,
   UpdateBudgetInput,
@@ -54,6 +58,7 @@ import type {
   UpdateHouseholdInput,
   UpdateRecurringTransactionInput,
   UpdateSavingsGoalInput,
+  UpdateTagInput,
   UpdateTransactionInput,
 } from '../../types/models';
 import {
@@ -74,6 +79,8 @@ import {
   cleanRecurringUpdatePayload,
   cleanSavingsGoalCreatePayload,
   cleanSavingsGoalUpdatePayload,
+  cleanTagCreatePayload,
+  cleanTagUpdatePayload,
   cleanTransactionCreatePayload,
   cleanTransactionUpdatePayload,
 } from './payloads';
@@ -158,6 +165,13 @@ export const api = {
 
   async getDashboardAlerts(): Promise<DashboardAlerts> {
     const res = await request<{ data: DashboardAlerts }>('/dashboard/alerts');
+    return res.data;
+  },
+
+  async getAvailableBalance(): Promise<AvailableBalance> {
+    const res = await request<{ data: AvailableBalance }>(
+      '/dashboard/available-balance',
+    );
     return res.data;
   },
 
@@ -261,6 +275,37 @@ export const api = {
     return res.data;
   },
 
+  // =======================================================
+  // TAGS
+  // =======================================================
+
+  async listTags(): Promise<Tag[]> {
+    const res = await request<{ data: Tag[] }>('/tags');
+    return res.data;
+  },
+
+  async createTag(input: CreateTagInput): Promise<Tag> {
+    const res = await request<{ data: Tag }>('/tags', {
+      method: 'POST',
+      body: cleanTagCreatePayload(input),
+    });
+    return res.data;
+  },
+
+  async updateTag(tagId: string, input: UpdateTagInput): Promise<Tag> {
+    const res = await request<{ data: Tag }>(`/tags/${tagId}`, {
+      method: 'PATCH',
+      body: cleanTagUpdatePayload(input),
+    });
+    return res.data;
+  },
+
+  async deleteTag(tagId: string): Promise<void> {
+    await request<void>(`/tags/${tagId}`, {
+      method: 'DELETE',
+    });
+  },
+
   async listExchangeRates(
     params?: ListExchangeRatesParams,
   ): Promise<PaginatedResponse<ExchangeRate>> {
@@ -359,6 +404,15 @@ export const api = {
         body: cleanPayCreditCardPayload(input),
       },
     );
+  },
+
+  async getInstallmentsProjection(
+    months: 6 | 12 = 6,
+  ): Promise<InstallmentsProjection> {
+    const res = await request<{ data: InstallmentsProjection }>(
+      `/credit-cards/installments-projection${buildQuery({ months })}`,
+    );
+    return res.data;
   },
 
   // =======================================================

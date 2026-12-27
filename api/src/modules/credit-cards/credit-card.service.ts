@@ -10,6 +10,7 @@ import { writeAuditLog } from '../audit/audit.db.js';
 import type { HouseholdScope } from '../authorization/authorization.types.js';
 import { getHouseholdScope } from '../authorization/household-context.js';
 
+import { CREDIT_CARD_PROJECTION_MONTHS_DEFAULT } from './credit-card.constants.js';
 import {
   countStatements as countCreditCardStatements,
   getAllocationSummary as getAllocationSummaryFromDb,
@@ -25,9 +26,12 @@ import {
   lockCardAccount,
   lockSourceAccount,
   payCreditCard as payCreditCardInDb,
+  queryInstallmentsProjection,
 } from './credit-card.db.js';
 
 import type {
+  CreditCardInstallmentsProjection,
+  CreditCardInstallmentsProjectionQuery,
   CreditCardPaymentResult,
   CreditCardPosition,
   CreditCardRow,
@@ -360,5 +364,29 @@ export async function getCreditCardStatementDetail(
     statement,
     installments,
     payments,
+  };
+}
+
+export async function getCreditCardInstallmentsProjection(
+  scope: HouseholdScope,
+  query: CreditCardInstallmentsProjectionQuery,
+): Promise<CreditCardInstallmentsProjection> {
+  const monthsCount = query.months ?? CREDIT_CARD_PROJECTION_MONTHS_DEFAULT;
+  const row = await queryInstallmentsProjection(scope.householdId, monthsCount);
+
+  if (!row) {
+    throw new AppError(
+      404,
+      ERROR_CODES.HOUSEHOLD_NOT_FOUND,
+      'No se encontró el hogar de la sesión',
+    );
+  }
+
+  return {
+    baseCurrencyCode: row.baseCurrencyCode,
+    monthsCount,
+    totalCommittedBase: row.totalCommittedBase,
+    hasUnconverted: row.hasUnconverted,
+    months: row.months,
   };
 }

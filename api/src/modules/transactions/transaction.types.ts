@@ -1,6 +1,7 @@
 import type { CurrencyCode } from '../../types/money.js';
 import type { AccountType } from '../accounts/account.types.js';
 import type { CategoryType } from '../categories/category.types.js';
+import type { TagSummary } from '../tags/tag.types.js';
 
 import type {
   TRANSACTION_QUERY_STATUSES,
@@ -52,6 +53,7 @@ export interface CreateTransactionBase {
   notes?: string | null;
   status?: TransactionStatus;
   exchangeRateToBase?: number;
+  tagIds?: string[];
 }
 
 export interface CreateIncomeExpenseBody extends CreateTransactionBase {
@@ -78,6 +80,8 @@ export interface ListTransactionsQuery {
   status?: TransactionQueryStatus;
   occurredFrom?: string;
   occurredTo?: string;
+  search?: string;
+  tagId?: string;
   limit?: number;
   offset?: number;
 }
@@ -116,6 +120,7 @@ export interface TransactionQueryRow {
   firstDueDate: string | null;
 
   notes: string | null;
+  tags: TagSummary[];
 
   createdBy: string | null;
   updatedBy: string | null;
@@ -187,6 +192,8 @@ export interface UpdateTransactionBody {
   transferAccountId?: string;
   transferAmount?: number;
   transferExchangeRateToBase?: number;
+
+  tagIds?: string[];
 }
 
 export interface TransactionForUpdateRow {

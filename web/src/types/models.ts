@@ -148,6 +148,36 @@ export interface UpdateCategoryInput {
   isActive?: boolean;
 }
 
+export type TagColor =
+  | 'blue'
+  | 'emerald'
+  | 'rose'
+  | 'amber'
+  | 'violet'
+  | 'cyan'
+  | 'slate';
+
+export interface TagSummary {
+  id: string;
+  name: string;
+  color: TagColor;
+}
+
+export interface Tag extends TagSummary {
+  usageCount: number;
+  createdAt: string;
+}
+
+export interface CreateTagInput {
+  name: string;
+  color?: TagColor;
+}
+
+export interface UpdateTagInput {
+  name?: string;
+  color?: TagColor;
+}
+
 export interface Transaction {
   id: string;
   transactionType: TransactionType;
@@ -174,6 +204,7 @@ export interface Transaction {
   creditCardPurchaseId: string | null;
   installmentsCount: number | null;
   firstDueDate: string | null;
+  tags?: TagSummary[];
   notes: string | null;
   createdBy: string | null;
   updatedBy: string | null;
@@ -199,6 +230,8 @@ export interface ListTransactionsParams {
   status?: TransactionQueryStatus;
   occurredFrom?: string;
   occurredTo?: string;
+  search?: string;
+  tagId?: string;
   limit?: number;
   offset?: number;
 }
@@ -214,6 +247,7 @@ export interface CreateIncomeExpenseTransactionInput {
   status?: TransactionStatus;
   exchangeRateToBase?: number;
   installmentsCount?: number;
+  tagIds?: string[];
 }
 
 export interface CreateTransferTransactionInput {
@@ -228,6 +262,7 @@ export interface CreateTransferTransactionInput {
   status?: TransactionStatus;
   exchangeRateToBase?: number;
   transferExchangeRateToBase?: number;
+  tagIds?: string[];
 }
 
 export type CreateTransactionInput =
@@ -273,6 +308,7 @@ export interface UpdateTransactionInput {
   transferAccountId?: string;
   transferAmount?: number;
   transferExchangeRateToBase?: number;
+  tagIds?: string[];
 }
 
 export interface DashboardSummary {
@@ -478,6 +514,31 @@ export interface PayCreditCardInput {
   exchangeRateToBase?: number;
   occurredAt?: string;
   notes?: string | null;
+}
+
+export interface InstallmentsProjectionCardItem {
+  accountId: string;
+  accountName: string;
+  currencyCode: CurrencyCode;
+  amount: string;
+  amountBase: string | null;
+  installmentsCount: number;
+}
+
+export interface InstallmentsProjectionMonth {
+  month: string;
+  totalBase: string;
+  installmentsCount: number;
+  hasUnconverted: boolean;
+  byCard: InstallmentsProjectionCardItem[];
+}
+
+export interface InstallmentsProjection {
+  baseCurrencyCode: CurrencyCode;
+  monthsCount: number;
+  totalCommittedBase: string;
+  hasUnconverted: boolean;
+  months: InstallmentsProjectionMonth[];
 }
 
 // =======================================================
@@ -918,4 +979,22 @@ export interface DashboardAlerts {
   evaluatedAt: string;
   cardDueAlerts: CardDueAlert[];
   budgetAlerts: BudgetAlert[];
+}
+
+export interface AvailableBalance {
+  baseCurrencyCode: CurrencyCode;
+  evaluatedAt: string;
+  monthEnd: string;
+  liquidBalanceBase: string;
+  liquidAccountCount: number;
+  unconvertedLiquidCount: number;
+  pendingCardStatementsThisMonthBase: string;
+  pendingStatementsThisMonthCount: number;
+  pendingCardStatementsAllBase: string;
+  pendingStatementsAllCount: number;
+  hasUnconvertedCards: boolean;
+  remainingRecurringExpensesBase: string;
+  remainingRecurringCount: number;
+  hasUnconvertedRecurring: boolean;
+  availableRealBase: string;
 }

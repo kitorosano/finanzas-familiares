@@ -19,6 +19,16 @@ const CURRENCY_SYMBOLS: Record<string, string> = {
   BRL: 'R$',
 };
 
+let privacyMasked = false;
+
+export function setPrivacyMasked(masked: boolean): void {
+  privacyMasked = masked;
+}
+
+export function isPrivacyMasked(): boolean {
+  return privacyMasked;
+}
+
 export function formatMoney(
   amount: string | number | null | undefined,
   currency: string = 'UYU',
@@ -36,6 +46,10 @@ export function formatMoney(
   const sign = num < 0 ? '-' : '';
   const locale = CURRENCY_LOCALES[code] ?? 'es-UY';
   const symbol = CURRENCY_SYMBOLS[code] ?? `${code} `;
+
+  if (privacyMasked) {
+    return `${symbol.trim()} ••••`;
+  }
 
   try {
     const formatted = new Intl.NumberFormat(locale, {

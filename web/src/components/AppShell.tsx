@@ -2,14 +2,20 @@ import { useState, type ComponentType, type ReactNode } from 'react';
 import {
   ArrowLeftRight,
   Download,
+  Eye,
+  EyeOff,
   Home,
   LogOut,
+  Monitor,
+  Moon,
   MoreHorizontal,
   Plus,
   RefreshCw,
+  Sun,
   Wallet,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { usePreferences } from '../context/PreferencesContext';
 import { useIosPullToRefresh } from '../hooks/useIosPullToRefresh';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { cn } from '../lib/format';
@@ -47,12 +53,23 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const { household, logout } = useAuth();
+  const { themeMode, cycleTheme, privacyMode, togglePrivacyMode } =
+    usePreferences();
   const { isStandalone, canPromptNative, isIosSafari, promptInstall } =
     usePwaInstall();
   const pull = useIosPullToRefresh({ onRefresh, refreshing });
   const [installModalOpen, setInstallModalOpen] = useState(false);
 
   const showInstallButton = !isStandalone && (canPromptNative || isIosSafari);
+
+  const ThemeIcon =
+    themeMode === 'light' ? Sun : themeMode === 'dark' ? Moon : Monitor;
+  const themeLabel =
+    themeMode === 'light'
+      ? 'Tema: Claro (cambiar)'
+      : themeMode === 'dark'
+        ? 'Tema: Oscuro (cambiar)'
+        : 'Tema: Sistema (cambiar)';
 
   const handleInstallClick = () => {
     if (canPromptNative) {
@@ -121,6 +138,34 @@ export function AppShell({
                 <Download className="h-4 w-4" />
               </button>
             )}
+            <button
+              type="button"
+              onClick={togglePrivacyMode}
+              aria-label={privacyMode ? 'Mostrar montos' : 'Ocultar montos'}
+              title={privacyMode ? 'Mostrar montos' : 'Ocultar montos'}
+              aria-pressed={privacyMode}
+              className={cn(
+                'inline-flex h-9 w-9 items-center justify-center rounded-lg transition-colors',
+                privacyMode
+                  ? 'bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-900/40 dark:text-blue-300 dark:hover:bg-blue-900/60'
+                  : 'text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white',
+              )}
+            >
+              {privacyMode ? (
+                <EyeOff className="h-4 w-4" />
+              ) : (
+                <Eye className="h-4 w-4" />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={cycleTheme}
+              aria-label={themeLabel}
+              title={themeLabel}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
+            >
+              <ThemeIcon className="h-4 w-4" />
+            </button>
             <button
               type="button"
               onClick={onRefresh}

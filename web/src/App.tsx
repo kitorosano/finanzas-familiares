@@ -3,11 +3,13 @@ import { Loader2 } from 'lucide-react';
 import { AppShell, type NavTab } from './components/AppShell';
 import { TransactionModal } from './components/TransactionModal';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { PreferencesProvider, usePreferences } from './context/PreferencesContext';
 import {
   api,
   type Account,
   type Category,
   type MoreSection,
+  type Tag,
   type Transaction,
 } from './lib/api';
 import { buildPath, parseRoute } from './lib/navigation';
@@ -19,6 +21,8 @@ import TransactionsPage from './pages/TransactionsPage';
 
 function AuthenticatedApp() {
   const { household } = useAuth();
+  const { privacyMode } = usePreferences();
+  void privacyMode;
   const [route, setRoute] = useState(() => parseRoute(window.location.pathname));
   const activeTab = route.tab;
   const moreSection = route.section;
@@ -52,18 +56,21 @@ function AuthenticatedApp() {
 
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
+  const [tags, setTags] = useState<Tag[]>([]);
 
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
   const loadMetadata = useCallback(async () => {
     try {
-      const [accList, catList] = await Promise.all([
+      const [accList, catList, tagList] = await Promise.all([
         api.listAccounts({ includeInactive: true }),
         api.listCategories({ includeInactive: true }),
+        api.listTags().catch(() => [] as Tag[]),
       ]);
       setAccounts(accList);
       setCategories(catList);
+      setTags(tagList);
     } catch {
       // Pages surface their own fetch errors cleanly
     }
@@ -120,6 +127,7 @@ function AuthenticatedApp() {
           onSectionChange={handleMoreSectionChange}
           accounts={accounts}
           categories={categories}
+          tags={tags}
           baseCurrencyCode={household?.baseCurrencyCode ?? 'UYU'}
           refreshKey={refreshKey}
           onChanged={triggerRefresh}
@@ -135,6 +143,14 @@ function AuthenticatedApp() {
         onSaved={triggerRefresh}
         accounts={accounts}
         categories={categories}
+        tags={tags}
+        onTagCreated={(tag) =>
+          setTags((prev) =>
+            [...prev.filter((t) => t.id !== tag.id), tag].sort((a, b) =>
+              a.name.localeCompare(b.name),
+            ),
+          )
+        }
         baseCurrencyCode={household?.baseCurrencyCode ?? 'UYU'}
         initialTransaction={editingTx}
       />
@@ -165,8 +181,10 @@ function AppGate() {
 
 export default function App() {
   return (
-    <AuthProvider>
-      <AppGate />
-    </AuthProvider>
+    <PreferencesProvider>
+      <AuthProvider>
+        <AppGate />
+      </AuthProvider>
+    </PreferencesProvider>
   );
 }

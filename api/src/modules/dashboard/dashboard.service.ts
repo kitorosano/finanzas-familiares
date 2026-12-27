@@ -5,6 +5,7 @@ import type { HouseholdScope } from '../authorization/authorization.types.js';
 import {
   queryBudgetAlerts,
   queryCardDueAlerts,
+  queryDashboardAvailableBalance,
   queryDashboardSummary,
   queryDashboardTrends,
   queryHouseholdAlertSettings,
@@ -12,6 +13,7 @@ import {
 import type {
   DashboardAlerts,
   DashboardAlertsQuery,
+  DashboardAvailableBalance,
   DashboardSummary,
   DashboardSummaryQuery,
   DashboardTrends,
@@ -242,5 +244,48 @@ export async function getDashboardAlerts(
           ? 'critical'
           : 'warning',
     })),
+  };
+}
+
+export async function getDashboardAvailableBalance(
+  scope: HouseholdScope,
+): Promise<DashboardAvailableBalance> {
+  const row = await queryDashboardAvailableBalance(scope.householdId);
+
+  if (!row) {
+    throw new AppError(
+      404,
+      ERROR_CODES.HOUSEHOLD_NOT_FOUND,
+      'Household not found',
+    );
+  }
+
+  const liquidCents = toCents(row.liquid_balance_base);
+  const pendingCardsThisMonthCents = toCents(
+    row.pending_card_statements_this_month_base,
+  );
+  const remainingRecurringCents = toCents(
+    row.remaining_recurring_expenses_base,
+  );
+  const availableRealCents =
+    liquidCents - pendingCardsThisMonthCents - remainingRecurringCents;
+
+  return {
+    baseCurrencyCode: row.base_currency_code,
+    evaluatedAt: new Date().toISOString(),
+    monthEnd: row.month_end,
+    liquidBalanceBase: row.liquid_balance_base,
+    liquidAccountCount: row.liquid_account_count,
+    unconvertedLiquidCount: row.unconverted_liquid_count,
+    pendingCardStatementsThisMonthBase:
+      row.pending_card_statements_this_month_base,
+    pendingStatementsThisMonthCount: row.pending_statements_this_month_count,
+    pendingCardStatementsAllBase: row.pending_card_statements_all_base,
+    pendingStatementsAllCount: row.pending_statements_all_count,
+    hasUnconvertedCards: row.has_unconverted_cards,
+    remainingRecurringExpensesBase: row.remaining_recurring_expenses_base,
+    remainingRecurringCount: row.remaining_recurring_count,
+    hasUnconvertedRecurring: row.has_unconverted_recurring,
+    availableRealBase: fromCents(availableRealCents),
   };
 }

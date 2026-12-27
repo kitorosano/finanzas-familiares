@@ -7,7 +7,7 @@ import {
   Repeat,
   Settings,
   ShieldCheck,
-  Tag,
+  Tag as TagIcon,
   Target,
 } from 'lucide-react';
 import { AuditSection } from '../components/audit/AuditSection';
@@ -24,6 +24,7 @@ import type {
   Category,
   CurrencyCode,
   MoreSection,
+  Tag,
 } from '../types/models';
 
 export interface MorePageProps {
@@ -31,6 +32,7 @@ export interface MorePageProps {
   onSectionChange: (section: MoreSection | null) => void;
   accounts: Account[];
   categories: Category[];
+  tags: Tag[];
   baseCurrencyCode: CurrencyCode;
   refreshKey: number;
   onChanged: () => void;
@@ -80,8 +82,8 @@ const HUB_ITEMS: HubItem[] = [
   {
     id: 'categories',
     title: 'Categorías',
-    subtitle: 'Ingresos y gastos',
-    icon: Tag,
+    subtitle: 'Ingresos, gastos y etiquetas',
+    icon: TagIcon,
     badgeClass:
       'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400',
   },
@@ -116,6 +118,7 @@ export default function MorePage({
   onSectionChange,
   accounts,
   categories,
+  tags,
   baseCurrencyCode,
   refreshKey,
   onChanged,
@@ -158,7 +161,7 @@ export default function MorePage({
   }
 
   const currentMeta = HUB_ITEMS.find((i) => i.id === section);
-  const CurrentIcon = currentMeta?.icon ?? Tag;
+  const CurrentIcon = currentMeta?.icon ?? TagIcon;
 
   return (
     <div className="space-y-4">
@@ -220,7 +223,11 @@ export default function MorePage({
         />
       )}
       {section === 'categories' && (
-        <CategoriesSection refreshKey={refreshKey} onChanged={onChanged} />
+        <CategoriesSection
+          tags={tags}
+          refreshKey={refreshKey}
+          onChanged={onChanged}
+        />
       )}
       {section === 'rates' && (
         <ExchangeRatesSection refreshKey={refreshKey} onChanged={onChanged} />

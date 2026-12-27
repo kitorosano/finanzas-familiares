@@ -6,6 +6,7 @@ import {
   Clock,
   Pencil,
 } from 'lucide-react';
+import { TAG_COLOR_BADGE_VARIANT } from '../../lib/constants';
 import { cn, formatDate, formatMoney } from '../../lib/format';
 import type { Transaction } from '../../types/models';
 import { Badge } from '../ui/Badge';
@@ -15,12 +16,14 @@ export interface TransactionRowProps {
   transaction: Transaction;
   onEdit: (tx: Transaction) => void;
   onVoid: (tx: Transaction) => void;
+  onTagClick?: (tagId: string) => void;
 }
 
 export function TransactionRow({
   transaction: tx,
   onEdit,
   onVoid,
+  onTagClick,
 }: TransactionRowProps) {
   const isVoid = tx.status === 'void';
   const isPending = tx.status === 'pending';
@@ -102,6 +105,24 @@ export function TransactionRow({
           <span>·</span>
           <span className="shrink-0">{formatDate(tx.occurredAt)}</span>
         </div>
+
+        {tx.tags && tx.tags.length > 0 && (
+          <div className="mt-1 flex flex-wrap items-center gap-1">
+            {tx.tags.map((tag) => (
+              <button
+                key={tag.id}
+                type="button"
+                onClick={() => onTagClick?.(tag.id)}
+                title={`Filtrar por #${tag.name}`}
+                className="rounded-full transition-opacity hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              >
+                <Badge variant={TAG_COLOR_BADGE_VARIANT[tag.color]}>
+                  #{tag.name}
+                </Badge>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">

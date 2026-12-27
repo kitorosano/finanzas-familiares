@@ -8,6 +8,7 @@ import type { TransactionRow } from '../transactions/transaction.types.js';
 import type {
   AllocationSummaryRow,
   CreatedTransactionIdRow,
+  CreditCardInstallmentsProjectionDbRow,
   CreditCardPaymentAllocation,
   CreditCardPositionRow,
   CreditCardRow,
@@ -351,6 +352,151 @@ const CREDIT_CARD_QUERIES = {
 
     ORDER BY p.created_at, p.id
   `,
+  installmentsProjection: `
+    WITH household_context AS (
+      SELECT
+        h.id AS household_id,
+        h.base_currency_code,
+        h.time_zone,
+        date_trunc('month', (NOW() AT TIME ZONE h.time_zone)::date)::date
+          AS first_month_start
+      FROM households h
+      WHERE h.id = $1
+    ),
+    months_series AS (
+      SELECT
+        gs::date AS month_start,
+        to_char(gs::date, 'YYYY-MM') AS month_key
+      FROM household_context hc
+      CROSS JOIN LATERAL generate_series(
+        hc.first_month_start,
+        hc.first_month_start + make_interval(months => ($2::int - 1)),
+        INTERVAL '1 month'
+      ) AS gs
+    ),
+    range_bounds AS (
+      SELECT
+        hc.first_month_start,
+        (hc.first_month_start + make_interval(months => $2::int))::date
+          AS range_end
+      FROM household_context hc
+    ),
+    installment_rows AS (
+      SELECT
+        to_char(date_trunc('month', cci.due_date)::date, 'YYYY-MM')
+          AS month_key,
+        a.id::text AS account_id,
+        a.name AS account_name,
+        a.currency_code,
+        cci.amount,
+        CASE
+          WHEN ab.conversion_status = 'base_currency'
+            THEN cci.amount
+          WHEN ab.exchange_rate_to_base IS NOT NULL
+            THEN cci.amount * ab.exchange_rate_to_base
+          ELSE NULL
+        END AS amount_base
+      FROM credit_card_installments cci
+      JOIN credit_card_purchases ccp
+        ON ccp.id = cci.purchase_id
+       AND ccp.household_id = cci.household_id
+      JOIN transactions t
+        ON t.id = ccp.transaction_id
+       AND t.household_id = ccp.household_id
+      JOIN accounts a
+        ON a.id = t.account_id
+       AND a.household_id = t.household_id
+      JOIN account_balances ab
+        ON ab.account_id = a.id
+       AND ab.household_id = a.household_id
+      LEFT JOIN credit_card_statement_balances csb
+        ON csb.statement_id = cci.statement_id
+       AND csb.household_id = cci.household_id
+      CROSS JOIN range_bounds rb
+      WHERE cci.household_id = $1
+        AND t.status = 'posted'
+        AND (csb.payment_status IS NULL OR csb.payment_status <> 'paid')
+        AND cci.due_date >= rb.first_month_start
+        AND cci.due_date < rb.range_end
+    ),
+    by_month_card AS (
+      SELECT
+        ir.month_key,
+        ir.account_id,
+        ir.account_name,
+        ir.currency_code,
+        ROUND(SUM(ir.amount), 2) AS amount_rounded,
+        CASE
+          WHEN COUNT(*) FILTER (WHERE ir.amount_base IS NULL) > 0 THEN NULL
+          ELSE ROUND(SUM(ir.amount_base), 2)
+        END AS amount_base_rounded,
+        (COUNT(*) FILTER (WHERE ir.amount_base IS NULL) > 0) AS has_unconverted,
+        COUNT(*)::int AS installments_count
+      FROM installment_rows ir
+      GROUP BY ir.month_key, ir.account_id, ir.account_name, ir.currency_code
+    ),
+    months_aggregated AS (
+      SELECT
+        ms.month_start,
+        ms.month_key AS month,
+        ROUND(COALESCE(SUM(bmc.amount_base_rounded), 0), 2)
+          AS total_base_rounded,
+        COALESCE(SUM(bmc.installments_count), 0)::int AS installments_count,
+        COALESCE(BOOL_OR(bmc.has_unconverted), FALSE) AS has_unconverted,
+        COALESCE(
+          json_agg(
+            json_build_object(
+              'accountId', bmc.account_id,
+              'accountName', bmc.account_name,
+              'currencyCode', bmc.currency_code,
+              'amount', bmc.amount_rounded::text,
+              'amountBase', CASE
+                WHEN bmc.amount_base_rounded IS NOT NULL
+                  THEN bmc.amount_base_rounded::text
+                ELSE NULL
+              END,
+              'installmentsCount', bmc.installments_count
+            )
+            ORDER BY bmc.account_name ASC, bmc.account_id ASC
+          ) FILTER (WHERE bmc.account_id IS NOT NULL),
+          '[]'::json
+        ) AS by_card
+      FROM months_series ms
+      LEFT JOIN by_month_card bmc
+        ON bmc.month_key = ms.month_key
+      GROUP BY ms.month_start, ms.month_key
+    )
+    SELECT
+      hc.base_currency_code AS "baseCurrencyCode",
+      ROUND(
+        COALESCE(
+          (SELECT SUM(ma.total_base_rounded) FROM months_aggregated ma),
+          0
+        ),
+        2
+      )::text AS "totalCommittedBase",
+      COALESCE(
+        (SELECT BOOL_OR(ma.has_unconverted) FROM months_aggregated ma),
+        FALSE
+      ) AS "hasUnconverted",
+      COALESCE(
+        (
+          SELECT json_agg(
+            json_build_object(
+              'month', ma.month,
+              'totalBase', ma.total_base_rounded::text,
+              'installmentsCount', ma.installments_count,
+              'hasUnconverted', ma.has_unconverted,
+              'byCard', ma.by_card
+            )
+            ORDER BY ma.month_start ASC
+          )
+          FROM months_aggregated ma
+        ),
+        '[]'::json
+      ) AS months
+    FROM household_context hc
+  `,
 } as const;
 
 export async function lockCardAccount(
@@ -562,4 +708,16 @@ export async function listStatementPayments(
   );
 
   return result.rows;
+}
+
+export async function queryInstallmentsProjection(
+  householdId: string,
+  monthsCount: number,
+): Promise<CreditCardInstallmentsProjectionDbRow | undefined> {
+  const result = await db.query<CreditCardInstallmentsProjectionDbRow>(
+    CREDIT_CARD_QUERIES.installmentsProjection,
+    [householdId, monthsCount],
+  );
+
+  return result.rows[0];
 }

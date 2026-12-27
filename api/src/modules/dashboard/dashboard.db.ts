@@ -3,6 +3,7 @@ import { db } from '../../db/pool.js';
 import type {
   BudgetAlertDbRow,
   CardDueAlertDbRow,
+  DashboardAvailableBalanceDbRow,
   DashboardSummaryDbRow,
   DashboardTrendsDbRow,
   HouseholdAlertSettingsDbRow,
@@ -695,4 +696,154 @@ export async function queryBudgetAlerts(
   ]);
 
   return result.rows;
+}
+
+const DASHBOARD_AVAILABLE_BALANCE_SQL = `
+WITH household_context AS (
+  SELECT
+    h.id AS household_id,
+    h.base_currency_code,
+    h.time_zone
+  FROM households h
+  WHERE h.id = $1
+),
+date_context AS (
+  SELECT
+    (NOW() AT TIME ZONE hc.time_zone)::date AS today,
+    (
+      date_trunc('month', (NOW() AT TIME ZONE hc.time_zone)::date)
+      + INTERVAL '1 month - 1 day'
+    )::date AS month_end
+  FROM household_context hc
+),
+liquid_accounts AS (
+  SELECT
+    COALESCE(
+      SUM(ab.balance_base) FILTER (WHERE ab.balance_base IS NOT NULL),
+      0
+    ) AS liquid_balance_base,
+    COUNT(ab.account_id)::int AS liquid_account_count,
+    COUNT(ab.account_id) FILTER (
+      WHERE ab.balance <> 0 AND ab.balance_base IS NULL
+    )::int AS unconverted_liquid_count
+  FROM account_balances ab
+  WHERE ab.household_id = $1
+    AND ab.is_active = TRUE
+    AND ab.include_in_net_worth = TRUE
+    AND ab.account_type IN ('cash', 'bank', 'digital_wallet')
+),
+pending_card_statements AS (
+  SELECT
+    csb.statement_id,
+    csb.due_date,
+    CASE
+      WHEN ab.conversion_status = 'base_currency'
+        THEN csb.outstanding_amount
+      WHEN ab.exchange_rate_to_base IS NOT NULL
+        THEN csb.outstanding_amount * ab.exchange_rate_to_base
+      ELSE NULL
+    END AS outstanding_amount_base
+  FROM credit_card_statement_balances csb
+  JOIN account_balances ab
+    ON ab.account_id = csb.account_id
+   AND ab.household_id = csb.household_id
+  WHERE csb.household_id = $1
+    AND ab.is_active = TRUE
+    AND csb.payment_status IN ('pending', 'partially_paid')
+    AND csb.outstanding_amount > 0
+),
+card_statements_summary AS (
+  SELECT
+    COALESCE(
+      SUM(pcs.outstanding_amount_base) FILTER (
+        WHERE pcs.due_date <= dc.month_end
+          AND pcs.outstanding_amount_base IS NOT NULL
+      ),
+      0
+    ) AS pending_card_statements_this_month_base,
+    COUNT(pcs.statement_id) FILTER (
+      WHERE pcs.due_date <= dc.month_end
+    )::int AS pending_statements_this_month_count,
+    COALESCE(
+      SUM(pcs.outstanding_amount_base) FILTER (
+        WHERE pcs.outstanding_amount_base IS NOT NULL
+      ),
+      0
+    ) AS pending_card_statements_all_base,
+    COUNT(pcs.statement_id)::int AS pending_statements_all_count,
+    (
+      COUNT(pcs.statement_id) FILTER (
+        WHERE pcs.outstanding_amount_base IS NULL
+      ) > 0
+    ) AS has_unconverted_cards
+  FROM pending_card_statements pcs
+  CROSS JOIN date_context dc
+),
+remaining_recurring AS (
+  SELECT
+    rt.id,
+    CASE
+      WHEN ab.conversion_status = 'base_currency'
+        THEN rt.amount
+      WHEN ab.exchange_rate_to_base IS NOT NULL
+        THEN rt.amount * ab.exchange_rate_to_base
+      ELSE NULL
+    END AS amount_base
+  FROM recurring_transactions rt
+  JOIN account_balances ab
+    ON ab.account_id = rt.account_id
+   AND ab.household_id = rt.household_id
+  CROSS JOIN date_context dc
+  WHERE rt.household_id = $1
+    AND rt.is_active = TRUE
+    AND rt.transaction_type = 'expense'
+    AND rt.next_occurrence >= dc.today
+    AND rt.next_occurrence <= dc.month_end
+    AND (rt.end_date IS NULL OR rt.next_occurrence <= rt.end_date)
+),
+recurring_summary AS (
+  SELECT
+    COALESCE(
+      SUM(rr.amount_base) FILTER (WHERE rr.amount_base IS NOT NULL),
+      0
+    ) AS remaining_recurring_expenses_base,
+    COUNT(rr.id)::int AS remaining_recurring_count,
+    (
+      COUNT(rr.id) FILTER (WHERE rr.amount_base IS NULL) > 0
+    ) AS has_unconverted_recurring
+  FROM remaining_recurring rr
+)
+SELECT
+  hc.base_currency_code,
+  to_char(dc.month_end, 'YYYY-MM-DD') AS month_end,
+  ROUND(la.liquid_balance_base, 2)::text AS liquid_balance_base,
+  la.liquid_account_count,
+  la.unconverted_liquid_count,
+  ROUND(css.pending_card_statements_this_month_base, 2)::text
+    AS pending_card_statements_this_month_base,
+  css.pending_statements_this_month_count,
+  ROUND(css.pending_card_statements_all_base, 2)::text
+    AS pending_card_statements_all_base,
+  css.pending_statements_all_count,
+  css.has_unconverted_cards,
+  ROUND(rs.remaining_recurring_expenses_base, 2)::text
+    AS remaining_recurring_expenses_base,
+  rs.remaining_recurring_count,
+  rs.has_unconverted_recurring
+FROM household_context hc
+CROSS JOIN date_context dc
+CROSS JOIN liquid_accounts la
+CROSS JOIN card_statements_summary css
+CROSS JOIN recurring_summary rs;
+`;
+
+export async function queryDashboardAvailableBalance(
+  householdId: string,
+): Promise<DashboardAvailableBalanceDbRow | null> {
+  const result = await db.query<DashboardAvailableBalanceDbRow>(
+    DASHBOARD_AVAILABLE_BALANCE_SQL,
+    [householdId],
+  );
+
+  return result.rows[0] ?? null;
 }

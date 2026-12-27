@@ -1,12 +1,13 @@
 import type { FormEvent } from 'react';
 import { Check, RotateCcw } from 'lucide-react';
-import type { Account, Category } from '../../types/models';
+import type { Account, Category, Tag } from '../../types/models';
 import { DrawerModal } from '../DrawerModal';
 import { FormField, inputClass, ToggleRow } from '../ui/FormFields';
 
 export interface AdvancedFilters {
   accountId: string;
   categoryId: string;
+  tagId: string;
   occurredFrom: string;
   occurredTo: string;
   includeVoid: boolean;
@@ -15,6 +16,7 @@ export interface AdvancedFilters {
 export const EMPTY_FILTERS: AdvancedFilters = {
   accountId: '',
   categoryId: '',
+  tagId: '',
   occurredFrom: '',
   occurredTo: '',
   includeVoid: false,
@@ -25,6 +27,7 @@ export interface TransactionFiltersDrawerProps {
   draft: AdvancedFilters;
   accounts: Account[];
   categories: Category[];
+  tags: Tag[];
   onChange: (next: AdvancedFilters) => void;
   onApply: (event: FormEvent<HTMLFormElement>) => void;
   onReset: () => void;
@@ -36,6 +39,7 @@ export function TransactionFiltersDrawer({
   draft,
   accounts,
   categories,
+  tags,
   onChange,
   onApply,
   onReset,
@@ -73,6 +77,22 @@ export function TransactionFiltersDrawer({
               <option key={cat.id} value={cat.id}>
                 {cat.name} (
                 {cat.categoryType === 'expense' ? 'Gasto' : 'Ingreso'})
+              </option>
+            ))}
+          </select>
+        </FormField>
+
+        <FormField htmlFor="tx-filter-tag" label="Etiqueta">
+          <select
+            id="tx-filter-tag"
+            value={draft.tagId}
+            onChange={(e) => onChange({ ...draft, tagId: e.target.value })}
+            className={inputClass}
+          >
+            <option value="">Todas las etiquetas</option>
+            {tags.map((tag) => (
+              <option key={tag.id} value={tag.id}>
+                #{tag.name}
               </option>
             ))}
           </select>

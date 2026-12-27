@@ -18,6 +18,7 @@ import { dashboardRoutes } from './modules/dashboard/dashboard.routes.js';
 import { householdRoutes } from './modules/households/household.routes.js';
 import { recurringTransactionRoutes } from './modules/recurring-transactions/recurring-transaction.routes.js';
 import { savingsGoalRoutes } from './modules/savings-goals/savings-goal.routes.js';
+import { tagRoutes } from './modules/tags/tag.routes.js';
 import { transactionRoutes } from './modules/transactions/transaction.routes.js';
 import { exchangeRateRoutes } from './modules/exchange-rates/exchange-rate.routes.js';
 
@@ -96,6 +97,10 @@ export function buildApp(): FastifyInstance {
 
   app.register(categoryRoutes, {
     prefix: '/categories',
+  });
+
+  app.register(tagRoutes, {
+    prefix: '/tags',
   });
 
   app.register(budgetRoutes, {

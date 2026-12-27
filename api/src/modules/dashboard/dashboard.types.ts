@@ -267,3 +267,37 @@ export interface BudgetAlertDbRow {
   spent_amount_base: string;
   execution_percentage: number;
 }
+
+export interface DashboardAvailableBalance {
+  baseCurrencyCode: string;
+  evaluatedAt: string;
+  monthEnd: string;
+  liquidBalanceBase: string;
+  liquidAccountCount: number;
+  unconvertedLiquidCount: number;
+  pendingCardStatementsThisMonthBase: string;
+  pendingStatementsThisMonthCount: number;
+  pendingCardStatementsAllBase: string;
+  pendingStatementsAllCount: number;
+  hasUnconvertedCards: boolean;
+  remainingRecurringExpensesBase: string;
+  remainingRecurringCount: number;
+  hasUnconvertedRecurring: boolean;
+  availableRealBase: string;
+}
+
+export interface DashboardAvailableBalanceDbRow {
+  base_currency_code: string;
+  month_end: string;
+  liquid_balance_base: string;
+  liquid_account_count: number;
+  unconverted_liquid_count: number;
+  pending_card_statements_this_month_base: string;
+  pending_statements_this_month_count: number;
+  pending_card_statements_all_base: string;
+  pending_statements_all_count: number;
+  has_unconverted_cards: boolean;
+  remaining_recurring_expenses_base: string;
+  remaining_recurring_count: number;
+  has_unconverted_recurring: boolean;
+}
