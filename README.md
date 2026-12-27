@@ -120,7 +120,7 @@ El proyecto busca centralizar la información financiera del hogar en una única
 
 ### Infraestructura y calidad
 
-- Migraciones SQL versionadas (`scripts/apply-migrations.sh`, 24/24 aplicadas).
+- Migraciones SQL versionadas (`scripts/apply-migrations.sh`, 25/25 aplicadas).
 - Scripts operativos de backup/restauración (`scripts/backup-db.sh`, `scripts/restore-db.sh`) y limpieza transaccional de movimientos de prueba con backup previo (`scripts/reset-transactions.sh`).
 - Health check y readiness check.
 - Validación de schemas en rutas.
@@ -134,11 +134,11 @@ PWA mobile-first en `web/` (React 19, Vite, TypeScript, Tailwind CSS, Flowbite, 
 
 - Inicio de sesión con renovación automática de sesión por cookie `HttpOnly` (`SameSite=Strict`, `Secure`, `Path=/`).
 - Navegación sincronizada con la URL (`/`, `/movimientos`, `/cuentas`, `/mas/*`) que conserva la pantalla al recargar, y pull-to-refresh nativo en Android/iOS Safari + gesto propio en iOS PWA instalada (`standalone`).
-- Dashboard mensual en **Inicio** con banner de alertas, patrimonio neto, flujo de caja, **simulador de Disponible real** (saldo líquido menos tarjetas por pagar del mes/totales y recurrentes restantes, con simulación de gastos en vivo), **gráfica donut de gastos por categoría**, **comparativa ingresos vs gastos y composición de patrimonio**, ejecución de presupuestos, objetivos activos, próximos vencimientos de tarjetas y **evolución histórica (`6 meses` / `1 año`)** (ingresos/gastos/ahorro, patrimonio neto y comparativa por categoría mes actual vs anterior).
+- Dashboard mensual en **Inicio** con banner de alertas, patrimonio neto, flujo de caja, **gráfica donut de gastos por categoría**, **comparativa ingresos vs gastos y composición de patrimonio**, ejecución de presupuestos, objetivos activos, próximos vencimientos de tarjetas y **evolución histórica (`6 meses` / `1 año`)** (ingresos/gastos/ahorro, patrimonio neto y comparativa por categoría mes actual vs anterior).
 - Movimientos: alta/edición/anulación (`void`), **búsqueda libre en tiempo real**, **etiquetas libres** (asignación, alta rápida y filtro por etiqueta), filtros por tipo/cuenta/categoría/fechas, ordenamiento por día y registro (`created_at`) y paginación progresiva.
-- Cuentas: listado, creación, edición, activación/desactivación y configuración de tarjetas de crédito.
-- Hub **Más** con tarjetas de crédito (estados, cuotas, **proyección gráfica de cuotas futuras a `6 meses` / `1 año` con desglose por tarjeta**, pagos/anticipos y edición directa de límite/cierre/vencimiento), presupuestos (CRUD y progreso), objetivos de ahorro (CRUD, aportes y anulación), transacciones recurrentes (CRUD, pausa/reanudación, ejecución manual e historial), categorías y **etiquetas**, cotizaciones históricas, **configuración del hogar y miembros** (datos del hogar, moneda base, zona horaria, umbrales de alertas por WhatsApp, apariencia/privacidad y cambio de contraseña) y auditoría paginada por cursor.
-- **Modo privacidad** (oculta montos y ejes de gráficas con un toque desde la barra superior o configuración) y **selector manual de tema** (`Claro` / `Oscuro` / `Sistema`) persistido localmente sin parpadeo inicial (anti-FOUC).
+- Cuentas: grilla compacta de 2 columnas en mobile con ordenamiento inteligente (compartidas primero → tipo → moneda → patrimonio), toque directo para editar (incluyendo titular y activar/desactivar) y configuración de tarjetas de crédito.
+- Hub **Más** con **simulador de Disponible real** (`/mas/disponible`), tarjetas de crédito (estados, cuotas, **proyección gráfica de cuotas futuras a `6 meses` / `1 año` con desglose por tarjeta**, pagos/anticipos y edición directa de límite/cierre/vencimiento), presupuestos (CRUD y progreso), objetivos de ahorro (CRUD, aportes y anulación), transacciones recurrentes (CRUD, pausa/reanudación, ejecución manual e historial), categorías (todas editables/borrables si no tienen uso) y **etiquetas**, cotizaciones históricas, **configuración del hogar y miembros** (datos del hogar, moneda base, zona horaria, umbrales de alertas por WhatsApp, apariencia/privacidad y cambio de contraseña) y auditoría paginada por cursor.
+- Barra superior limpia con **modo privacidad** (oculta montos y ejes de gráficas con un toque) y cerrar sesión; **selector manual de tema** (`Claro` / `Oscuro` / `Sistema`) en `Más → Hogar` sin parpadeo inicial (anti-FOUC) y botón de actualización en `Más`.
 - Instalable como **PWA** (Android Chrome, iOS Safari y Desktop) con Service Worker (`vite-plugin-pwa`, política `NetworkOnly` para `/api/*`), íconos PNG + maskable y prompt de instalación discreto en la barra superior.
 
 ## Identidad visual

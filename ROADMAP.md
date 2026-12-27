@@ -10,7 +10,7 @@ El backend ya cuenta con los módulos principales para gestionar las finanzas de
 
 - [x] Revisión integral de seguridad, autenticación, autorización y aislamiento por hogar.
 - [x] Revisión de consistencia financiera y concurrencia.
-- [x] Revisión de migraciones y procedimiento de despliegue (`scripts/apply-migrations.sh`, 24/24 aplicadas).
+- [x] Revisión de migraciones y procedimiento de despliegue (`scripts/apply-migrations.sh`, 25/25 aplicadas).
 - [x] Verificación final de `npm run typecheck` y `npm run build`.
 - [x] Documentación de endpoints, payloads y errores ([docs/api-v1.md](./docs/api-v1.md) y [docs/backend-v1-scope.md](./docs/backend-v1-scope.md)).
 - [x] Preparación de versión v1 y despliegue estable (`v1.0.0`).
@@ -149,10 +149,10 @@ La **Fase 1 (MVP)** y la **Fase 2 (módulos avanzados + gráficas)** están desp
 Funcionalidades previstas:
 
 - [x] Autenticación de usuarios (ambos miembros con contraseña configurada).
-- [x] Dashboard financiero con gráficas (gastos por categoría, flujo ingresos vs gastos, composición de patrimonio, **simulador de Disponible real**, ejecución de presupuestos, objetivos activos y próximos vencimientos).
-- [x] Gestión de cuentas.
+- [x] Dashboard financiero con gráficas (gastos por categoría, flujo ingresos vs gastos, composición de patrimonio, ejecución de presupuestos, objetivos activos y próximos vencimientos).
+- [x] Gestión de cuentas (grilla 2 columnas clickeable, titular editable y ordenamiento inteligente).
 - [x] Registro y consulta de transacciones con **búsqueda de texto libre** y **etiquetas libres** (asignación múltiple y filtrado).
-- [x] Administración de categorías y **etiquetas** (`Más → Categorías`).
+- [x] Administración de categorías (propias del hogar, editables y borrables sin uso) y **etiquetas** (`Más → Categorías`).
 - [x] Gestión de tarjetas y estados de cuenta (cuotas, **proyección futura de cuotas a 6/12 meses por tarjeta**, pagos, anticipos y edición directa de límite/cierre/vencimiento).
 - [x] Presupuestos (CRUD y seguimiento por categoría/período).
 - [x] Objetivos de ahorro (CRUD, aportes y anulación).
