@@ -58,9 +58,16 @@ function formatShortMonth(ym: string, showYear = false): string {
   if (!parsed) return ym;
   const label = SHORT_MONTHS[parsed.month - 1] ?? ym;
   if (showYear) {
-    return `${label} '${String(parsed.year).slice(-2)}`;
+    return `${label} ${parsed.year}`;
   }
   return label;
+}
+
+function formatMonthYear(ym: string): string {
+  const parsed = parseYearMonth(ym);
+  if (!parsed) return ym;
+  const label = SHORT_MONTHS[parsed.month - 1] ?? ym;
+  return `${label} ${parsed.year}`;
 }
 
 function formatFullMonth(ym: string): string {
@@ -160,10 +167,6 @@ function CashFlowEvolutionCard({
       const incomeY = toY(Math.max(0, p.incomeNum));
       const expenseY = toY(Math.max(0, p.expensesNum));
       const savingsY = toY(p.savingsNum);
-      const prevYear = idx > 0 ? parseYearMonth(parsed[idx - 1].month)?.year : null;
-      const curParsed = parseYearMonth(p.month);
-      const showYear =
-        idx === 0 || (curParsed !== null && prevYear !== null && curParsed.year !== prevYear);
 
       return {
         idx,
@@ -178,7 +181,7 @@ function CashFlowEvolutionCard({
         expenseY,
         expenseH: Math.max(0, zeroY - expenseY),
         savingsY,
-        label: formatShortMonth(p.month, showYear && parsed.length <= 8),
+        label: formatShortMonth(p.month, false),
       };
     });
 
@@ -222,20 +225,25 @@ function CashFlowEvolutionCard({
         <div className="space-y-3 p-4 sm:p-5">
           {/* Interactive top readout */}
           <div className="rounded-xl border border-gray-100 bg-gray-50/80 px-3 py-2.5 dark:border-gray-700/70 dark:bg-gray-900/40">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+            <div className="flex h-6 items-center justify-between gap-2">
+              <span className="truncate text-xs font-semibold text-gray-800 dark:text-gray-200">
                 {formatFullMonth(active.month)}
               </span>
-              {active.savingsRate !== null && (
+              {active.savingsRate !== null ? (
                 <span
                   className={cn(
-                    'rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums',
+                    'shrink-0 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums',
                     active.savingsRate >= 0
                       ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-300'
                       : 'bg-rose-50 text-rose-700 dark:bg-rose-900/30 dark:text-rose-300',
                   )}
                 >
-                  Tasa de ahorro {formatPercent(active.savingsRate, 1)}
+                  {active.savingsRate >= 0 ? 'Ahorro ' : 'Déficit '}
+                  {formatPercent(Math.abs(active.savingsRate), 1)}
+                </span>
+              ) : (
+                <span className="shrink-0 whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-[11px] font-medium text-gray-500 dark:bg-gray-700/70 dark:text-gray-400">
+                  Sin ingresos
                 </span>
               )}
             </div>
@@ -582,8 +590,8 @@ function NetWorthHistoryCard({
         <div className="space-y-3 p-4 sm:p-5">
           {/* Interactive readout */}
           <div className="rounded-xl border border-gray-100 bg-gray-50/80 px-3 py-2.5 dark:border-gray-700/70 dark:bg-gray-900/40">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-gray-800 dark:text-gray-200">
+            <div className="flex h-5 items-center justify-between gap-2">
+              <span className="truncate text-xs font-semibold text-gray-800 dark:text-gray-200">
                 {formatFullMonth(active.month)}
               </span>
               {active.conversionStatus === 'partial' && (
@@ -782,8 +790,8 @@ function CategoryComparisonCard({
   );
 
   const visible = showAll ? items : items.slice(0, 7);
-  const currentLabel = formatShortMonth(comparison.currentMonth, true);
-  const previousLabel = formatShortMonth(comparison.previousMonth, true);
+  const currentLabel = formatMonthYear(comparison.currentMonth);
+  const previousLabel = formatMonthYear(comparison.previousMonth);
 
   return (
     <Card>
@@ -791,16 +799,15 @@ function CategoryComparisonCard({
         icon={ArrowLeftRight}
         iconClassName="h-4 w-4 text-violet-600 dark:text-violet-400"
         title="Comparativa por categoría"
-        count={items.length > 0 ? items.length : undefined}
         action={
-          <div className="flex items-center gap-2.5 text-[11px] text-gray-500 dark:text-gray-400">
+          <div className="flex shrink-0 items-center gap-2.5 whitespace-nowrap text-[11px] text-gray-500 dark:text-gray-400">
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2 w-2 rounded-full bg-gray-300 dark:bg-gray-500" />
+              <span>{previousLabel}</span>
+            </span>
             <span className="inline-flex items-center gap-1">
               <span className="h-2 w-2 rounded-full bg-blue-600 dark:bg-blue-400" />
               <span>{currentLabel}</span>
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <span className="h-2 w-2 rounded-full bg-gray-300 dark:bg-gray-600" />
-              <span>{previousLabel}</span>
             </span>
           </div>
         }
@@ -863,18 +870,6 @@ function CategoryComparisonCard({
 
                 <div className="space-y-1.5">
                   <div className="flex items-center gap-2.5">
-                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700/80">
-                      <div
-                        className="h-full rounded-full bg-blue-600 transition-all duration-300 dark:bg-blue-400"
-                        style={{ width: `${Math.min(currentPct, 100)}%` }}
-                      />
-                    </div>
-                    <span className="w-24 shrink-0 text-right text-xs font-semibold text-gray-900 tabular-nums dark:text-white">
-                      {formatMoney(item.currentAmount, baseCurrency)}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-2.5">
                     <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700/80">
                       <div
                         className="h-full rounded-full bg-gray-300 transition-all duration-300 dark:bg-gray-500"
@@ -883,6 +878,18 @@ function CategoryComparisonCard({
                     </div>
                     <span className="w-24 shrink-0 text-right text-[11px] text-gray-500 tabular-nums dark:text-gray-400">
                       {formatMoney(item.previousAmount, baseCurrency)}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2.5">
+                    <div className="h-2 flex-1 overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700/80">
+                      <div
+                        className="h-full rounded-full bg-blue-600 transition-all duration-300 dark:bg-blue-400"
+                        style={{ width: `${Math.min(currentPct, 100)}%` }}
+                      />
+                    </div>
+                    <span className="w-24 shrink-0 text-right text-xs font-semibold text-gray-900 tabular-nums dark:text-white">
+                      {formatMoney(item.currentAmount, baseCurrency)}
                     </span>
                   </div>
                 </div>
@@ -956,7 +963,7 @@ export function HistoricalTrendsSection({
                     : 'text-gray-600 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white',
                 )}
               >
-                {option}m
+                {option === 6 ? '6 meses' : '1 año'}
               </button>
             );
           })}
