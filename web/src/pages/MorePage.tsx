@@ -1,64 +1,221 @@
-import { useState } from 'react';
-import { Coins, Tag } from 'lucide-react';
+import type { ComponentType } from 'react';
+import {
+  ArrowLeft,
+  Coins,
+  CreditCard,
+  PiggyBank,
+  Repeat,
+  ShieldCheck,
+  Tag,
+  Target,
+} from 'lucide-react';
+import { AuditSection } from '../components/audit/AuditSection';
+import { BudgetsSection } from '../components/budgets/BudgetsSection';
 import { CategoriesSection } from '../components/categories/CategoriesSection';
+import { CreditCardsSection } from '../components/credit-cards/CreditCardsSection';
 import { ExchangeRatesSection } from '../components/rates/ExchangeRatesSection';
+import { RecurringSection } from '../components/recurring/RecurringSection';
+import { SavingsGoalsSection } from '../components/savings-goals/SavingsGoalsSection';
 import { cn } from '../lib/format';
+import type {
+  Account,
+  Category,
+  CurrencyCode,
+  MoreSection,
+} from '../types/models';
 
 export interface MorePageProps {
+  section: MoreSection | null;
+  onSectionChange: (section: MoreSection | null) => void;
+  accounts: Account[];
+  categories: Category[];
+  baseCurrencyCode: CurrencyCode;
   refreshKey: number;
   onChanged: () => void;
 }
 
-type MoreTab = 'categories' | 'rates';
+interface HubItem {
+  id: MoreSection;
+  title: string;
+  subtitle: string;
+  icon: ComponentType<{ className?: string }>;
+  badgeClass: string;
+}
 
-export default function MorePage({ refreshKey, onChanged }: MorePageProps) {
-  const [activeTab, setActiveTab] = useState<MoreTab>('categories');
+const HUB_ITEMS: HubItem[] = [
+  {
+    id: 'credit-cards',
+    title: 'Tarjetas',
+    subtitle: 'Estados y pagos',
+    icon: CreditCard,
+    badgeClass:
+      'bg-rose-50 text-rose-600 dark:bg-rose-900/30 dark:text-rose-400',
+  },
+  {
+    id: 'budgets',
+    title: 'Presupuestos',
+    subtitle: 'Límites por categoría',
+    icon: Target,
+    badgeClass:
+      'bg-amber-50 text-amber-600 dark:bg-amber-900/30 dark:text-amber-400',
+  },
+  {
+    id: 'savings-goals',
+    title: 'Objetivos',
+    subtitle: 'Metas y aportes',
+    icon: PiggyBank,
+    badgeClass:
+      'bg-emerald-50 text-emerald-600 dark:bg-emerald-900/30 dark:text-emerald-400',
+  },
+  {
+    id: 'recurring',
+    title: 'Recurrentes',
+    subtitle: 'Gastos e ingresos fijos',
+    icon: Repeat,
+    badgeClass:
+      'bg-violet-50 text-violet-600 dark:bg-violet-900/30 dark:text-violet-400',
+  },
+  {
+    id: 'categories',
+    title: 'Categorías',
+    subtitle: 'Ingresos y gastos',
+    icon: Tag,
+    badgeClass:
+      'bg-blue-50 text-blue-600 dark:bg-blue-900/30 dark:text-blue-400',
+  },
+  {
+    id: 'rates',
+    title: 'Cotizaciones',
+    subtitle: 'Tipos de cambio',
+    icon: Coins,
+    badgeClass:
+      'bg-cyan-50 text-cyan-600 dark:bg-cyan-900/30 dark:text-cyan-400',
+  },
+  {
+    id: 'audit',
+    title: 'Auditoría',
+    subtitle: 'Historial de cambios',
+    icon: ShieldCheck,
+    badgeClass:
+      'bg-slate-100 text-slate-600 dark:bg-slate-700/60 dark:text-slate-300',
+  },
+];
+
+export default function MorePage({
+  section,
+  onSectionChange,
+  accounts,
+  categories,
+  baseCurrencyCode,
+  refreshKey,
+  onChanged,
+}: MorePageProps) {
+  if (section === null) {
+    return (
+      <div className="space-y-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          {HUB_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSectionChange(item.id)}
+                className="flex flex-col items-start gap-3 rounded-2xl border border-gray-200 bg-white p-4 text-left shadow-sm transition-all hover:border-blue-300 hover:shadow-md active:scale-[0.99] dark:border-gray-700 dark:bg-gray-800 dark:hover:border-blue-600"
+              >
+                <span
+                  className={cn(
+                    'inline-flex h-10 w-10 items-center justify-center rounded-xl',
+                    item.badgeClass,
+                  )}
+                >
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-semibold text-gray-900 dark:text-white">
+                    {item.title}
+                  </div>
+                  <div className="mt-0.5 truncate text-[11px] text-gray-500 dark:text-gray-400">
+                    {item.subtitle}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    );
+  }
+
+  const currentMeta = HUB_ITEMS.find((i) => i.id === section);
+  const CurrentIcon = currentMeta?.icon ?? Tag;
 
   return (
     <div className="space-y-4">
-      <div
-        role="tablist"
-        aria-label="Configuración"
-        className="grid grid-cols-2 gap-1 rounded-xl border border-gray-200 bg-white p-1 shadow-sm dark:border-gray-700 dark:bg-gray-800"
-      >
+      <div className="flex items-center gap-2.5">
         <button
           type="button"
-          role="tab"
-          aria-selected={activeTab === 'categories'}
-          onClick={() => setActiveTab('categories')}
-          className={cn(
-            'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-            activeTab === 'categories'
-              ? 'bg-blue-600 text-white shadow-sm'
-              : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700',
-          )}
+          onClick={() => onSectionChange(null)}
+          aria-label="Volver a Más"
+          title="Volver a Más"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-600 shadow-sm hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
         >
-          <Tag className="h-4 w-4" />
-          <span>Categorías</span>
+          <ArrowLeft className="h-4 w-4" />
         </button>
-
-        <button
-          type="button"
-          role="tab"
-          aria-selected={activeTab === 'rates'}
-          onClick={() => setActiveTab('rates')}
-          className={cn(
-            'inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
-            activeTab === 'rates'
-              ? 'bg-blue-600 text-white shadow-sm'
-              : 'text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-700',
-          )}
-        >
-          <Coins className="h-4 w-4" />
-          <span>Cotizaciones</span>
-        </button>
+        <div className="flex min-w-0 items-center gap-2">
+          <span
+            className={cn(
+              'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
+              currentMeta?.badgeClass,
+            )}
+          >
+            <CurrentIcon className="h-4 w-4" />
+          </span>
+          <h1 className="truncate text-base font-semibold text-gray-900 dark:text-white">
+            {currentMeta?.title ?? section}
+          </h1>
+        </div>
       </div>
 
-      {activeTab === 'categories' ? (
+      {section === 'credit-cards' && (
+        <CreditCardsSection
+          accounts={accounts}
+          baseCurrencyCode={baseCurrencyCode}
+          refreshKey={refreshKey}
+          onChanged={onChanged}
+        />
+      )}
+      {section === 'budgets' && (
+        <BudgetsSection
+          categories={categories}
+          baseCurrencyCode={baseCurrencyCode}
+          refreshKey={refreshKey}
+          onChanged={onChanged}
+        />
+      )}
+      {section === 'savings-goals' && (
+        <SavingsGoalsSection
+          accounts={accounts}
+          baseCurrencyCode={baseCurrencyCode}
+          refreshKey={refreshKey}
+          onChanged={onChanged}
+        />
+      )}
+      {section === 'recurring' && (
+        <RecurringSection
+          accounts={accounts}
+          categories={categories}
+          refreshKey={refreshKey}
+          onChanged={onChanged}
+        />
+      )}
+      {section === 'categories' && (
         <CategoriesSection refreshKey={refreshKey} onChanged={onChanged} />
-      ) : (
+      )}
+      {section === 'rates' && (
         <ExchangeRatesSection refreshKey={refreshKey} onChanged={onChanged} />
       )}
+      {section === 'audit' && <AuditSection refreshKey={refreshKey} />}
     </div>
   );
 }
