@@ -110,19 +110,18 @@ export function TransactionFiltersDrawer({
           onChange={(checked) => onChange({ ...draft, includeVoid: checked })}
         />
 
-        <div className="flex items-center gap-2 pt-2">
+        <div className="grid grid-cols-2 gap-2.5 pt-2">
           <button
             type="button"
             onClick={onReset}
-            aria-label="Limpiar filtros"
-            title="Limpiar filtros"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-300 text-gray-600 hover:bg-gray-100 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
           >
             <RotateCcw className="h-4 w-4" />
+            <span>Limpiar</span>
           </button>
           <button
             type="submit"
-            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700"
+            className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-blue-700"
           >
             <Check className="h-4 w-4" />
             <span>Aplicar</span>

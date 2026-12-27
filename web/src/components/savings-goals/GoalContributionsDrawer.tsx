@@ -4,6 +4,7 @@ import { api } from '../../lib/api';
 import { cn, formatDate, formatMoney } from '../../lib/format';
 import type { SavingsGoal, SavingsGoalContribution } from '../../types/models';
 import { DrawerModal } from '../DrawerModal';
+import { Badge } from '../ui/Badge';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { inputClass } from '../ui/FormFields';
@@ -139,11 +140,7 @@ export function GoalContributionsDrawer({
                             ? `${c.sourceAccountName} → ${c.destinationAccountName}`
                             : 'Aporte'}
                         </span>
-                        {isVoid && (
-                          <span className="rounded-full bg-rose-50 px-1.5 py-0.5 text-[10px] font-medium text-rose-700 dark:bg-rose-900/30 dark:text-rose-300">
-                            Anulado
-                          </span>
-                        )}
+                        {isVoid && <Badge variant="danger">Anulado</Badge>}
                       </div>
                       <div className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
                         {formatDate(c.transactionOccurredAt ?? c.contributedAt)}

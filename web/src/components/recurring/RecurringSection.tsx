@@ -18,7 +18,8 @@ import type {
   RecurringTransaction,
   RecurringTransactionExecutionResult,
 } from '../../types/models';
-import { Card, CardHeader } from '../ui/Card';
+import { Badge } from '../ui/Badge';
+import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { IconButton } from '../ui/IconButton';
@@ -114,6 +115,58 @@ export function RecurringSection({
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+          {items.length} {items.length === 1 ? 'recurrente' : 'recurrentes'}
+        </span>
+        <div className="flex items-center gap-1.5">
+          <IconButton
+            label="Ejecutar vencidas"
+            variant="outline"
+            size="md"
+            loading={executing}
+            onClick={() => void handleExecuteDue()}
+          >
+            <Play className="h-4 w-4" />
+          </IconButton>
+          <IconButton
+            label="Historial global"
+            variant="outline"
+            size="md"
+            onClick={() => {
+              setHistoryItem(null);
+              setHistoryOpen(true);
+            }}
+          >
+            <History className="h-4 w-4" />
+          </IconButton>
+          <IconButton
+            label={includeInactive ? 'Ocultar pausados' : 'Mostrar pausados'}
+            variant="outline"
+            size="md"
+            active={includeInactive}
+            onClick={() => setIncludeInactive((v) => !v)}
+          >
+            {includeInactive ? (
+              <Eye className="h-4 w-4" />
+            ) : (
+              <EyeOff className="h-4 w-4" />
+            )}
+          </IconButton>
+          <IconButton
+            label="Nuevo recurrente"
+            variant="primary"
+            size="md"
+            onClick={() => {
+              setEditingItem(null);
+              setFormOpen(true);
+            }}
+          >
+            <Plus className="h-4 w-4" />
+          </IconButton>
+        </div>
+      </div>
+
       {error && (
         <ErrorAlert
           message={error}
@@ -136,57 +189,6 @@ export function RecurringSection({
       )}
 
       <Card>
-        <CardHeader
-          icon={Repeat}
-          iconClassName="h-4 w-4 text-violet-600 dark:text-violet-400"
-          title="Recurrentes"
-          count={items.length}
-          action={
-            <div className="flex items-center gap-1">
-              <IconButton
-                label="Ejecutar vencidas"
-                variant="outline"
-                loading={executing}
-                onClick={() => void handleExecuteDue()}
-              >
-                <Play className="h-4 w-4" />
-              </IconButton>
-              <IconButton
-                label="Historial global"
-                variant="outline"
-                onClick={() => {
-                  setHistoryItem(null);
-                  setHistoryOpen(true);
-                }}
-              >
-                <History className="h-4 w-4" />
-              </IconButton>
-              <IconButton
-                label={includeInactive ? 'Ocultar pausados' : 'Mostrar pausados'}
-                variant="outline"
-                active={includeInactive}
-                onClick={() => setIncludeInactive((v) => !v)}
-              >
-                {includeInactive ? (
-                  <Eye className="h-4 w-4" />
-                ) : (
-                  <EyeOff className="h-4 w-4" />
-                )}
-              </IconButton>
-              <IconButton
-                label="Nuevo recurrente"
-                variant="primary"
-                onClick={() => {
-                  setEditingItem(null);
-                  setFormOpen(true);
-                }}
-              >
-                <Plus className="h-4 w-4" />
-              </IconButton>
-            </div>
-          }
-        />
-
         {loading && items.length === 0 ? (
           <div className="space-y-3 p-4">
             <div className="h-20 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-700" />
@@ -210,14 +212,10 @@ export function RecurringSection({
                       <span className="truncate text-sm font-semibold text-gray-900 dark:text-white">
                         {item.description}
                       </span>
-                      <span className="rounded-full bg-violet-50 px-1.5 py-0.5 text-[10px] font-medium text-violet-700 dark:bg-violet-900/30 dark:text-violet-300">
+                      <Badge variant="violet">
                         {formatFrequency(item.frequency, item.intervalValue)}
-                      </span>
-                      {!item.isActive && (
-                        <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500 dark:bg-gray-700 dark:text-gray-400">
-                          Pausado
-                        </span>
-                      )}
+                      </Badge>
+                      {!item.isActive && <Badge variant="neutral">Pausado</Badge>}
                     </div>
                     <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                       {item.accountName} · {item.categoryName}

@@ -5,7 +5,6 @@ import {
   ArrowUpRight,
   Check,
   Clock,
-  Loader2,
 } from 'lucide-react';
 import { api, ApiError } from '../lib/api';
 import { accountOptionLabel, cn } from '../lib/format';
@@ -25,6 +24,8 @@ import type {
 import { DrawerModal } from './DrawerModal';
 import { ErrorAlert } from './ui/ErrorAlert';
 import { FormField, inputClass } from './ui/FormFields';
+import { ModalFooter } from './ui/ModalFooter';
+import { SegmentedControl } from './ui/SegmentedControl';
 
 export interface TransactionModalProps {
   open: boolean;
@@ -260,29 +261,17 @@ export function TransactionModal({
       title={isEditing ? 'Editar movimiento' : 'Nuevo movimiento'}
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <div className="grid grid-cols-3 gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-700/70">
-          {TX_TYPE_TABS.map((item) => {
-            const Icon = item.icon;
-            const active = form.txType === item.id;
-            return (
-              <button
-                key={item.id}
-                type="button"
-                disabled={isEditing && !active}
-                onClick={() => handleTypeChange(item.id)}
-                className={cn(
-                  'flex items-center justify-center gap-1 rounded-lg px-1.5 py-2 text-[11px] font-semibold transition-colors sm:gap-1.5 sm:px-2 sm:text-xs',
-                  active
-                    ? item.active
-                    : 'text-gray-600 hover:text-gray-900 disabled:opacity-40 dark:text-gray-300 dark:hover:text-white',
-                )}
-              >
-                <Icon className="h-3.5 w-3.5 shrink-0 sm:h-4 sm:w-4" />
-                <span>{item.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <SegmentedControl<TransactionType>
+          value={form.txType}
+          onChange={handleTypeChange}
+          disabled={isEditing}
+          options={TX_TYPE_TABS.map((item) => ({
+            id: item.id,
+            label: item.label,
+            icon: item.icon,
+            activeClassName: item.active,
+          }))}
+        />
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField
@@ -546,23 +535,12 @@ export function TransactionModal({
 
         {error && <ErrorAlert message={error} compact />}
 
-        <div className="flex items-center justify-end gap-2 pt-1">
-          <button
-            type="button"
-            onClick={onClose}
-            className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600"
-          >
-            Cancelar
-          </button>
-          <button
-            type="submit"
-            disabled={submitting}
-            className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
-          >
-            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            <span>{isEditing ? 'Guardar' : 'Registrar'}</span>
-          </button>
-        </div>
+        <ModalFooter
+          onCancel={onClose}
+          submitLabel={isEditing ? 'Guardar' : 'Registrar'}
+          submittingLabel="Guardando..."
+          submitting={submitting}
+        />
       </form>
     </DrawerModal>
   );

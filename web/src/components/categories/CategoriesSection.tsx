@@ -12,6 +12,7 @@ import {
 import { api } from '../../lib/api';
 import { cn } from '../../lib/format';
 import type { Category, CategoryType } from '../../types/models';
+import { Badge } from '../ui/Badge';
 import { Card, CardHeader } from '../ui/Card';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { IconButton } from '../ui/IconButton';
@@ -143,11 +144,7 @@ export function CategoriesSection({
                     <span className="truncate text-sm font-medium text-gray-900 dark:text-white">
                       {cat.name}
                     </span>
-                    {!cat.isActive && (
-                      <span className="rounded bg-gray-200 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-400">
-                        Inactiva
-                      </span>
-                    )}
+                    {!cat.isActive && <Badge variant="neutral">Inactiva</Badge>}
                   </div>
                   {cat.parentName && (
                     <div className="text-[11px] text-gray-500 dark:text-gray-400">

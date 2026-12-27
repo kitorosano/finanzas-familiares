@@ -1,11 +1,12 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Ban, Loader2 } from 'lucide-react';
+import { Ban } from 'lucide-react';
 import { api } from '../../lib/api';
 import { formatDate, formatMoney } from '../../lib/format';
 import type { Transaction } from '../../types/models';
 import { DrawerModal } from '../DrawerModal';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { FormField, inputClass } from '../ui/FormFields';
+import { ModalFooter } from '../ui/ModalFooter';
 
 export interface VoidTransactionModalProps {
   transaction: Transaction | null;
@@ -101,18 +102,14 @@ export function VoidTransactionModal({
             />
           </FormField>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 disabled:opacity-60"
-          >
-            {submitting ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Ban className="h-4 w-4" />
-            )}
-            <span>{submitting ? 'Anulando...' : 'Confirmar anulación'}</span>
-          </button>
+          <ModalFooter
+            onCancel={onClose}
+            submitLabel="Anular"
+            submittingLabel="Anulando..."
+            submitting={submitting}
+            variant="danger"
+            icon={Ban}
+          />
         </form>
       )}
     </DrawerModal>

@@ -11,6 +11,7 @@ import type {
 import { DrawerModal } from '../DrawerModal';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorAlert } from '../ui/ErrorAlert';
+import { FilterChips } from '../ui/FilterChips';
 
 export interface RecurringExecutionsDrawerProps {
   open: boolean;
@@ -71,29 +72,16 @@ export function RecurringExecutionsDrawer({
       size="lg"
     >
       <div className="space-y-3">
-        <div className="flex flex-wrap gap-1.5">
-          {(
-            [
-              { id: 'all', label: 'Todas' },
-              { id: 'succeeded', label: 'Exitosas' },
-              { id: 'failed', label: 'Fallidas' },
-            ] as const
-          ).map((f) => (
-            <button
-              key={f.id}
-              type="button"
-              onClick={() => setStatusFilter(f.id)}
-              className={cn(
-                'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-                statusFilter === f.id
-                  ? 'border-blue-600 bg-blue-600 text-white'
-                  : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300',
-              )}
-            >
-              {f.label}
-            </button>
-          ))}
-        </div>
+        <FilterChips<'all' | RecurringTransactionExecutionStatus>
+          ariaLabel="Filtrar ejecuciones"
+          value={statusFilter}
+          onChange={setStatusFilter}
+          options={[
+            { id: 'all', label: 'Todas' },
+            { id: 'succeeded', label: 'Exitosas' },
+            { id: 'failed', label: 'Fallidas' },
+          ]}
+        />
 
         {error && <ErrorAlert message={error} />}
 

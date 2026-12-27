@@ -9,9 +9,10 @@ import type {
   SavingsGoal,
   SavingsGoalStatus,
 } from '../../types/models';
-import { Card, CardHeader } from '../ui/Card';
+import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorAlert } from '../ui/ErrorAlert';
+import { FilterChips } from '../ui/FilterChips';
 import { IconButton } from '../ui/IconButton';
 import { ContributionFormModal } from './ContributionFormModal';
 import { GoalContributionsDrawer } from './GoalContributionsDrawer';
@@ -77,22 +78,26 @@ export function SavingsGoalsSection({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-1.5">
-        {STATUS_FILTERS.map((f) => (
-          <button
-            key={f.id}
-            type="button"
-            onClick={() => setStatusFilter(f.id)}
-            className={cn(
-              'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-              statusFilter === f.id
-                ? 'border-blue-600 bg-blue-600 text-white'
-                : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300',
-            )}
-          >
-            {f.label}
-          </button>
-        ))}
+      <div className="flex items-center justify-between gap-2">
+        <FilterChips<'all' | SavingsGoalStatus>
+          ariaLabel="Filtrar objetivos"
+          scrollable
+          options={STATUS_FILTERS}
+          value={statusFilter}
+          onChange={setStatusFilter}
+        />
+
+        <IconButton
+          label="Nuevo objetivo"
+          variant="primary"
+          size="md"
+          onClick={() => {
+            setEditingGoal(null);
+            setFormOpen(true);
+          }}
+        >
+          <Plus className="h-4 w-4" />
+        </IconButton>
       </div>
 
       {error && (
@@ -105,25 +110,6 @@ export function SavingsGoalsSection({
       )}
 
       <Card>
-        <CardHeader
-          icon={PiggyBank}
-          iconClassName="h-4 w-4 text-emerald-600 dark:text-emerald-400"
-          title="Objetivos de ahorro"
-          count={goals.length}
-          action={
-            <IconButton
-              label="Nuevo objetivo"
-              variant="primary"
-              onClick={() => {
-                setEditingGoal(null);
-                setFormOpen(true);
-              }}
-            >
-              <Plus className="h-4 w-4" />
-            </IconButton>
-          }
-        />
-
         {loading && goals.length === 0 ? (
           <div className="space-y-3 p-4">
             <div className="h-24 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-700" />
@@ -165,22 +151,21 @@ export function SavingsGoalsSection({
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex shrink-0 items-center gap-0.5">
                       {g.status === 'active' && (
                         <IconButton
                           label="Registrar aporte"
-                          variant="primary"
+                          variant="success"
                           onClick={() => setContribGoal(g)}
                         >
-                          <Plus className="h-4 w-4" />
+                          <Plus className="h-3.5 w-3.5" />
                         </IconButton>
                       )}
                       <IconButton
                         label="Ver aportes"
-                        variant="outline"
                         onClick={() => setHistoryGoal(g)}
                       >
-                        <History className="h-4 w-4" />
+                        <History className="h-3.5 w-3.5" />
                       </IconButton>
                       <IconButton
                         label="Editar objetivo"
@@ -189,7 +174,7 @@ export function SavingsGoalsSection({
                           setFormOpen(true);
                         }}
                       >
-                        <Pencil className="h-4 w-4" />
+                        <Pencil className="h-3.5 w-3.5" />
                       </IconButton>
                     </div>
                   </div>

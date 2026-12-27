@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowRight, Coins, Loader2, Pencil, Plus } from 'lucide-react';
+import { ArrowRight, Coins, Pencil, Plus } from 'lucide-react';
 import { api } from '../../lib/api';
 import { DEFAULT_PAGE_SIZE } from '../../lib/constants';
 import { formatDate, formatRateValue } from '../../lib/format';
 import type { ExchangeRate } from '../../types/models';
+import { Badge } from '../ui/Badge';
 import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { IconButton } from '../ui/IconButton';
+import { LoadMoreButton } from '../ui/LoadMoreButton';
 import { ExchangeRateFormModal } from './ExchangeRateFormModal';
 
 export interface ExchangeRatesSectionProps {
@@ -115,9 +117,9 @@ export function ExchangeRatesSection({
                     <ArrowRight className="h-3.5 w-3.5 text-gray-400" />
                     <span>{item.toCurrencyCode}</span>
                     {item.source && (
-                      <span className="ml-1 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
+                      <Badge variant="neutral" className="ml-1">
                         {item.source}
-                      </span>
+                      </Badge>
                     )}
                   </div>
                   <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
@@ -147,21 +149,14 @@ export function ExchangeRatesSection({
       </Card>
 
       {hasMore && !loading && (
-        <div className="flex justify-center">
-          <button
-            type="button"
-            disabled={loadingMore}
-            onClick={() => {
-              void fetchRates(offset, true);
-            }}
-            className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
-          >
-            {loadingMore && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            <span>
-              Cargar más ({offset} / {total})
-            </span>
-          </button>
-        </div>
+        <LoadMoreButton
+          loading={loadingMore}
+          onClick={() => {
+            void fetchRates(offset, true);
+          }}
+          loadedCount={offset}
+          totalCount={total}
+        />
       )}
 
       <ExchangeRateFormModal

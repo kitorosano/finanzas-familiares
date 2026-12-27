@@ -11,7 +11,8 @@ import { api } from '../../lib/api';
 import { cn, formatMoney, formatPercent } from '../../lib/format';
 import type { Account, CreditCard, CurrencyCode } from '../../types/models';
 import { AccountFormModal } from '../accounts/AccountFormModal';
-import { Card, CardHeader } from '../ui/Card';
+import { Badge } from '../ui/Badge';
+import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { IconButton } from '../ui/IconButton';
@@ -67,6 +68,25 @@ export function CreditCardsSection({
 
   return (
     <div className="space-y-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-xs font-medium text-gray-500 dark:text-gray-400">
+          {cards.length} {cards.length === 1 ? 'tarjeta' : 'tarjetas'}
+        </span>
+        <IconButton
+          label={includeInactive ? 'Ocultar inactivas' : 'Mostrar inactivas'}
+          variant="outline"
+          size="md"
+          active={includeInactive}
+          onClick={() => setIncludeInactive((v) => !v)}
+        >
+          {includeInactive ? (
+            <Eye className="h-4 w-4" />
+          ) : (
+            <EyeOff className="h-4 w-4" />
+          )}
+        </IconButton>
+      </div>
+
       {error && (
         <ErrorAlert
           message={error}
@@ -77,27 +97,6 @@ export function CreditCardsSection({
       )}
 
       <Card>
-        <CardHeader
-          icon={CreditCardIcon}
-          iconClassName="h-4 w-4 text-rose-600 dark:text-rose-400"
-          title="Tarjetas de crédito"
-          count={cards.length}
-          action={
-            <IconButton
-              label={includeInactive ? 'Ocultar inactivas' : 'Mostrar inactivas'}
-              variant="outline"
-              active={includeInactive}
-              onClick={() => setIncludeInactive((v) => !v)}
-            >
-              {includeInactive ? (
-                <Eye className="h-4 w-4" />
-              ) : (
-                <EyeOff className="h-4 w-4" />
-              )}
-            </IconButton>
-          }
-        />
-
         {loading && cards.length === 0 ? (
           <div className="space-y-3 p-4">
             <div className="h-24 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-700" />
@@ -127,14 +126,8 @@ export function CreditCardsSection({
                         <span className="truncate text-sm font-semibold text-gray-900 dark:text-white">
                           {card.name}
                         </span>
-                        <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-                          {card.currencyCode}
-                        </span>
-                        {!card.isActive && (
-                          <span className="rounded-full bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-500 dark:bg-gray-700 dark:text-gray-400">
-                            Inactiva
-                          </span>
-                        )}
+                        <Badge variant="neutral">{card.currencyCode}</Badge>
+                        {!card.isActive && <Badge variant="neutral">Inactiva</Badge>}
                       </div>
                       <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
                         {[
@@ -152,31 +145,29 @@ export function CreditCardsSection({
                       </div>
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-1">
+                    <div className="flex shrink-0 items-center gap-0.5">
                       <IconButton
                         label="Editar tarjeta"
-                        variant="outline"
                         onClick={() => {
                           const found = accounts.find((a) => a.id === card.id);
                           if (found) setEditingAccount(found);
                         }}
                       >
-                        <Pencil className="h-4 w-4" />
+                        <Pencil className="h-3.5 w-3.5" />
                       </IconButton>
                       <IconButton
                         label="Ver estados de cuenta"
-                        variant="outline"
                         onClick={() => setStatementsCard(card)}
                       >
-                        <Receipt className="h-4 w-4" />
+                        <Receipt className="h-3.5 w-3.5" />
                       </IconButton>
                       {card.isActive && (
                         <IconButton
                           label="Registrar pago"
-                          variant="primary"
+                          variant="success"
                           onClick={() => handleOpenPay(card)}
                         >
-                          <Banknote className="h-4 w-4" />
+                          <Banknote className="h-3.5 w-3.5" />
                         </IconButton>
                       )}
                     </div>

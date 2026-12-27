@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   ArrowLeftRight,
-  Loader2,
   RotateCcw,
   SlidersHorizontal,
 } from 'lucide-react';
@@ -15,6 +14,8 @@ import { VoidTransactionModal } from '../components/transactions/VoidTransaction
 import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorAlert } from '../components/ui/ErrorAlert';
+import { FilterChips } from '../components/ui/FilterChips';
+import { LoadMoreButton } from '../components/ui/LoadMoreButton';
 import { api } from '../lib/api';
 import {
   DEFAULT_PAGE_SIZE,
@@ -151,38 +152,22 @@ export default function TransactionsPage({
   return (
     <div className="space-y-3.5">
       <div className="flex items-center justify-between gap-2">
-        <div
-          role="tablist"
-          aria-label="Filtrar por tipo"
-          className="flex min-w-0 items-center gap-1 overflow-x-auto pb-0.5 no-scrollbar"
-        >
-          {TRANSACTION_TYPE_CHIPS.map((chip) => {
-            const active = typeFilter === chip.id;
-            return (
-              <button
-                key={chip.id}
-                type="button"
-                role="tab"
-                aria-selected={active}
-                onClick={() => setTypeFilter(chip.id)}
-                className={cn(
-                  'shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors',
-                  active
-                    ? chip.id === 'expense'
-                      ? 'border-rose-200 bg-rose-50 text-rose-700 dark:border-rose-800/60 dark:bg-rose-900/30 dark:text-rose-300'
-                      : chip.id === 'income'
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-800/60 dark:bg-emerald-900/30 dark:text-emerald-300'
-                        : chip.id === 'transfer'
-                          ? 'border-blue-200 bg-blue-50 text-blue-700 dark:border-blue-800/60 dark:bg-blue-900/30 dark:text-blue-300'
-                          : 'border-gray-900 bg-gray-900 text-white dark:border-white dark:bg-white dark:text-gray-900'
-                    : 'border-gray-200 bg-white text-gray-600 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700',
-                )}
-              >
-                {chip.label}
-              </button>
-            );
-          })}
-        </div>
+        <FilterChips<TypeFilter>
+          ariaLabel="Filtrar por tipo"
+          scrollable
+          value={typeFilter}
+          onChange={setTypeFilter}
+          options={TRANSACTION_TYPE_CHIPS.map((chip) => ({
+            id: chip.id,
+            label: chip.label,
+            activeClassName:
+              chip.id === 'expense'
+                ? 'border-rose-600 bg-rose-600 text-white shadow-sm'
+                : chip.id === 'income'
+                  ? 'border-emerald-600 bg-emerald-600 text-white shadow-sm'
+                  : 'border-blue-600 bg-blue-600 text-white shadow-sm',
+          }))}
+        />
 
         <button
           type="button"
@@ -259,21 +244,14 @@ export default function TransactionsPage({
       </Card>
 
       {hasMore && !loading && (
-        <div className="flex justify-center">
-          <button
-            type="button"
-            disabled={loadingMore}
-            onClick={() => {
-              void fetchPage(offset, true);
-            }}
-            className="inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-4 py-2 text-xs font-semibold text-gray-700 shadow-sm transition-colors hover:bg-gray-50 disabled:opacity-60 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-200 dark:hover:bg-gray-700"
-          >
-            {loadingMore && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-            <span>
-              Cargar más ({offset} / {total})
-            </span>
-          </button>
-        </div>
+        <LoadMoreButton
+          loading={loadingMore}
+          onClick={() => {
+            void fetchPage(offset, true);
+          }}
+          loadedCount={offset}
+          totalCount={total}
+        />
       )}
 
       <TransactionFiltersDrawer

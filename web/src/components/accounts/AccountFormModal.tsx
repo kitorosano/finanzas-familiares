@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Check, Loader2 } from 'lucide-react';
 import {
   accountToForm,
   buildAccountPayload,
@@ -22,6 +21,7 @@ import {
   inputWhiteClass,
   ToggleRow,
 } from '../ui/FormFields';
+import { ModalFooter } from '../ui/ModalFooter';
 
 export interface AccountFormModalProps {
   open: boolean;
@@ -174,8 +174,8 @@ export function AccountFormModal({
             <FormField htmlFor="acc-opening-balance" label="Saldo inicial">
               <input
                 id="acc-opening-balance"
-                type="number"
-                step="0.01"
+                type="text"
+                inputMode="decimal"
                 value={form.openingBalance}
                 onChange={(e) =>
                   setForm((prev) => ({
@@ -183,6 +183,7 @@ export function AccountFormModal({
                     openingBalance: e.target.value,
                   }))
                 }
+                placeholder="0.00"
                 className={cn(inputClass, 'tabular-nums')}
               />
             </FormField>
@@ -210,9 +211,8 @@ export function AccountFormModal({
               <FormField htmlFor="acc-credit-limit" label="Límite">
                 <input
                   id="acc-credit-limit"
-                  type="number"
-                  step="0.01"
-                  min="0"
+                  type="text"
+                  inputMode="decimal"
                   value={form.creditLimit}
                   onChange={(e) =>
                     setForm((prev) => ({
@@ -312,20 +312,12 @@ export function AccountFormModal({
           />
         </FormField>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-blue-700 disabled:opacity-60"
-        >
-          {submitting ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Check className="h-4 w-4" />
-          )}
-          <span>
-            {submitting ? 'Guardando...' : editing ? 'Guardar' : 'Crear'}
-          </span>
-        </button>
+        <ModalFooter
+          onCancel={onClose}
+          submitLabel={editing ? 'Guardar' : 'Crear'}
+          submittingLabel="Guardando..."
+          submitting={submitting}
+        />
       </form>
     </DrawerModal>
   );
