@@ -10,6 +10,9 @@ services:
     restart: unless-stopped
     init: true
 
+    env_file:
+      - ../.env
+
     environment:
       NODE_ENV: production
       HOST: 0.0.0.0
@@ -17,10 +20,15 @@ services:
 
       DB_HOST: finanzas-postgres
       DB_PORT: "5432"
-      DB_NAME: finanzas
-      DB_USER: finanzas_app
+      DB_NAME: ${POSTGRES_DB:-finanzas}
+      DB_USER: ${POSTGRES_USER:-finanzas_app}
       DB_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD_required}
       DB_POOL_MAX: "10"
+
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?JWT_ACCESS_SECRET_required}
+      REFRESH_TOKEN_PEPPER: ${REFRESH_TOKEN_PEPPER:?REFRESH_TOKEN_PEPPER_required}
+      ACCESS_TOKEN_TTL_SECONDS: ${ACCESS_TOKEN_TTL_SECONDS:?ACCESS_TOKEN_TTL_SECONDS_required}
+      REFRESH_TOKEN_TTL_SECONDS: ${REFRESH_TOKEN_TTL_SECONDS:?REFRESH_TOKEN_TTL_SECONDS_required}
 
     expose:
       - "3000"
