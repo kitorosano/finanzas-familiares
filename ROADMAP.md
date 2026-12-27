@@ -12,7 +12,7 @@ El backend ya cuenta con los módulos principales para gestionar las finanzas de
 - [ ] Revisión de consistencia financiera y concurrencia.
 - [ ] Revisión de migraciones y procedimiento de despliegue.
 - [ ] Verificación final de `npm run typecheck` y `npm run build`.
-- [ ] Documentación de endpoints, payloads y errores.
+- [x] Documentación de endpoints, payloads y errores ([docs/api-v1.md](./docs/api-v1.md) y [docs/backend-v1-scope.md](./docs/backend-v1-scope.md)).
 - [ ] Preparación de versión v1 y despliegue estable.
 
 El objetivo de esta etapa es cerrar el alcance actual, no seguir agregando funcionalidades que puedan postergarse.
@@ -64,7 +64,7 @@ Los distintos canales no deben implementar lógica financiera por su cuenta. Deb
 
 **Objetivo:** poder registrar movimientos financieros desde una conversación de WhatsApp, sin necesidad de abrir la aplicación.
 
-La integración utilizará n8n como orquestador entre WhatsApp y la API.
+La integración utilizará n8n como orquestador entre WhatsApp y la API. El contrato técnico detallado se encuentra en [docs/whatsapp-n8n-contract.md](./docs/whatsapp-n8n-contract.md).
 
 ### Modalidad de interacción
 

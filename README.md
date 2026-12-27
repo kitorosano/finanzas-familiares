@@ -122,6 +122,9 @@ npm install
 npm run dev
 ```
 
-## Planificación
+## Documentación y planificación
 
-La planificación del backend y de las integraciones del producto se encuentra en [ROADMAP.md](./ROADMAP.md).
+- [Planificación general (ROADMAP)](./ROADMAP.md)
+- [Alcance y checklist de cierre del backend v1](./docs/backend-v1-scope.md)
+- [Referencia de API v1 (endpoints, payloads y errores)](./docs/api-v1.md)
+- [Contrato de integración WhatsApp Cloud API + n8n](./docs/whatsapp-n8n-contract.md)

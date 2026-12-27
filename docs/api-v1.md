@@ -1,0 +1,257 @@
+# Referencia de API — Finanzas Familiares (v1)
+
+Documentación oficial de endpoints, contratos de entrada, autenticación y códigos de error del backend v1.
+
+---
+
+## 1. Convenciones generales
+
+- **Formato:** `Content-Type: application/json` para requests con body. Límite máximo de payload: `1 MiB` (`1_048_576` bytes).
+- **Validación estricta:** Todos los schemas rechazan propiedades no declaradas (`additionalProperties: false`).
+- **Identificadores:** UUID v4 (`string`).
+- **Fechas:**
+  - `date`: `YYYY-MM-DD`
+  - `date-time`: ISO-8601 con zona horaria (ej. `2026-12-09T20:00:00Z`)
+- **Monedas soportadas (`currencyCode`):** `UYU`, `USD`, `ARS`, `BRL`.
+- **Autenticación:** Header `Authorization: Bearer <accessToken>` obligatorio en todos los endpoints excepto `/health`, `/ready`, `POST /auth/login` y `POST /auth/refresh`.
+- **Aislamiento por hogar:** El hogar activo (`householdId`) y el usuario (`userId`) se resuelven siempre desde la sesión autenticada en servidor; nunca se aceptan por body o query en recursos de negocio.
+- **Formato estándar de errores:**
+  ```json
+  {
+    "error": "ERROR_CODE",
+    "message": "Descripción legible en español"
+  }
+  ```
+
+---
+
+## 2. Salud y disponibilidad
+
+| Método | Ruta | Auth | Descripción | Respuesta exitosa |
+| --- | --- | --- | --- | --- |
+| `GET` | `/health` | No | Liveness check | `200 { "status": "ok" }` |
+| `GET` | `/ready` | No | Readiness check (`SELECT 1` en PostgreSQL) | `200 { "status": "ready", "dependencies": { "database": "ok" } }` / `503` si la DB no responde |
+
+---
+
+## 3. Autenticación (`/auth`)
+
+- **Cookie de refresh:** `finanzas_refresh` (`HttpOnly`, `SameSite=Strict`, `Path=/auth`, `Secure` en producción).
+- **Rotación:** Cada `POST /auth/refresh` rota el refresh token. La reutilización de un token ya usado revoca la sesión (`REFRESH_TOKEN_REUSE_DETECTED`).
+
+### `POST /auth/login`
+- **Rate limit:** 5 requests / 15 minutos.
+- **Body:**
+  ```json
+  {
+    "email": "usuario@ejemplo.com",
+    "password": "********",
+    "householdId": "uuid (opcional; obligatorio si el usuario pertenece a más de un hogar)"
+  }
+  ```
+- **Respuesta `200`:** Setea cookie `finanzas_refresh` y devuelve:
+  ```json
+  {
+    "accessToken": "<jwt>",
+    "tokenType": "Bearer",
+    "expiresIn": 900,
+    "user": { "id": "uuid", "email": "...", "displayName": "..." },
+    "household": { "id": "uuid", "name": "...", "baseCurrencyCode": "UYU", "role": "owner" }
+  }
+  ```
+
+### `POST /auth/refresh`
+- **Rate limit:** 10 requests / 1 minuto.
+- **Entrada:** Cookie `finanzas_refresh`.
+- **Respuesta `200`:** Rota cookie `finanzas_refresh` y devuelve el mismo formato `AuthResponse` que `/auth/login`.
+
+### `GET /auth/me`
+- **Auth:** Bearer JWT.
+- **Respuesta `200`:** `{ "user": {...}, "household": {...}, "sessionId": "uuid" }`.
+
+### `POST /auth/logout`
+- **Auth:** Bearer JWT.
+- **Respuesta `200`:** Revoca la sesión en DB, limpia cookie `finanzas_refresh` y devuelve `{ "message": "Sesión cerrada correctamente" }`.
+
+---
+
+## 4. Cuentas (`/accounts`)
+
+- **Tipos de cuenta (`accountType`):** `cash`, `bank`, `digital_wallet`, `credit_card`, `investment`, `other`.
+
+| Método | Ruta | Query / Params | Body (campos obligatorios en **negrita**) | Respuesta |
+| --- | --- | --- | --- | --- |
+| `GET` | `/accounts` | `accountType`, `currencyCode`, `includeInactive` (bool, default `false`) | — | `200 { "data": [...] }` |
+| `GET` | `/accounts/:accountId` | `accountId` (UUID) | — | `200 { "data": {...} }` |
+| `POST` | `/accounts` | — | **`name`**, **`accountType`**, **`currencyCode`**, `institution`, `holderUserId`, `openingBalance`, `openingBalanceDate` (`date`), `creditLimit`, `includeInNetWorth`, `statementClosingDay` (1–31), `paymentDueDay` (1–31), `paymentDueMonthOffset` (0–2), `notes` | `201 { "data": {...} }` |
+| `PATCH` | `/accounts/:accountId` | `accountId` (UUID) | Al menos 1 campo: `name`, `institution`, `holderUserId`, `creditLimit`, `includeInNetWorth`, `isActive`, `statementClosingDay`, `paymentDueDay`, `paymentDueMonthOffset`, `notes` | `200 { "data": {...} }` |
+
+---
+
+## 5. Categorías (`/categories`)
+
+- **Tipos de categoría (`categoryType`):** `income`, `expense`.
+- Las categorías del sistema son de solo lectura (`CATEGORY_SYSTEM_READ_ONLY`).
+
+| Método | Ruta | Query / Params | Body (campos obligatorios en **negrita**) | Respuesta |
+| --- | --- | --- | --- | --- |
+| `GET` | `/categories` | `categoryType` (`income` \| `expense`), `includeInactive` (bool, default `false`) | — | `200 { "data": [...] }` |
+| `GET` | `/categories/:categoryId` | `categoryId` (UUID) | — | `200 { "data": {...} }` |
+| `POST` | `/categories` | — | **`name`**, **`categoryType`**, `parentId` (UUID \| null), `sortOrder` (int) | `201 { "data": {...} }` |
+| `PATCH` | `/categories/:categoryId` | `categoryId` (UUID) | Al menos 1 campo: `name`, `parentId`, `sortOrder`, `isActive` | `200 { "data": {...} }` |
+
+---
+
+## 6. Transacciones (`/transactions`)
+
+- **Tipos (`transactionType`):** `income`, `expense`, `transfer`.
+- **Estados al crear (`status`):** `pending`, `posted`. En consultas también existe `void`.
+- **Cuotas (`installmentsCount`):** entero entre `1` y `240` (solo aplicable a compras con tarjeta de crédito).
+
+### `GET /transactions`
+- **Query:** `accountId`, `categoryId`, `transactionType`, `status` (`pending` \| `posted` \| `void`), `occurredFrom` (`date`), `occurredTo` (`date`), `limit` (1–100, default 50), `offset` (>= 0, default 0).
+
+### `GET /transactions/:transactionId`
+- **Respuesta `200`:** `{ "data": {...} }`.
+
+### `POST /transactions`
+Acepta dos variantes mutuamente excluyentes (`oneOf`):
+
+**Variante A — Ingreso o gasto (`income` | `expense`):**
+```json
+{
+  "transactionType": "expense",
+  "accountId": "uuid",
+  "categoryId": "uuid",
+  "amount": 350,
+  "occurredAt": "2026-12-09T18:30:00Z",
+  "description": "Combustible",
+  "notes": null,
+  "status": "posted",
+  "exchangeRateToBase": 40.5,
+  "installmentsCount": 1
+}
+```
+- **Obligatorios:** `transactionType`, `accountId`, `amount` (> 0), `categoryId`.
+- **Opcionales:** `occurredAt`, `description`, `notes`, `status`, `exchangeRateToBase`, `installmentsCount`.
+
+**Variante B — Transferencia (`transfer`):**
+```json
+{
+  "transactionType": "transfer",
+  "accountId": "uuid-origen",
+  "transferAccountId": "uuid-destino",
+  "amount": 2000,
+  "transferAmount": 2000,
+  "occurredAt": "2026-12-09T18:30:00Z",
+  "description": "Transferencia a ahorro",
+  "notes": null,
+  "status": "posted",
+  "exchangeRateToBase": 40.5,
+  "transferExchangeRateToBase": 40.5
+}
+```
+- **Obligatorios:** `transactionType` (`"transfer"`), `accountId`, `amount` (> 0), `transferAccountId` (distinta de `accountId`), `transferAmount` (> 0).
+- **Opcionales:** `occurredAt`, `description`, `notes`, `status`, `exchangeRateToBase`, `transferExchangeRateToBase`.
+- **Idempotencia (opcional):** Header `Idempotency-Key` (1–128 caracteres visibles sin espacios extremos, con alcance por `householdId`).
+  - Primera ejecución: crea la transacción y devuelve `201`.
+  - Reintento con la misma `Idempotency-Key` y el mismo payload: devuelve `200` con la transacción originalmente creada (sin duplicar).
+  - Reutilización de la misma `Idempotency-Key` con un payload distinto: devuelve `409` (`IDEMPOTENCY_KEY_CONFLICT`).
+- **Respuesta:** `201` (creada) o `200` (replay idempotente).
+
+### `PATCH /transactions/:transactionId`
+- **Body (al menos 1 campo):** `accountId`, `amount`, `occurredAt`, `description`, `notes`, `status`, `exchangeRateToBase`, `categoryId`, `transferAccountId`, `transferAmount`, `transferExchangeRateToBase`.
+- **Respuesta `200`:** `{ "data": {...} }`.
+
+### `POST /transactions/:transactionId/void`
+- **Body:** `{ "reason": "string (1..1000)" }`.
+- **Respuesta `200`:** `{ "data": {...} }`.
+
+---
+
+## 7. Tarjetas de crédito (`/credit-cards`)
+
+| Método | Ruta | Query / Params | Body | Respuesta |
+| --- | --- | --- | --- | --- |
+| `GET` | `/credit-cards` | `currencyCode`, `includeInactive` (default `false`) | — | `200 { "data": [...] }` |
+| `GET` | `/credit-cards/:cardAccountId` | `cardAccountId` (UUID) | — | `200 { "data": {...} }` |
+| `GET` | `/credit-cards/:cardAccountId/statements` | `status`, `dueFrom`, `dueTo`, `limit`, `offset` | — | `200` (listado paginado) |
+| `GET` | `/credit-cards/:cardAccountId/statements/:statementId` | `cardAccountId`, `statementId` | — | `200` (estado, cuotas y pagos) |
+| `POST` | `/credit-cards/:cardAccountId/payments` | `cardAccountId` (UUID) | **`sourceAccountId`**, **`amount`** (> 0), `exchangeRateToBase`, `occurredAt`, `notes` | `201` |
+
+---
+
+## 8. Presupuestos (`/budgets`)
+
+| Método | Ruta | Query / Params | Body (obligatorios en **negrita**) | Respuesta |
+| --- | --- | --- | --- | --- |
+| `GET` | `/budgets` | `categoryId`, `includeInactive`, `periodFrom` (`date`), `periodTo` (`date`), `limit`, `offset` | — | `200` (con ejecución) |
+| `GET` | `/budgets/:budgetId` | `budgetId` (UUID) | — | `200 { "data": {...} }` |
+| `POST` | `/budgets` | — | **`categoryId`** (debe ser `expense`), **`periodStart`**, **`periodEnd`**, **`amount`**, **`currencyCode`**, `name`, `exchangeRateToBase`, `notes` | `201 { "data": {...} }` |
+| `PATCH` | `/budgets/:budgetId` | `budgetId` (UUID) | Al menos 1 campo: `name`, `categoryId`, `periodStart`, `periodEnd`, `amount`, `currencyCode`, `exchangeRateToBase`, `notes`, `isActive` | `200 { "data": {...} }` |
+
+---
+
+## 9. Objetivos de ahorro (`/savings-goals`)
+
+| Método | Ruta | Query / Params | Body (obligatorios en **negrita**) | Respuesta |
+| --- | --- | --- | --- | --- |
+| `GET` | `/savings-goals` | `status`, `limit`, `offset` | — | `200` |
+| `POST` | `/savings-goals` | — | **`name`**, **`targetAmount`**, **`currencyCode`**, `description`, `targetDate` | `201 { "data": {...} }` |
+| `GET` | `/savings-goals/:goalId` | `goalId` (UUID) | — | `200 { "data": {...} }` |
+| `PATCH` | `/savings-goals/:goalId` | `goalId` (UUID) | Al menos 1 campo: `name`, `description`, `targetAmount`, `currencyCode`, `targetDate`, `status` | `200 { "data": {...} }` |
+| `GET` | `/savings-goals/:goalId/contributions` | `status`, `limit`, `offset` | — | `200` |
+| `POST` | `/savings-goals/:goalId/contributions` | `goalId` (UUID) | **`sourceAccountId`**, **`destinationAccountId`**, **`amount`**, `sourceAmount`, `exchangeRateToBase`, `transferExchangeRateToBase`, `occurredAt`, `notes` | `201` |
+| `POST` | `/savings-goals/:goalId/contributions/:contributionId/void` | `goalId`, `contributionId` | **`reason`** | `200` |
+
+---
+
+## 10. Transacciones recurrentes (`/recurring-transactions`)
+
+| Método | Ruta | Query / Params | Body (obligatorios en **negrita**) | Respuesta |
+| --- | --- | --- | --- | --- |
+| `GET` | `/recurring-transactions` | `accountId`, `categoryId`, `transactionType`, `frequency`, `includeInactive`, `nextOccurrenceFrom`, `nextOccurrenceTo`, `limit`, `offset` | — | `200` |
+| `POST` | `/recurring-transactions` | — | **`transactionType`**, **`description`**, **`amount`**, **`accountId`**, **`categoryId`**, **`frequency`**, **`startDate`**, `intervalValue`, `endDate` | `201 { "data": {...} }` |
+| `GET` | `/recurring-transactions/:recurringTransactionId` | `recurringTransactionId` | — | `200 { "data": {...} }` |
+| `PATCH` | `/recurring-transactions/:recurringTransactionId` | `recurringTransactionId` | Al menos 1 campo: `transactionType`, `description`, `amount`, `accountId`, `categoryId`, `frequency`, `intervalValue`, `startDate`, `endDate`, `isActive` | `200 { "data": {...} }` |
+| `POST` | `/recurring-transactions/execute` | — | — | `200 { "data": {...} }` |
+| `GET` | `/recurring-transactions/executions` | `recurringTransactionId`, `status`, `scheduledDateFrom`, `scheduledDateTo`, `limit`, `offset` | — | `200` |
+| `GET` | `/recurring-transactions/executions/:executionId` | `executionId` | — | `200 { "data": {...} }` |
+| `GET` | `/recurring-transactions/:recurringTransactionId/executions` | `recurringTransactionId`, `status`, `scheduledDateFrom`, `scheduledDateTo`, `limit`, `offset` | — | `200` |
+
+---
+
+## 11. Cotizaciones (`/exchange-rates`)
+
+| Método | Ruta | Query / Params | Body (obligatorios en **negrita**) | Respuesta |
+| --- | --- | --- | --- | --- |
+| `GET` | `/exchange-rates` | `fromCurrencyCode`, `toCurrencyCode`, `effectiveFrom`, `effectiveTo`, `limit`, `offset` | — | `200` |
+| `GET` | `/exchange-rates/:exchangeRateId` | `exchangeRateId` | — | `200 { "data": {...} }` |
+| `POST` | `/exchange-rates` | — | **`fromCurrencyCode`**, **`toCurrencyCode`**, **`effectiveDate`**, **`rate`** (> 0), **`source`**, `notes` | `201 { "data": {...} }` |
+| `PATCH` | `/exchange-rates/:exchangeRateId` | `exchangeRateId` | Al menos 1 campo: `fromCurrencyCode`, `toCurrencyCode`, `effectiveDate`, `rate`, `source`, `notes` | `200 { "data": {...} }` |
+
+---
+
+## 12. Dashboard (`/dashboard`) y Auditoría (`/audit`)
+
+| Método | Ruta | Query | Respuesta |
+| --- | --- | --- | --- |
+| `GET` | `/dashboard/summary` | `from` (`YYYY-MM-DD`), `to` (`YYYY-MM-DD`) | `200 { "data": {...} }` (flujo de caja, patrimonio neto, saldos por cuenta, deuda de tarjetas, próximos vencimientos a 30 días) |
+| `GET` | `/audit` | `limit`, `cursor`, `action`, `entityName` | `200` (listado paginado por cursor) |
+
+---
+
+## 13. Catálogo de códigos de error
+
+Fuente: `api/src/errors/error-codes.ts`.
+
+- **HTTP / Genéricos:** `VALIDATION_ERROR` (400), `REQUEST_ERROR` (4xx), `UNSUPPORTED_MEDIA_TYPE` (415), `RATE_LIMIT_EXCEEDED` (429), `INTERNAL_SERVER_ERROR` (500).
+- **Autenticación y hogar:** `INVALID_CREDENTIALS`, `UNAUTHORIZED`, `INVALID_TOKEN`, `SESSION_EXPIRED`, `USER_INACTIVE`, `REFRESH_TOKEN_MISSING`, `INVALID_REFRESH_TOKEN`, `REFRESH_TOKEN_REUSE_DETECTED`, `HOUSEHOLD_ACCESS_DENIED`, `HOUSEHOLD_NOT_FOUND`, `NO_HOUSEHOLD_MEMBERSHIP`, `HOUSEHOLD_SELECTION_REQUIRED`.
+- **Cuentas:** `ACCOUNT_NOT_FOUND`, `ACCOUNT_INACTIVE`, `ACCOUNT_HOLDER_NOT_FOUND`, `INVALID_ACCOUNT_NAME`, `INVALID_ACCOUNT_CURRENCY`, `INVALID_ACCOUNT_CREDIT_CARD_CONFIGURATION`.
+- **Categorías:** `CATEGORY_NOT_FOUND`, `CATEGORY_TYPE_MISMATCH`, `CATEGORY_ALREADY_EXISTS`, `CATEGORY_PARENT_NOT_FOUND`, `CATEGORY_PARENT_INACTIVE`, `CATEGORY_PARENT_TYPE_MISMATCH`, `INVALID_CATEGORY_NAME`, `CATEGORY_SYSTEM_READ_ONLY`, `CATEGORY_PARENT_CYCLE`, `CATEGORY_HAS_ACTIVE_DESCENDANTS`.
+- **Transacciones:** `TRANSACTION_NOT_FOUND`, `TRANSACTION_ALREADY_VOID`, `INVALID_INSTALLMENTS`, `INVALID_TRANSFER_ACCOUNTS`, `TRANSFER_ACCOUNT_NOT_FOUND`, `TRANSFER_ACCOUNT_INACTIVE`, `TRANSFER_EXCHANGE_RATE_MISMATCH`, `INVALID_TRANSACTION_DATE_RANGE`, `INVALID_TRANSACTION_UPDATE_FIELDS`, `TRANSACTION_REQUIRES_SPECIALIZED_OPERATION`, `INVALID_TRANSACTION_VOID_REASON`, `INVALID_IDEMPOTENCY_KEY`, `IDEMPOTENCY_KEY_CONFLICT`.
+- **Monedas y cotizaciones:** `EXCHANGE_RATE_NOT_FOUND`, `EXCHANGE_RATE_REQUIRED`, `INVALID_EXCHANGE_RATE`, `CURRENCY_MISMATCH`, `EXCHANGE_RATE_ALREADY_EXISTS`, `INVALID_EXCHANGE_RATE_CURRENCY_PAIR`, `INVALID_EXCHANGE_RATE_DATE_RANGE`, `INVALID_EXCHANGE_RATE_SOURCE`.
+- **Tarjetas de crédito:** `CREDIT_CARD_NOT_FOUND`, `CREDIT_CARD_INACTIVE`, `CREDIT_CARD_EXPENSE_MUST_BE_POSTED`, `CREDIT_CARD_STATEMENT_NOT_FOUND`, `INVALID_DUE_DATE_RANGE`, `INVALID_PAYMENT_AMOUNT`, `INVALID_SOURCE_ACCOUNT`, `SOURCE_ACCOUNT_NOT_FOUND`, `SOURCE_ACCOUNT_INACTIVE`, `USE_CREDIT_CARD_PAYMENT`.
+- **Presupuestos:** `BUDGET_NOT_FOUND`, `BUDGET_ALREADY_EXISTS`, `INVALID_BUDGET_DATE_RANGE`, `INVALID_BUDGET_NAME`, `BUDGET_CATEGORY_MUST_BE_EXPENSE`.
+- **Objetivos de ahorro:** `SAVINGS_GOAL_NOT_FOUND`, `INVALID_SAVINGS_GOAL_NAME`, `INVALID_SAVINGS_GOAL_TARGET_AMOUNT`, `SAVINGS_GOAL_CURRENCY_IMMUTABLE`, `SAVINGS_GOAL_CANNOT_COMPLETE`, `SAVINGS_GOAL_COMPLETED`, `SAVINGS_GOAL_CANCELLED`, `SAVINGS_GOAL_NOT_ACTIVE`, `INVALID_SAVINGS_GOAL_ACCOUNTS`, `SAVINGS_GOAL_ACCOUNT_TYPE_NOT_SUPPORTED`, `INVALID_SAVINGS_GOAL_CONTRIBUTION_AMOUNT`, `SAVINGS_GOAL_CONTRIBUTION_NOT_FOUND`, `SAVINGS_GOAL_CONTRIBUTION_ALREADY_VOID`, `SAVINGS_GOAL_CONTRIBUTION_TRANSFER_INVALID`, `INVALID_SAVINGS_GOAL_VOID_REASON`.
+- **Recurrentes y auditoría:** `RECURRING_TRANSACTION_NOT_FOUND`, `INVALID_RECURRING_TRANSACTION_DESCRIPTION`, `INVALID_RECURRING_TRANSACTION_AMOUNT`, `INVALID_RECURRING_TRANSACTION_INTERVAL`, `INVALID_RECURRING_TRANSACTION_DATE_RANGE`, `RECURRING_TRANSACTION_ACCOUNT_TYPE_NOT_SUPPORTED`, `INVALID_AUDIT_CURSOR`.
