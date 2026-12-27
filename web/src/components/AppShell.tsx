@@ -10,6 +10,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useIosPullToRefresh } from '../hooks/useIosPullToRefresh';
 import { usePwaInstall } from '../hooks/usePwaInstall';
 import { cn } from '../lib/format';
 import type { NavTab } from '../types/models';
@@ -48,6 +49,7 @@ export function AppShell({
   const { household, logout } = useAuth();
   const { isStandalone, canPromptNative, isIosSafari, promptInstall } =
     usePwaInstall();
+  const pull = useIosPullToRefresh({ onRefresh, refreshing });
   const [installModalOpen, setInstallModalOpen] = useState(false);
 
   const showInstallButton = !isStandalone && (canPromptNative || isIosSafari);
@@ -144,6 +146,37 @@ export function AppShell({
           </div>
         </div>
       </header>
+
+      {pull.active && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none fixed inset-x-0 z-40 flex justify-center transition-transform duration-150"
+          style={{
+            top: 'calc(env(safe-area-inset-top, 0px) + 3.5rem)',
+            transform: `translateY(${pull.spinning ? 14 : Math.min(pull.pullDistance * 0.45, 28)}px)`,
+          }}
+        >
+          <div
+            className={cn(
+              'inline-flex h-9 w-9 items-center justify-center rounded-full border bg-white shadow-md dark:bg-gray-800',
+              pull.ready || pull.spinning
+                ? 'border-blue-200 text-blue-600 dark:border-blue-800/60 dark:text-blue-400'
+                : 'border-gray-200 text-gray-500 dark:border-gray-700 dark:text-gray-400',
+            )}
+          >
+            <RefreshCw
+              className={cn('h-4 w-4', pull.spinning && 'animate-spin')}
+              style={
+                pull.spinning
+                  ? undefined
+                  : {
+                      transform: `rotate(${Math.min((pull.pullDistance / pull.threshold) * 240, 240)}deg)`,
+                    }
+              }
+            />
+          </div>
+        </div>
+      )}
 
       <main className="mx-auto max-w-lg px-3.5 pb-28 pt-4 md:max-w-5xl md:px-6 md:pb-12 md:pt-6">
         {children}
