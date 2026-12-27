@@ -51,7 +51,20 @@ const AUDIT_QUERIES = {
 
     ORDER BY al.created_at DESC, al.id DESC
 
-    LIMIT $8
+    LIMIT $8 OFFSET $9
+  `,
+  count: `
+    SELECT COUNT(*)::integer AS total
+
+    FROM audit_log al
+    INNER JOIN households h
+      ON h.id = al.household_id
+
+    WHERE al.household_id = $1
+      AND ($2::varchar IS NULL OR al.action = $2)
+      AND ($3::varchar IS NULL OR al.entity_name = $3)
+      AND ($4::date IS NULL OR al.created_at >= ($4::date::timestamp AT TIME ZONE h.time_zone))
+      AND ($5::date IS NULL OR al.created_at < (($5::date + 1)::timestamp AT TIME ZONE h.time_zone))
   `,
 } as const;
 
@@ -80,6 +93,7 @@ export async function listAuditLogRows(
     createdFrom?: string | undefined;
     createdTo?: string | undefined;
     limit: number;
+    offset?: number | undefined;
   },
 ): Promise<AuditLogRow[]> {
   const result = await db.query<AuditLogRow>(AUDIT_QUERIES.list, [
@@ -91,7 +105,28 @@ export async function listAuditLogRows(
     filters.createdFrom ?? null,
     filters.createdTo ?? null,
     filters.limit,
+    filters.offset ?? 0,
   ]);
 
   return result.rows;
+}
+
+export async function countAuditLogRows(
+  householdId: string,
+  filters: {
+    action: AuditAction | undefined;
+    entityName: string | undefined;
+    createdFrom?: string | undefined;
+    createdTo?: string | undefined;
+  },
+): Promise<number> {
+  const result = await db.query<{ total: number }>(AUDIT_QUERIES.count, [
+    householdId,
+    filters.action ?? null,
+    filters.entityName ?? null,
+    filters.createdFrom ?? null,
+    filters.createdTo ?? null,
+  ]);
+
+  return result.rows[0]?.total ?? 0;
 }

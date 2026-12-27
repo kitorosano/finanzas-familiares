@@ -4,6 +4,8 @@ import { EMAIL_PATTERN, UUID_PATTERN } from '../../constants/patterns.js';
 import { SCHEMA_ADDITIONAL_PROPERTIES } from '../../constants/schema.js';
 
 import {
+  AUTH_DISPLAY_NAME_MAX_LENGTH,
+  AUTH_DISPLAY_NAME_MIN_LENGTH,
   AUTH_EMAIL_MAX_LENGTH,
   AUTH_EMAIL_MIN_LENGTH,
   AUTH_NEW_PASSWORD_MIN_LENGTH,
@@ -53,6 +55,21 @@ export const AUTH_CHANGE_PASSWORD_SCHEMA = {
         type: 'string',
         minLength: AUTH_NEW_PASSWORD_MIN_LENGTH,
         maxLength: AUTH_PASSWORD_MAX_LENGTH,
+      },
+    },
+  },
+} satisfies FastifySchema;
+
+export const AUTH_UPDATE_PROFILE_SCHEMA = {
+  body: {
+    type: 'object',
+    additionalProperties: SCHEMA_ADDITIONAL_PROPERTIES,
+    required: ['displayName'],
+    properties: {
+      displayName: {
+        type: 'string',
+        minLength: AUTH_DISPLAY_NAME_MIN_LENGTH,
+        maxLength: AUTH_DISPLAY_NAME_MAX_LENGTH,
       },
     },
   },

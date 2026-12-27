@@ -7,6 +7,7 @@ import type {
   HouseholdRow,
   RefreshRow,
   UserPasswordRow,
+  UserProfileRow,
   UserRow,
 } from './auth.types.js';
 
@@ -169,6 +170,28 @@ const AUTH_QUERIES = {
     FROM users
     WHERE id = $1
     FOR UPDATE
+  `,
+  findUserProfileForUpdate: `
+    SELECT
+      id::text AS id,
+      email,
+      display_name,
+      is_active
+    FROM users
+    WHERE id = $1
+    FOR UPDATE
+  `,
+  updateUserDisplayName: `
+    UPDATE users
+    SET
+      display_name = $2,
+      updated_at = NOW()
+    WHERE id = $1
+    RETURNING
+      id::text AS id,
+      email,
+      display_name,
+      is_active
   `,
   updateUserPasswordHash: `
     UPDATE users
@@ -364,6 +387,29 @@ export async function findUserPasswordForUpdate(
   const result = await client.query<UserPasswordRow>(
     AUTH_QUERIES.findUserPasswordForUpdate,
     [userId],
+  );
+  return result.rows[0];
+}
+
+export async function findUserProfileForUpdate(
+  client: PoolClient,
+  userId: string,
+): Promise<UserProfileRow | undefined> {
+  const result = await client.query<UserProfileRow>(
+    AUTH_QUERIES.findUserProfileForUpdate,
+    [userId],
+  );
+  return result.rows[0];
+}
+
+export async function updateUserDisplayName(
+  client: PoolClient,
+  userId: string,
+  displayName: string,
+): Promise<UserProfileRow | undefined> {
+  const result = await client.query<UserProfileRow>(
+    AUTH_QUERIES.updateUserDisplayName,
+    [userId, displayName],
   );
   return result.rows[0];
 }

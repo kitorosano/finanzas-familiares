@@ -14,16 +14,22 @@ import {
 import {
   AUTH_CHANGE_PASSWORD_SCHEMA,
   AUTH_LOGIN_SCHEMA,
+  AUTH_UPDATE_PROFILE_SCHEMA,
 } from './auth.schema.js';
 import {
   changeUserPassword,
   loginUser,
   refreshSession,
   revokeSession,
+  updateUserProfile,
 } from './auth.service.js';
 import { clearRefreshCookie } from './auth.utils.js';
 
-import type { ChangePasswordBody, LoginBody } from './auth.types.js';
+import type {
+  ChangePasswordBody,
+  LoginBody,
+  UpdateProfileBody,
+} from './auth.types.js';
 
 export const authRoutes: FastifyPluginAsync = async (app) => {
   app.post<{ Body: LoginBody }>(
@@ -118,6 +124,20 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
         household: request.auth.household,
         sessionId: request.auth.sessionId,
       };
+    },
+  );
+
+  app.patch<{ Body: UpdateProfileBody }>(
+    '/me',
+    {
+      preHandler: [app.authenticate],
+      schema: AUTH_UPDATE_PROFILE_SCHEMA,
+    },
+    async (request, reply) => {
+      const scope = getHouseholdScope(request);
+      const user = await updateUserProfile(scope, request.body);
+
+      return reply.code(200).send({ user });
     },
   );
 

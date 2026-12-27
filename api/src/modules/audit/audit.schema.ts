@@ -28,6 +28,10 @@ export const AUDIT_LIST_SCHEMA = {
         maximum: AUDIT_LIST_LIMIT_MAX,
         default: AUDIT_LIST_LIMIT_DEFAULT,
       },
+      offset: {
+        type: 'integer',
+        minimum: 0,
+      },
       cursor: {
         type: 'string',
         minLength: AUDIT_CURSOR_MIN_LENGTH,

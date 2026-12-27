@@ -14,6 +14,7 @@ export interface AuditLogInput {
 
 export interface AuditQuerystring {
   limit?: number;
+  offset?: number;
   cursor?: string;
   action?: AuditAction;
   entityName?: string;
@@ -41,6 +42,8 @@ export interface AuditLogResult {
   data: AuditLogRow[];
   pagination: {
     limit: number;
+    offset: number;
+    total: number;
     hasMore: boolean;
     nextCursor: string | null;
   };
