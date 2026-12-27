@@ -1,14 +1,17 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Vacía movimientos registrados y sus registros dependientes (cuotas, estados de tarjeta,
-# aportes a objetivos, ejecuciones de recurrentes, llaves de idempotencia y borradores de WhatsApp),
-# preservando usuarios, hogar, cuentas, categorías, cotizaciones, presupuestos, objetivos y recurrentes.
+# Reset general de datos operativos y de prueba de la base de datos:
+# - BORRA: transacciones, etiquetas (tags), presupuestos, objetivos de ahorro y aportes,
+#   recurrentes y ejecuciones, compras/cuotas/estados/pagos de tarjetas, historial de
+#   auditoría, llaves de idempotencia, borradores/mensajes de WhatsApp y categorías personalizadas.
+# - RESTAURA: las 14 categorías por defecto (activas, editables por hogar).
+# - CONSERVA: usuarios, sesiones, membresías, configuración de hogar, cuentas y tarjetas,
+#   monedas y cotizaciones.
 #
 # Uso:
 #   sudo ./scripts/reset-transactions.sh --dry-run
 #   sudo ./scripts/reset-transactions.sh
-#   sudo ./scripts/reset-transactions.sh --include-all-audit
 #   sudo ./scripts/reset-transactions.sh --no-backup --yes
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -16,7 +19,6 @@ CONTAINER="${PG_CONTAINER:-finanzas-postgres}"
 ENV_FILE="${FINANZAS_ENV_FILE:-/home/ubuntu/finanzas/.env}"
 
 DRY_RUN=false
-INCLUDE_ALL_AUDIT=false
 DO_BACKUP=true
 ASSUME_YES=false
 
@@ -25,9 +27,6 @@ for arg in "$@"; do
     --dry-run)
       DRY_RUN=true
       ;;
-    --include-all-audit)
-      INCLUDE_ALL_AUDIT=true
-      ;;
     --no-backup)
       DO_BACKUP=false
       ;;
@@ -35,7 +34,7 @@ for arg in "$@"; do
       ASSUME_YES=true
       ;;
     -h|--help)
-      sed -n '4,13p' "$0"
+      sed -n '4,16p' "$0"
       exit 0
       ;;
     *)
@@ -58,22 +57,32 @@ DB_USER="${POSTGRES_USER:-finanzas_app}"
 
 show_counts() {
   docker exec -i "$CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 <<'SQL'
-SELECT tabla, registros FROM (
-  SELECT 'transactions' AS tabla, COUNT(*) AS registros FROM public.transactions
-  UNION ALL SELECT 'credit_card_purchases', COUNT(*) FROM public.credit_card_purchases
-  UNION ALL SELECT 'credit_card_installments', COUNT(*) FROM public.credit_card_installments
-  UNION ALL SELECT 'credit_card_statements', COUNT(*) FROM public.credit_card_statements
-  UNION ALL SELECT 'credit_card_statement_payments', COUNT(*) FROM public.credit_card_statement_payments
-  UNION ALL SELECT 'savings_goal_contributions', COUNT(*) FROM public.savings_goal_contributions
-  UNION ALL SELECT 'recurring_transaction_executions', COUNT(*) FROM public.recurring_transaction_executions
-  UNION ALL SELECT 'transaction_idempotency_keys', COUNT(*) FROM public.transaction_idempotency_keys
-  UNION ALL SELECT 'transaction_tags', COUNT(*) FROM public.transaction_tags
-  UNION ALL SELECT 'whatsapp.transaction_drafts', COUNT(*) FROM whatsapp_integration.transaction_drafts
-  UNION ALL SELECT 'audit_log (movimientos/aportes)', COUNT(*) FROM public.audit_log
-    WHERE entity_name IN ('transactions', 'savings_goal_contributions')
-  UNION ALL SELECT 'audit_log (total)', COUNT(*) FROM public.audit_log
+SELECT seccion, tabla, registros FROM (
+  SELECT 'BORRAR' AS seccion, 'transactions' AS tabla, COUNT(*) AS registros FROM public.transactions
+  UNION ALL SELECT 'BORRAR', 'tags', COUNT(*) FROM public.tags
+  UNION ALL SELECT 'BORRAR', 'transaction_tags', COUNT(*) FROM public.transaction_tags
+  UNION ALL SELECT 'BORRAR', 'budgets', COUNT(*) FROM public.budgets
+  UNION ALL SELECT 'BORRAR', 'savings_goals', COUNT(*) FROM public.savings_goals
+  UNION ALL SELECT 'BORRAR', 'savings_goal_contributions', COUNT(*) FROM public.savings_goal_contributions
+  UNION ALL SELECT 'BORRAR', 'recurring_transactions', COUNT(*) FROM public.recurring_transactions
+  UNION ALL SELECT 'BORRAR', 'recurring_transaction_executions', COUNT(*) FROM public.recurring_transaction_executions
+  UNION ALL SELECT 'BORRAR', 'credit_card_purchases', COUNT(*) FROM public.credit_card_purchases
+  UNION ALL SELECT 'BORRAR', 'credit_card_installments', COUNT(*) FROM public.credit_card_installments
+  UNION ALL SELECT 'BORRAR', 'credit_card_statements', COUNT(*) FROM public.credit_card_statements
+  UNION ALL SELECT 'BORRAR', 'credit_card_statement_payments', COUNT(*) FROM public.credit_card_statement_payments
+  UNION ALL SELECT 'BORRAR', 'transaction_idempotency_keys', COUNT(*) FROM public.transaction_idempotency_keys
+  UNION ALL SELECT 'BORRAR', 'audit_log', COUNT(*) FROM public.audit_log
+  UNION ALL SELECT 'BORRAR', 'whatsapp.transaction_drafts', COUNT(*) FROM whatsapp_integration.transaction_drafts
+  UNION ALL SELECT 'BORRAR', 'whatsapp.processed_messages', COUNT(*) FROM whatsapp_integration.processed_messages
+  UNION ALL SELECT 'RESTAURAR', 'categories (actuales -> 14 por defecto)', COUNT(*) FROM public.categories
+  UNION ALL SELECT 'CONSERVAR', 'users', COUNT(*) FROM public.users
+  UNION ALL SELECT 'CONSERVAR', 'households', COUNT(*) FROM public.households
+  UNION ALL SELECT 'CONSERVAR', 'accounts (cuentas y tarjetas)', COUNT(*) FROM public.accounts
+  UNION ALL SELECT 'CONSERVAR', 'exchange_rates', COUNT(*) FROM public.exchange_rates
 ) t
-ORDER BY tabla;
+ORDER BY
+  CASE seccion WHEN 'BORRAR' THEN 1 WHEN 'RESTAURAR' THEN 2 ELSE 3 END,
+  tabla;
 SQL
 }
 
@@ -88,13 +97,12 @@ fi
 
 if [ "$ASSUME_YES" = false ]; then
   echo ""
-  echo "ATENCIÓN: esto eliminará TODOS los movimientos y sus dependencias en '${DB_NAME}'."
-  echo "Se conservarán: usuarios, hogar, cuentas, categorías, cotizaciones, presupuestos, objetivos y recurrentes."
-  if [ "$INCLUDE_ALL_AUDIT" = true ]; then
-    echo "Además se vaciará TODA la tabla public.audit_log (--include-all-audit)."
-  fi
-  read -r -p "Escribí VACIAR para confirmar: " CONFIRM
-  if [ "$CONFIRM" != "VACIAR" ]; then
+  echo "ATENCIÓN: esto realizará un RESET GENERAL de datos en '${DB_NAME}':"
+  echo "  - Borrará transacciones, etiquetas, presupuestos, ahorros, recurrentes, estados/cuotas de tarjetas, auditoría y borradores de WhatsApp."
+  echo "  - Restaurará únicamente las 14 categorías por defecto."
+  echo "  - Conservará usuarios, sesiones, configuración de hogar, cuentas/tarjetas y cotizaciones."
+  read -r -p "Escribí RESET para confirmar: " CONFIRM
+  if [ "$CONFIRM" != "RESET" ]; then
     echo "Operación cancelada."
     exit 1
   fi
@@ -105,28 +113,66 @@ if [ "$DO_BACKUP" = true ]; then
   "${SCRIPT_DIR}/backup-db.sh"
 fi
 
-AUDIT_SQL="DELETE FROM public.audit_log WHERE entity_name IN ('transactions', 'savings_goal_contributions');"
-if [ "$INCLUDE_ALL_AUDIT" = true ]; then
-  AUDIT_SQL="TRUNCATE TABLE public.audit_log;"
-fi
-
-docker exec -i "$CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 <<SQL
+docker exec -i "$CONTAINER" psql -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 <<'SQL'
 BEGIN;
+
 TRUNCATE TABLE
   public.transaction_idempotency_keys,
   public.transaction_tags,
+  public.tags,
   public.savings_goal_contributions,
+  public.savings_goals,
+  public.budgets,
   public.credit_card_statement_payments,
   public.credit_card_installments,
   public.credit_card_purchases,
   public.credit_card_statements,
   public.recurring_transaction_executions,
+  public.recurring_transactions,
   public.transactions,
-  whatsapp_integration.transaction_drafts;
-${AUDIT_SQL}
+  public.audit_log,
+  whatsapp_integration.transaction_drafts,
+  whatsapp_integration.processed_messages;
+
+DELETE FROM public.categories;
+
+INSERT INTO public.categories (
+  household_id,
+  name,
+  category_type,
+  is_system,
+  is_active,
+  sort_order
+)
+SELECT
+  h.id,
+  d.name,
+  d.category_type,
+  FALSE,
+  TRUE,
+  d.sort_order
+FROM public.households h
+CROSS JOIN (
+  VALUES
+    ('Alimentación',          'expense', 10),
+    ('Vivienda',              'expense', 20),
+    ('Transporte',            'expense', 30),
+    ('Salud',                 'expense', 40),
+    ('Educación',             'expense', 50),
+    ('Servicios',             'expense', 60),
+    ('Entretenimiento',       'expense', 70),
+    ('Compras personales',    'expense', 80),
+    ('Restaurantes',          'expense', 90),
+    ('Viajes',                'expense', 100),
+    ('Otros gastos',          'expense', 110),
+    ('Salario',               'income',  10),
+    ('Trabajo independiente', 'income',  20),
+    ('Otros ingresos',        'income',  30)
+) AS d(name, category_type, sort_order);
+
 COMMIT;
 SQL
 
 echo ""
-echo "Movimientos vaciados correctamente. Estado posterior:"
+echo "Reset general completado correctamente. Estado posterior:"
 show_counts
