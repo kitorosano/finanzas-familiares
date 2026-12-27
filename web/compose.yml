@@ -1,0 +1,23 @@
+services:
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: finanzas-web
+    restart: unless-stopped
+    networks:
+      - n8n-traefik_default
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.finanzas-web.rule=Host(`finanzas.kebu.dev`)"
+      - "traefik.http.routers.finanzas-web.entrypoints=websecure"
+      - "traefik.http.routers.finanzas-web.tls.certresolver=myresolver"
+      - "traefik.http.routers.finanzas-web.service=finanzas-web"
+      - "traefik.http.services.finanzas-web.loadbalancer.server.port=80"
+      - "traefik.http.routers.finanzas-http-catch.rule=Host(`finanzas.kebu.dev`)"
+      - "traefik.http.routers.finanzas-http-catch.entrypoints=web"
+      - "traefik.http.routers.finanzas-http-catch.middlewares=redirect-to-https@docker"
+
+networks:
+  n8n-traefik_default:
+    external: true

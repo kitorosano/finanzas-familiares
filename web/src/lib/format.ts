@@ -1,0 +1,104 @@
+export function cn(...classes: Array<string | false | null | undefined>): string {
+  return classes.filter(Boolean).join(' ');
+}
+
+const CURRENCY_LOCALES: Record<string, string> = {
+  UYU: 'es-UY',
+  USD: 'en-US',
+  ARS: 'es-AR',
+  BRL: 'pt-BR',
+};
+
+const CURRENCY_SYMBOLS: Record<string, string> = {
+  UYU: '$',
+  USD: 'US$',
+  ARS: 'AR$',
+  BRL: 'R$',
+};
+
+export function formatMoney(
+  amount: string | number | null | undefined,
+  currency: string = 'UYU',
+): string {
+  if (amount === null || amount === undefined || amount === '') {
+    return '—';
+  }
+  const num = typeof amount === 'string' ? Number(amount) : amount;
+  if (!Number.isFinite(num)) {
+    return '—';
+  }
+
+  const code = currency.toUpperCase();
+  const abs = Math.abs(num);
+  const sign = num < 0 ? '-' : '';
+  const locale = CURRENCY_LOCALES[code] ?? 'es-UY';
+  const symbol = CURRENCY_SYMBOLS[code] ?? `${code} `;
+
+  try {
+    const formatted = new Intl.NumberFormat(locale, {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(abs);
+    return `${sign}${symbol} ${formatted}`.replace(/\s+/g, ' ').trim();
+  } catch {
+    return `${sign}${symbol}${abs.toFixed(2)}`;
+  }
+}
+
+export function formatDate(iso: string | Date | null | undefined): string {
+  if (!iso) return '—';
+  const str = typeof iso === 'string' ? iso : iso.toISOString();
+  // Pure YYYY-MM-DD: format without timezone shift
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
+  if (dateOnly) {
+    const d = new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+    return new Intl.DateTimeFormat('es-UY', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    }).format(d);
+  }
+  const d = new Date(str);
+  if (Number.isNaN(d.getTime())) return str;
+  return new Intl.DateTimeFormat('es-UY', {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(d);
+}
+
+export function formatDateInput(date?: Date | string | null): string {
+  if (typeof date === 'string') {
+    const dateOnly = /^(\d{4}-\d{2}-\d{2})/.exec(date);
+    if (dateOnly) return dateOnly[1];
+    const parsed = new Date(date);
+    if (!Number.isNaN(parsed.getTime())) {
+      const y = parsed.getFullYear();
+      const m = String(parsed.getMonth() + 1).padStart(2, '0');
+      const d = String(parsed.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+  }
+  const d = date instanceof Date ? date : new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function monthRange(
+  year: number,
+  monthIndex: number,
+): { from: string; to: string } {
+  const first = new Date(year, monthIndex, 1);
+  const last = new Date(year, monthIndex + 1, 0);
+  return {
+    from: formatDateInput(first),
+    to: formatDateInput(last),
+  };
+}
+
+export function currentMonthRange(): { from: string; to: string } {
+  const now = new Date();
+  return monthRange(now.getFullYear(), now.getMonth());
+}
