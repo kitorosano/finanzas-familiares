@@ -46,6 +46,10 @@ export function CategoriesSection({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [confirmDeleteCatId, setConfirmDeleteCatId] = useState<string | null>(
+    null,
+  );
+  const [deletingCatId, setDeletingCatId] = useState<string | null>(null);
 
   const [newTagName, setNewTagName] = useState('');
   const [newTagColor, setNewTagColor] = useState<TagColor>('blue');
@@ -138,6 +142,25 @@ export function CategoriesSection({
       );
     } finally {
       setTogglingId(null);
+    }
+  };
+
+  const handleDeleteCategory = async (catId: string) => {
+    setDeletingCatId(catId);
+    setError(null);
+    try {
+      await api.deleteCategory(catId);
+      setConfirmDeleteCatId(null);
+      onChanged();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo eliminar la categoría.',
+      );
+      setConfirmDeleteCatId(null);
+    } finally {
+      setDeletingCatId(null);
     }
   };
 
@@ -255,6 +278,28 @@ export function CategoriesSection({
                   >
                     <Lock className="h-3.5 w-3.5" />
                   </span>
+                ) : confirmDeleteCatId === cat.id ? (
+                  <div className="flex shrink-0 items-center gap-1">
+                    <span className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                      ¿Borrar?
+                    </span>
+                    <IconButton
+                      label="Confirmar borrado"
+                      variant="danger"
+                      loading={deletingCatId === cat.id}
+                      onClick={() => {
+                        void handleDeleteCategory(cat.id);
+                      }}
+                    >
+                      <Check className="h-3.5 w-3.5" />
+                    </IconButton>
+                    <IconButton
+                      label="Cancelar"
+                      onClick={() => setConfirmDeleteCatId(null)}
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </IconButton>
+                  </div>
                 ) : (
                   <div className="flex shrink-0 items-center gap-0.5">
                     <IconButton
@@ -276,6 +321,13 @@ export function CategoriesSection({
                       }}
                     >
                       <Power className="h-3.5 w-3.5" />
+                    </IconButton>
+                    <IconButton
+                      label="Eliminar categoría"
+                      variant="danger"
+                      onClick={() => setConfirmDeleteCatId(cat.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
                     </IconButton>
                   </div>
                 )}

@@ -8,6 +8,7 @@ const TAB_PATHS: Record<NavTab, string> = {
 };
 
 const MORE_SECTION_SLUGS: Record<MoreSection, string> = {
+  'available-balance': 'disponible',
   'credit-cards': 'tarjetas',
   budgets: 'presupuestos',
   'savings-goals': 'objetivos',

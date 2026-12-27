@@ -1,6 +1,7 @@
 export type NavTab = 'dashboard' | 'transactions' | 'accounts' | 'more';
 
 export type MoreSection =
+  | 'available-balance'
   | 'credit-cards'
   | 'budgets'
   | 'savings-goals'

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Eye, EyeOff, Plus, Wallet } from 'lucide-react';
 import { AccountCard } from '../components/accounts/AccountCard';
 import { AccountFormModal } from '../components/accounts/AccountFormModal';
@@ -6,23 +6,25 @@ import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import { ErrorAlert } from '../components/ui/ErrorAlert';
 import { IconButton } from '../components/ui/IconButton';
+import { sortAccounts } from '../lib/accountForm';
 import { api } from '../lib/api';
-import type { Account } from '../types/models';
+import type { Account, HouseholdMember } from '../types/models';
 
 export interface AccountsPageProps {
   refreshKey: number;
+  members: HouseholdMember[];
   onChanged: () => void;
 }
 
 export default function AccountsPage({
   refreshKey,
+  members,
   onChanged,
 }: AccountsPageProps) {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [showInactive, setShowInactive] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [togglingId, setTogglingId] = useState<string | null>(null);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Account | null>(null);
@@ -48,20 +50,7 @@ export default function AccountsPage({
     void loadAccounts();
   }, [loadAccounts, refreshKey]);
 
-  const handleToggleActive = async (acc: Account) => {
-    setTogglingId(acc.id);
-    setError(null);
-    try {
-      await api.updateAccount(acc.id, { isActive: !acc.isActive });
-      onChanged();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : 'No se pudo actualizar la cuenta.',
-      );
-    } finally {
-      setTogglingId(null);
-    }
-  };
+  const sortedAccounts = useMemo(() => sortAccounts(accounts), [accounts]);
 
   return (
     <div className="space-y-4">
@@ -71,7 +60,7 @@ export default function AccountsPage({
             Cuentas
           </h1>
           <span className="rounded-full bg-gray-200/80 px-2 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300">
-            {accounts.length}
+            {sortedAccounts.length}
           </span>
         </div>
 
@@ -107,31 +96,27 @@ export default function AccountsPage({
       {error && <ErrorAlert message={error} />}
 
       {loading ? (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {Array.from({ length: 4 }).map((_, idx) => (
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 lg:grid-cols-4">
+          {Array.from({ length: 6 }).map((_, idx) => (
             <div
               key={idx}
-              className="h-28 animate-pulse rounded-xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800"
+              className="h-[152px] animate-pulse rounded-2xl border border-gray-200 bg-white dark:border-gray-700 dark:bg-gray-800"
             />
           ))}
         </div>
-      ) : accounts.length === 0 ? (
+      ) : sortedAccounts.length === 0 ? (
         <Card>
           <EmptyState icon={Wallet} message="No hay cuentas registradas." />
         </Card>
       ) : (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {accounts.map((acc) => (
+        <div className="grid grid-cols-2 gap-2.5 sm:gap-3 md:grid-cols-3 lg:grid-cols-4">
+          {sortedAccounts.map((acc) => (
             <AccountCard
               key={acc.id}
               account={acc}
-              toggling={togglingId === acc.id}
               onEdit={(item) => {
                 setEditing(item);
                 setModalOpen(true);
-              }}
-              onToggleActive={(item) => {
-                void handleToggleActive(item);
               }}
             />
           ))}
@@ -141,6 +126,7 @@ export default function AccountsPage({
       <AccountFormModal
         open={modalOpen}
         editing={editing}
+        members={members}
         onClose={() => {
           setModalOpen(false);
           setEditing(null);

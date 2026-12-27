@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { AlertsBanner } from '../components/dashboard/AlertsBanner';
-import { AvailableBalanceCard } from '../components/dashboard/AvailableBalanceCard';
 import { BudgetExecutionChart } from '../components/dashboard/BudgetExecutionChart';
 import { CashFlowComparisonChart } from '../components/dashboard/CashFlowComparisonChart';
 import { CashFlowRow } from '../components/dashboard/CashFlowRow';
@@ -14,7 +13,6 @@ import { ErrorAlert } from '../components/ui/ErrorAlert';
 import { api } from '../lib/api';
 import { monthRange } from '../lib/format';
 import type {
-  AvailableBalance,
   Budget,
   DashboardAlerts,
   DashboardSummary,
@@ -70,8 +68,6 @@ export default function DashboardPage({
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
   const [alerts, setAlerts] = useState<DashboardAlerts | null>(null);
-  const [availableBalance, setAvailableBalance] =
-    useState<AvailableBalance | null>(null);
   const [trends, setTrends] = useState<DashboardTrends | null>(null);
   const [trendsMonths, setTrendsMonths] = useState<DashboardTrendsWindow>(6);
   const [trendsLoading, setTrendsLoading] = useState(true);
@@ -91,37 +87,29 @@ export default function DashboardPage({
     setLoading(true);
     setError(null);
     try {
-      const [
-        summaryData,
-        expenseList,
-        budgetsRes,
-        goalsRes,
-        alertsData,
-        availableData,
-      ] = await Promise.all([
-        api.getDashboardSummary(range.from, range.to),
-        fetchMonthlyExpenses(range.from, range.to).catch(
-          () => [] as Transaction[],
-        ),
-        api
-          .listBudgets({
-            periodFrom: range.from,
-            periodTo: range.to,
-            limit: 50,
-          })
-          .catch(() => ({ data: [] as Budget[] })),
-        api
-          .listSavingsGoals({ status: 'active', limit: 20 })
-          .catch(() => ({ data: [] as SavingsGoal[] })),
-        api.getDashboardAlerts().catch(() => null),
-        api.getAvailableBalance().catch(() => null),
-      ]);
+      const [summaryData, expenseList, budgetsRes, goalsRes, alertsData] =
+        await Promise.all([
+          api.getDashboardSummary(range.from, range.to),
+          fetchMonthlyExpenses(range.from, range.to).catch(
+            () => [] as Transaction[],
+          ),
+          api
+            .listBudgets({
+              periodFrom: range.from,
+              periodTo: range.to,
+              limit: 50,
+            })
+            .catch(() => ({ data: [] as Budget[] })),
+          api
+            .listSavingsGoals({ status: 'active', limit: 20 })
+            .catch(() => ({ data: [] as SavingsGoal[] })),
+          api.getDashboardAlerts().catch(() => null),
+        ]);
       setSummary(summaryData);
       setExpenses(expenseList);
       setBudgets(budgetsRes.data);
       setGoals(goalsRes.data);
       setAlerts(alertsData);
-      setAvailableBalance(availableData);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'No se pudo cargar el resumen.',
@@ -216,13 +204,6 @@ export default function DashboardPage({
               baseCurrency={baseCurrency}
             />
           </div>
-
-          {availableBalance && (
-            <AvailableBalanceCard
-              data={availableBalance}
-              onManageRates={() => onNavigate('more', 'rates')}
-            />
-          )}
 
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
             <ExpenseByCategoryChart

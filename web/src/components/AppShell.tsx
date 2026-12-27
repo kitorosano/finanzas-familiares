@@ -6,12 +6,9 @@ import {
   EyeOff,
   Home,
   LogOut,
-  Monitor,
-  Moon,
   MoreHorizontal,
   Plus,
   RefreshCw,
-  Sun,
   Wallet,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -53,23 +50,13 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const { household, logout } = useAuth();
-  const { themeMode, cycleTheme, privacyMode, togglePrivacyMode } =
-    usePreferences();
+  const { privacyMode, togglePrivacyMode } = usePreferences();
   const { isStandalone, canPromptNative, isIosSafari, promptInstall } =
     usePwaInstall();
   const pull = useIosPullToRefresh({ onRefresh, refreshing });
   const [installModalOpen, setInstallModalOpen] = useState(false);
 
   const showInstallButton = !isStandalone && (canPromptNative || isIosSafari);
-
-  const ThemeIcon =
-    themeMode === 'light' ? Sun : themeMode === 'dark' ? Moon : Monitor;
-  const themeLabel =
-    themeMode === 'light'
-      ? 'Tema: Claro (cambiar)'
-      : themeMode === 'dark'
-        ? 'Tema: Oscuro (cambiar)'
-        : 'Tema: Sistema (cambiar)';
 
   const handleInstallClick = () => {
     if (canPromptNative) {
@@ -156,26 +143,6 @@ export function AppShell({
               ) : (
                 <Eye className="h-4 w-4" />
               )}
-            </button>
-            <button
-              type="button"
-              onClick={cycleTheme}
-              aria-label={themeLabel}
-              title={themeLabel}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
-            >
-              <ThemeIcon className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={onRefresh}
-              aria-label="Actualizar"
-              title="Actualizar"
-              className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-gray-600 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-300 dark:hover:bg-gray-700 dark:hover:text-white"
-            >
-              <RefreshCw
-                className={cn('h-4 w-4', refreshing && 'animate-spin')}
-              />
             </button>
             <button
               type="button"

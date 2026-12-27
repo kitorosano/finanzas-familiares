@@ -9,7 +9,12 @@ import {
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { cn, formatMoney, formatPercent } from '../../lib/format';
-import type { Account, CreditCard, CurrencyCode } from '../../types/models';
+import type {
+  Account,
+  CreditCard,
+  CurrencyCode,
+  HouseholdMember,
+} from '../../types/models';
 import { AccountFormModal } from '../accounts/AccountFormModal';
 import { Badge } from '../ui/Badge';
 import { Card } from '../ui/Card';
@@ -22,6 +27,7 @@ import { StatementsDrawer } from './StatementsDrawer';
 
 export interface CreditCardsSectionProps {
   accounts: Account[];
+  members?: HouseholdMember[];
   baseCurrencyCode: CurrencyCode;
   refreshKey: number;
   onChanged: () => void;
@@ -29,6 +35,7 @@ export interface CreditCardsSectionProps {
 
 export function CreditCardsSection({
   accounts,
+  members = [],
   baseCurrencyCode,
   refreshKey,
   onChanged,
@@ -278,6 +285,7 @@ export function CreditCardsSection({
       <AccountFormModal
         open={editingAccount !== null}
         editing={editingAccount}
+        members={members}
         onClose={() => setEditingAccount(null)}
         onSaved={() => {
           void loadCards();
