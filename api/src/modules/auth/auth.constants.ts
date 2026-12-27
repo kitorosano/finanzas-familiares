@@ -13,11 +13,13 @@ export const REFRESH_TTL_MS = env.refreshTokenTtlSeconds * 1000;
 
 export const REFRESH_COOKIE_NAME = 'finanzas_refresh';
 
+export const REFRESH_COOKIE_PATH = process.env.REFRESH_COOKIE_PATH || '/';
+
 export const REFRESH_COOKIE_OPTIONS = {
   httpOnly: true,
   secure: env.isProduction,
   sameSite: 'strict' as const,
-  path: '/auth',
+  path: REFRESH_COOKIE_PATH,
   maxAge: env.refreshTokenTtlSeconds,
 };
 
