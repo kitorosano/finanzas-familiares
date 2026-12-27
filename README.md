@@ -113,6 +113,17 @@ El proyecto busca centralizar la información financiera del hogar en una única
 - Validación de schemas en rutas.
 - Manejo centralizado de errores.
 - Typecheck y build de TypeScript.
+- Exposición HTTPS mediante Traefik en `https://finanzas.kebu.dev/api` (con `StripPrefix=/api` y cookie de refresh configurable vía `REFRESH_COOKIE_PATH`, default `/`), manteniendo acceso interno `http://finanzas-api:3000` para n8n.
+
+### Aplicación web (Fase 1 MVP)
+
+PWA mobile-first en `web/` (React 19, Vite, TypeScript, Tailwind CSS, Flowbite, `lucide-react`), servida con Nginx y Traefik en `https://finanzas.kebu.dev`:
+
+- Inicio de sesión con renovación automática de sesión por cookie `HttpOnly` (`SameSite=Strict`, `Secure`, `Path=/`).
+- Dashboard mensual con patrimonio neto, flujo de caja, saldos por cuenta y próximos vencimientos de tarjetas.
+- Movimientos: alta/edición/anulación (`void`), filtros por tipo/cuenta/categoría/fechas y paginación.
+- Cuentas: listado, creación, edición, activación/desactivación y configuración de tarjetas de crédito.
+- Categorías (sistema solo lectura + personalizadas) y cotizaciones históricas.
 
 ## Desarrollo local
 
@@ -121,6 +132,19 @@ Desde la carpeta `api`:
 ```bash
 npm install
 npm run dev
+```
+
+Para el panel web (carpeta `web`):
+
+```bash
+npm install
+npm run dev
+```
+
+Despliegue en contenedor:
+
+```bash
+cd web && docker compose up -d --build
 ```
 
 ## Documentación y planificación

@@ -56,7 +56,7 @@ Los distintos canales no deben implementar lógica financiera por su cuenta. Deb
 - [x] Configurar variables de entorno y secretos.
 - [x] Configurar PostgreSQL y persistencia.
 - [x] Desplegar la API mediante Docker Compose (red interna con n8n).
-- [ ] Configurar dominio y HTTPS mediante proxy inverso (Traefik, requerido para el panel web).
+- [x] Configurar dominio y HTTPS mediante proxy inverso (`https://finanzas.kebu.dev/api` vía Traefik con `StripPrefix=/api` y `REFRESH_COOKIE_PATH` configurable).
 - [x] Verificar health check, readiness y conectividad.
 - [x] Definir estrategia de backups y recuperación (`scripts/backup-db.sh`, `scripts/restore-db.sh` y cron diario).
 
@@ -144,18 +144,20 @@ La palabra clave debe servir como una forma explícita de iniciar el flujo guiad
 
 **Objetivo:** disponer de una interfaz central para administrar y consultar las finanzas del hogar.
 
+La **Fase 1 (MVP)** está desplegada como PWA mobile-first (React + Vite + Tailwind + Flowbite) en `https://finanzas.kebu.dev` (`web/`).
+
 Funcionalidades previstas:
 
-- [ ] Autenticación de usuarios.
-- [ ] Dashboard financiero.
-- [ ] Gestión de cuentas.
-- [ ] Registro y consulta de transacciones.
-- [ ] Administración de categorías.
+- [x] Autenticación de usuarios.
+- [x] Dashboard financiero.
+- [x] Gestión de cuentas.
+- [x] Registro y consulta de transacciones.
+- [x] Administración de categorías.
 - [ ] Gestión de tarjetas y estados de cuenta.
 - [ ] Presupuestos.
 - [ ] Objetivos de ahorro.
 - [ ] Administración de transacciones recurrentes.
-- [ ] Historial de cotizaciones.
+- [x] Historial de cotizaciones.
 - [ ] Configuración del hogar y sus miembros.
 
 La aplicación debe consumir exclusivamente la API para las operaciones financieras.
