@@ -43,15 +43,15 @@ export default function LoginPage() {
       <div className="w-full max-w-sm">
         <div className="mb-6 flex flex-col items-center text-center">
           <img
-            src="/icon.svg"
+            src="/pwa-192x192.png"
             alt="Finanzas Familiares"
-            className="mb-3 h-14 w-14 rounded-2xl shadow-md shadow-blue-600/20"
+            className="mb-3 h-16 w-16 rounded-2xl shadow-md"
           />
           <h1 className="text-xl font-bold tracking-tight text-gray-900 dark:text-white">
             Finanzas Familiares
           </h1>
           <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
-            Ingresá para gestionar tu hogar
+            Nuestro hogar, nuestro patrimonio.
           </p>
         </div>
 

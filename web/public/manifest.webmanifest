@@ -2,14 +2,14 @@
   "id": "/",
   "name": "Finanzas Familiares",
   "short_name": "Finanzas",
-  "description": "Gestión de finanzas familiares",
+  "description": "Nuestro hogar, nuestro patrimonio.",
   "categories": ["finance", "productivity"],
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#f9fafb",
-  "theme_color": "#2563eb",
+  "background_color": "#102a41",
+  "theme_color": "#102a41",
   "lang": "es",
   "icons": [
     {
@@ -29,12 +29,6 @@
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
-    },
-    {
-      "src": "/icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any"
     }
   ]
 }
