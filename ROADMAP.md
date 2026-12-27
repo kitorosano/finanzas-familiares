@@ -116,7 +116,7 @@ El flujo guiado solicita los datos en un orden definido.
 
 ### Comportamiento recomendado
 
-- [x] Interpretar mensajes en lenguaje natural (parser determinista + fallback híbrido opcional con Gemini `gemini-3.5-flash-lite`, titular por defecto según teléfono y sinónimos de categorías).
+- [x] Interpretar mensajes en lenguaje natural (texto y notas de voz vía Gemini `gemini-3.5-flash-lite`, titular por defecto según teléfono y sinónimos de categorías).
 - [x] Detectar el tipo de operación: ingreso, gasto o transferencia (con o sin preposición `"de"`).
 - [x] Extraer los datos identificables.
 - [x] Consultar la API para obtener cuentas, categorías y opciones válidas.
