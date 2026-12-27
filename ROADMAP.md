@@ -158,6 +158,7 @@ Funcionalidades previstas:
 - [ ] Objetivos de ahorro.
 - [ ] Administración de transacciones recurrentes.
 - [x] Historial de cotizaciones.
+- [x] Identidad visual y PWA instalable (Android, iOS y Desktop).
 - [ ] Configuración del hogar y sus miembros.
 
 La aplicación debe consumir exclusivamente la API para las operaciones financieras.

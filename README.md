@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./docs/brand/logo-horizontal.jpeg" alt="Finanzas Familiares — Nuestro hogar, nuestro patrimonio." width="560" />
+</p>
+
 # Finanzas Familiares
 
 API backend para gestionar las finanzas de un hogar, con soporte multiusuario, múltiples monedas y registro auditable de operaciones.
@@ -124,6 +128,19 @@ PWA mobile-first en `web/` (React 19, Vite, TypeScript, Tailwind CSS, Flowbite, 
 - Movimientos: alta/edición/anulación (`void`), filtros por tipo/cuenta/categoría/fechas y paginación.
 - Cuentas: listado, creación, edición, activación/desactivación y configuración de tarjetas de crédito.
 - Categorías (sistema solo lectura + personalizadas) y cotizaciones históricas.
+- Instalable como **PWA** (Android Chrome, iOS Safari y Desktop) con Service Worker (`vite-plugin-pwa`, política `NetworkOnly` para `/api/*`), íconos PNG + maskable y prompt de instalación discreto en la barra superior.
+
+## Identidad visual
+
+Los archivos originales de marca viven en [`docs/brand/`](./docs/brand/):
+
+- [`brand-identity-sheet.jpeg`](./docs/brand/brand-identity-sheet.jpeg): hoja de identidad visual completa.
+- [`logo-horizontal.jpeg`](./docs/brand/logo-horizontal.jpeg): logotipo horizontal con eslogan (*Nuestro hogar, nuestro patrimonio.*).
+- [`app-icon.jpeg`](./docs/brand/app-icon.jpeg): ícono de aplicación (fondo navy `#102a41`, usado en PWA, Apple Touch Icon y modo oscuro).
+- [`symbol-light.jpeg`](./docs/brand/symbol-light.jpeg): símbolo en fondo claro (usado en la barra superior en modo claro).
+- [`favicon-source.jpeg`](./docs/brand/favicon-source.jpeg): base para favicons `16×16` y `32×32`.
+
+Los activos optimizados para navegador, PWA y previews Open Graph (`favicon-*.png`, `pwa-*.png`, `apple-touch-icon-180x180.png`, `brand-*.png`, `og-image.jpg`) se sirven desde `web/public/`.
 
 ## Desarrollo local
 
