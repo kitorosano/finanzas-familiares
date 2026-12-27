@@ -144,20 +144,21 @@ La palabra clave debe servir como una forma explícita de iniciar el flujo guiad
 
 **Objetivo:** disponer de una interfaz central para administrar y consultar las finanzas del hogar.
 
-La **Fase 1 (MVP)** está desplegada como PWA mobile-first (React + Vite + Tailwind + Flowbite) en `https://finanzas.kebu.dev` (`web/`).
+La **Fase 1 (MVP)** y la **Fase 2 (módulos avanzados + gráficas)** están desplegadas como PWA mobile-first (React + Vite + Tailwind + Flowbite) en `https://finanzas.kebu.dev` (`web/`).
 
 Funcionalidades previstas:
 
-- [x] Autenticación de usuarios.
-- [x] Dashboard financiero.
+- [x] Autenticación de usuarios (ambos miembros con contraseña configurada).
+- [x] Dashboard financiero con gráficas (gastos por categoría, flujo ingresos vs gastos, composición de patrimonio, ejecución de presupuestos, objetivos activos y próximos vencimientos).
 - [x] Gestión de cuentas.
 - [x] Registro y consulta de transacciones.
 - [x] Administración de categorías.
-- [ ] Gestión de tarjetas y estados de cuenta.
-- [ ] Presupuestos.
-- [ ] Objetivos de ahorro.
-- [ ] Administración de transacciones recurrentes.
+- [x] Gestión de tarjetas y estados de cuenta (cuotas, pagos y anticipos).
+- [x] Presupuestos (CRUD y seguimiento por categoría/período).
+- [x] Objetivos de ahorro (CRUD, aportes y anulación).
+- [x] Administración de transacciones recurrentes (CRUD, pausa/reanudación, ejecución manual e historial).
 - [x] Historial de cotizaciones.
+- [x] Visor de auditoría con paginación por cursor y filtros.
 - [x] Identidad visual y PWA instalable (Android, iOS y Desktop).
 - [ ] Configuración del hogar y sus miembros.
 
@@ -167,12 +168,12 @@ La aplicación debe consumir exclusivamente la API para las operaciones financie
 
 Estas funcionalidades pueden desarrollarse una vez que los canales principales estén operativos.
 
-- [ ] Reportes y estadísticas por período, categoría y cuenta.
-- [ ] Evolución de ingresos, gastos y patrimonio.
+- [ ] Reportes y estadísticas avanzadas por período, categoría y cuenta.
+- [ ] Evolución histórica de ingresos, gastos y patrimonio.
 - [ ] Evaluar integración con Looker Studio.
 - [x] Notificaciones y automatizaciones mediante n8n (crons diarios de cotizaciones y recurrentes en `integrations/n8n-crons/`).
-- [ ] Importación de movimientos desde CSV, Excel o extractos bancarios.
-- [ ] Detección de posibles transacciones duplicadas.
+- [ ] *(Fuera de prioridad)* Importación de movimientos desde CSV, Excel o extractos bancarios.
+- [ ] *(Fuera de prioridad)* Detección de posibles transacciones duplicadas.
 - [x] Importación automática de cotizaciones desde fuentes externas (`open.er-api.com` vía n8n).
 
 ## 7. Orden de trabajo recomendado

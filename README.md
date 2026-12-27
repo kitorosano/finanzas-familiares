@@ -119,15 +119,15 @@ El proyecto busca centralizar la información financiera del hogar en una única
 - Typecheck y build de TypeScript.
 - Exposición HTTPS mediante Traefik en `https://finanzas.kebu.dev/api` (con `StripPrefix=/api` y cookie de refresh configurable vía `REFRESH_COOKIE_PATH`, default `/`), manteniendo acceso interno `http://finanzas-api:3000` para n8n.
 
-### Aplicación web (Fase 1 MVP)
+### Aplicación web (Fase 1 + Fase 2)
 
 PWA mobile-first en `web/` (React 19, Vite, TypeScript, Tailwind CSS, Flowbite, `lucide-react`), servida con Nginx y Traefik en `https://finanzas.kebu.dev`:
 
 - Inicio de sesión con renovación automática de sesión por cookie `HttpOnly` (`SameSite=Strict`, `Secure`, `Path=/`).
-- Dashboard mensual con patrimonio neto, flujo de caja, saldos por cuenta y próximos vencimientos de tarjetas.
+- Dashboard mensual con patrimonio neto, flujo de caja, **gráfica donut de gastos por categoría**, **comparativa ingresos vs gastos y composición de patrimonio**, ejecución de presupuestos, objetivos activos y próximos vencimientos de tarjetas.
 - Movimientos: alta/edición/anulación (`void`), filtros por tipo/cuenta/categoría/fechas y paginación.
 - Cuentas: listado, creación, edición, activación/desactivación y configuración de tarjetas de crédito.
-- Categorías (sistema solo lectura + personalizadas) y cotizaciones históricas.
+- Hub **Más** con tarjetas de crédito (estados, cuotas, pagos/anticipos), presupuestos (CRUD y progreso), objetivos de ahorro (CRUD, aportes y anulación), transacciones recurrentes (CRUD, pausa/reanudación, ejecución manual e historial), categorías, cotizaciones históricas y auditoría paginada por cursor.
 - Instalable como **PWA** (Android Chrome, iOS Safari y Desktop) con Service Worker (`vite-plugin-pwa`, política `NetworkOnly` para `/api/*`), íconos PNG + maskable y prompt de instalación discreto en la barra superior.
 
 ## Identidad visual
