@@ -1,6 +1,7 @@
-import type { ComponentType, ReactNode } from 'react';
+import { useState, type ComponentType, type ReactNode } from 'react';
 import {
   ArrowLeftRight,
+  Download,
   Home,
   LogOut,
   MoreHorizontal,
@@ -9,8 +10,10 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { usePwaInstall } from '../hooks/usePwaInstall';
 import { cn } from '../lib/format';
 import type { NavTab } from '../types/models';
+import { PwaInstallModal } from './PwaInstallModal';
 
 export type { NavTab };
 
@@ -43,6 +46,19 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const { household, logout } = useAuth();
+  const { isStandalone, canPromptNative, isIosSafari, promptInstall } =
+    usePwaInstall();
+  const [installModalOpen, setInstallModalOpen] = useState(false);
+
+  const showInstallButton = !isStandalone && (canPromptNative || isIosSafari);
+
+  const handleInstallClick = () => {
+    if (canPromptNative) {
+      void promptInstall();
+    } else if (isIosSafari) {
+      setInstallModalOpen(true);
+    }
+  };
 
   return (
     <div className="min-h-[100dvh] bg-gray-50 text-gray-900 dark:bg-gray-900 dark:text-gray-100">
@@ -87,6 +103,17 @@ export function AppShell({
           </nav>
 
           <div className="flex shrink-0 items-center gap-1">
+            {showInstallButton && (
+              <button
+                type="button"
+                onClick={handleInstallClick}
+                aria-label="Instalar app"
+                title="Instalar app"
+                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-blue-600 hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/30"
+              >
+                <Download className="h-4 w-4" />
+              </button>
+            )}
             <button
               type="button"
               onClick={onRefresh}
@@ -162,6 +189,10 @@ export function AppShell({
           })}
         </div>
       </nav>
+      <PwaInstallModal
+        open={installModalOpen}
+        onClose={() => setInstallModalOpen(false)}
+      />
     </div>
   );
 }
