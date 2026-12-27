@@ -4,11 +4,13 @@ import {
   CreditCard as CreditCardIcon,
   Eye,
   EyeOff,
+  Pencil,
   Receipt,
 } from 'lucide-react';
 import { api } from '../../lib/api';
 import { cn, formatMoney, formatPercent } from '../../lib/format';
 import type { Account, CreditCard, CurrencyCode } from '../../types/models';
+import { AccountFormModal } from '../accounts/AccountFormModal';
 import { Card, CardHeader } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorAlert } from '../ui/ErrorAlert';
@@ -37,6 +39,7 @@ export function CreditCardsSection({
   const [statementsCard, setStatementsCard] = useState<CreditCard | null>(null);
   const [payCard, setPayCard] = useState<CreditCard | null>(null);
   const [payDefaultAmount, setPayDefaultAmount] = useState<string | undefined>(undefined);
+  const [editingAccount, setEditingAccount] = useState<Account | null>(null);
 
   const loadCards = useCallback(async () => {
     setLoading(true);
@@ -151,6 +154,16 @@ export function CreditCardsSection({
 
                     <div className="flex shrink-0 items-center gap-1">
                       <IconButton
+                        label="Editar tarjeta"
+                        variant="outline"
+                        onClick={() => {
+                          const found = accounts.find((a) => a.id === card.id);
+                          if (found) setEditingAccount(found);
+                        }}
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </IconButton>
+                      <IconButton
                         label="Ver estados de cuenta"
                         variant="outline"
                         onClick={() => setStatementsCard(card)}
@@ -261,6 +274,16 @@ export function CreditCardsSection({
         baseCurrencyCode={baseCurrencyCode}
         defaultAmount={payDefaultAmount}
         onPaid={() => {
+          void loadCards();
+          onChanged();
+        }}
+      />
+
+      <AccountFormModal
+        open={editingAccount !== null}
+        editing={editingAccount}
+        onClose={() => setEditingAccount(null)}
+        onSaved={() => {
           void loadCards();
           onChanged();
         }}

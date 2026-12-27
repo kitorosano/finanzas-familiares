@@ -80,7 +80,13 @@ export function AccountFormModal({
       onClose={() => {
         if (!submitting) onClose();
       }}
-      title={editing ? 'Editar cuenta' : 'Nueva cuenta'}
+      title={
+        editing
+          ? editing.accountType === 'credit_card'
+            ? 'Editar tarjeta'
+            : 'Editar cuenta'
+          : 'Nueva cuenta'
+      }
     >
       <form
         onSubmit={(e) => {
@@ -276,6 +282,11 @@ export function AccountFormModal({
                 />
               </FormField>
             </div>
+            {editing && (
+              <p className="text-[11px] text-gray-500 dark:text-gray-400">
+                Los cambios de cierre y vencimiento aplican a compras y estados futuros.
+              </p>
+            )}
           </div>
         )}
 
