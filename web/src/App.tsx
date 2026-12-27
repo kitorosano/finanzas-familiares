@@ -10,6 +10,7 @@ import {
   type MoreSection,
   type Transaction,
 } from './lib/api';
+import { buildPath, parseRoute } from './lib/navigation';
 import AccountsPage from './pages/AccountsPage';
 import DashboardPage from './pages/DashboardPage';
 import LoginPage from './pages/LoginPage';
@@ -18,16 +19,35 @@ import TransactionsPage from './pages/TransactionsPage';
 
 function AuthenticatedApp() {
   const { household } = useAuth();
-  const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
-  const [moreSection, setMoreSection] = useState<MoreSection | null>(null);
+  const [route, setRoute] = useState(() => parseRoute(window.location.pathname));
+  const activeTab = route.tab;
+  const moreSection = route.section;
   const [refreshKey, setRefreshKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
 
+  useEffect(() => {
+    const onPopState = () => {
+      setRoute(parseRoute(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   const handleNavigate = useCallback((tab: NavTab, section?: MoreSection) => {
-    setActiveTab(tab);
-    if (tab === 'more') {
-      setMoreSection(section ?? null);
+    const nextSection = tab === 'more' ? (section ?? null) : null;
+    const nextPath = buildPath(tab, nextSection);
+    if (nextPath !== window.location.pathname) {
+      window.history.pushState(null, '', nextPath);
     }
+    setRoute({ tab, section: nextSection });
+  }, []);
+
+  const handleMoreSectionChange = useCallback((section: MoreSection | null) => {
+    const nextPath = buildPath('more', section);
+    if (nextPath !== window.location.pathname) {
+      window.history.pushState(null, '', nextPath);
+    }
+    setRoute({ tab: 'more', section });
   }, []);
 
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -97,7 +117,7 @@ function AuthenticatedApp() {
       {activeTab === 'more' && (
         <MorePage
           section={moreSection}
-          onSectionChange={setMoreSection}
+          onSectionChange={handleMoreSectionChange}
           accounts={accounts}
           categories={categories}
           baseCurrencyCode={household?.baseCurrencyCode ?? 'UYU'}
