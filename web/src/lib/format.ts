@@ -1,3 +1,5 @@
+import type { Account } from '../types/models';
+
 export function cn(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(' ');
 }
@@ -48,10 +50,13 @@ export function formatMoney(
 export function formatDate(iso: string | Date | null | undefined): string {
   if (!iso) return '—';
   const str = typeof iso === 'string' ? iso : iso.toISOString();
-  // Pure YYYY-MM-DD: format without timezone shift
   const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str);
   if (dateOnly) {
-    const d = new Date(Number(dateOnly[1]), Number(dateOnly[2]) - 1, Number(dateOnly[3]));
+    const d = new Date(
+      Number(dateOnly[1]),
+      Number(dateOnly[2]) - 1,
+      Number(dateOnly[3]),
+    );
     return new Intl.DateTimeFormat('es-UY', {
       day: '2-digit',
       month: 'short',
@@ -84,6 +89,39 @@ export function formatDateInput(date?: Date | string | null): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');
   return `${y}-${m}-${day}`;
+}
+
+export function formatMonthLabel(year: number, monthIndex: number): string {
+  const date = new Date(year, monthIndex, 1);
+  const raw = new Intl.DateTimeFormat('es-UY', {
+    month: 'long',
+    year: 'numeric',
+  }).format(date);
+  return raw.charAt(0).toUpperCase() + raw.slice(1);
+}
+
+export function formatRateValue(raw: string): string {
+  const num = Number(raw);
+  if (!Number.isFinite(num)) return raw;
+  return new Intl.NumberFormat('es-UY', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 4,
+  }).format(num);
+}
+
+export function parsePositiveNumber(raw: string): number | null {
+  const normalized = raw.trim().replace(',', '.');
+  if (!normalized) return null;
+  const num = Number(normalized);
+  if (!Number.isFinite(num) || num <= 0) return null;
+  return num;
+}
+
+export function accountOptionLabel(
+  acc: Pick<Account, 'name' | 'holderName' | 'currencyCode'>,
+): string {
+  const holder = acc.holderName ? ` (${acc.holderName})` : '';
+  return `${acc.name}${holder} · ${acc.currencyCode}`;
 }
 
 export function monthRange(

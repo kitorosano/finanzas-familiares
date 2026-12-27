@@ -7,18 +7,24 @@ import {
   Clock,
   Loader2,
 } from 'lucide-react';
+import { api, ApiError } from '../lib/api';
+import { accountOptionLabel, cn } from '../lib/format';
 import {
-  api,
-  ApiError,
-  type Account,
-  type Category,
-  type CurrencyCode,
-  type Transaction,
-  type TransactionStatus,
-  type TransactionType,
-} from '../lib/api';
-import { cn, formatDateInput } from '../lib/format';
+  buildTransactionPayload,
+  emptyTransactionForm,
+  transactionToForm,
+  type TransactionFormState,
+} from '../lib/transactionForm';
+import type {
+  Account,
+  Category,
+  CurrencyCode,
+  Transaction,
+  TransactionType,
+} from '../types/models';
 import { DrawerModal } from './DrawerModal';
+import { ErrorAlert } from './ui/ErrorAlert';
+import { FormField, inputClass } from './ui/FormFields';
 
 export interface TransactionModalProps {
   open: boolean;
@@ -32,18 +38,11 @@ export interface TransactionModalProps {
   defaultAccountId?: string;
 }
 
-function parsePositiveNumber(raw: string): number | null {
-  const normalized = raw.trim().replace(',', '.');
-  if (!normalized) return null;
-  const num = Number(normalized);
-  if (!Number.isFinite(num) || num <= 0) return null;
-  return num;
-}
-
-function accountOptionLabel(acc: Account): string {
-  const holder = acc.holderName ? ` (${acc.holderName})` : '';
-  return `${acc.name}${holder} · ${acc.currencyCode}`;
-}
+const TX_TYPE_TABS = [
+  { id: 'expense' as const, label: 'Gasto', icon: ArrowUpRight, active: 'bg-rose-600 text-white shadow-sm' },
+  { id: 'income' as const, label: 'Ingreso', icon: ArrowDownLeft, active: 'bg-emerald-600 text-white shadow-sm' },
+  { id: 'transfer' as const, label: 'Transf.', icon: ArrowLeftRight, active: 'bg-blue-600 text-white shadow-sm' },
+];
 
 export function TransactionModal({
   open,
@@ -58,22 +57,9 @@ export function TransactionModal({
 }: TransactionModalProps) {
   const isEditing = Boolean(initialTransaction);
 
-  const [txType, setTxType] = useState<TransactionType>(defaultType);
-  const [accountId, setAccountId] = useState('');
-  const [transferAccountId, setTransferAccountId] = useState('');
-  const [categoryId, setCategoryId] = useState('');
-  const [amount, setAmount] = useState('');
-  const [transferAmount, setTransferAmount] = useState('');
-  const [transferAmountTouched, setTransferAmountTouched] = useState(false);
-  const [exchangeRateToBase, setExchangeRateToBase] = useState('');
-  const [transferExchangeRateToBase, setTransferExchangeRateToBase] =
-    useState('');
-  const [installmentsCount, setInstallmentsCount] = useState('1');
-  const [occurredDate, setOccurredDate] = useState(formatDateInput());
-  const [description, setDescription] = useState('');
-  const [notes, setNotes] = useState('');
-  const [status, setStatus] = useState<TransactionStatus>('posted');
-  const [showNotes, setShowNotes] = useState(false);
+  const [form, setForm] = useState<TransactionFormState>(() =>
+    emptyTransactionForm({ accounts, categories, defaultType, defaultAccountId }),
+  );
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -101,9 +87,9 @@ export function TransactionModal({
   }, [accounts, initialTransaction]);
 
   const filteredCategories = useMemo(() => {
-    if (txType === 'transfer') return [];
+    if (form.txType === 'transfer') return [];
     const active = categories.filter(
-      (c) => c.categoryType === txType && c.isActive,
+      (c) => c.categoryType === form.txType && c.isActive,
     );
     if (
       initialTransaction?.categoryId &&
@@ -115,28 +101,29 @@ export function TransactionModal({
       if (existing) active.push(existing);
     }
     return active;
-  }, [categories, txType, initialTransaction]);
+  }, [categories, form.txType, initialTransaction]);
 
   const selectedAccount = useMemo(
-    () => selectableAccounts.find((a) => a.id === accountId) ?? null,
-    [selectableAccounts, accountId],
+    () => selectableAccounts.find((a) => a.id === form.accountId) ?? null,
+    [selectableAccounts, form.accountId],
   );
 
   const destinationAccounts = useMemo(
-    () => selectableAccounts.filter((a) => a.id !== accountId),
-    [selectableAccounts, accountId],
+    () => selectableAccounts.filter((a) => a.id !== form.accountId),
+    [selectableAccounts, form.accountId],
   );
 
   const selectedDestAccount = useMemo(
-    () => destinationAccounts.find((a) => a.id === transferAccountId) ?? null,
-    [destinationAccounts, transferAccountId],
+    () =>
+      destinationAccounts.find((a) => a.id === form.transferAccountId) ?? null,
+    [destinationAccounts, form.transferAccountId],
   );
 
   const showSourceFx = Boolean(
     selectedAccount && selectedAccount.currencyCode !== baseCurrencyCode,
   );
   const showDestFx = Boolean(
-    txType === 'transfer' &&
+    form.txType === 'transfer' &&
       selectedDestAccount &&
       selectedDestAccount.currencyCode !== baseCurrencyCode,
   );
@@ -147,7 +134,7 @@ export function TransactionModal({
   );
   const showInstallments = Boolean(
     !isEditing &&
-      txType === 'expense' &&
+      form.txType === 'expense' &&
       selectedAccount?.accountType === 'credit_card',
   );
 
@@ -155,290 +142,116 @@ export function TransactionModal({
     if (!open) return;
     setError(null);
     setSubmitting(false);
-
-    if (initialTransaction) {
-      setTxType(initialTransaction.transactionType);
-      setAccountId(initialTransaction.accountId);
-      setTransferAccountId(initialTransaction.transferAccountId ?? '');
-      setCategoryId(initialTransaction.categoryId ?? '');
-      setAmount(initialTransaction.amount);
-      setTransferAmount(initialTransaction.transferAmount ?? '');
-      setTransferAmountTouched(true);
-      setExchangeRateToBase(
-        initialTransaction.currencyCode !== baseCurrencyCode
-          ? initialTransaction.exchangeRateToBase
-          : '',
-      );
-      setTransferExchangeRateToBase(
-        initialTransaction.transferCurrencyCode &&
-          initialTransaction.transferCurrencyCode !== baseCurrencyCode
-          ? (initialTransaction.transferExchangeRateToBase ?? '')
-          : '',
-      );
-      setInstallmentsCount(String(initialTransaction.installmentsCount ?? 1));
-      setOccurredDate(formatDateInput(initialTransaction.occurredAt));
-      setDescription(initialTransaction.description ?? '');
-      setNotes(initialTransaction.notes ?? '');
-      setShowNotes(Boolean(initialTransaction.notes));
-      setStatus(
-        initialTransaction.status === 'pending' ? 'pending' : 'posted',
-      );
-      return;
-    }
-
-    const firstActiveAccount =
-      (defaultAccountId &&
-        accounts.find((a) => a.id === defaultAccountId && a.isActive)?.id) ||
-      accounts.find((a) => a.isActive)?.id ||
-      '';
-    const secondActiveAccount =
-      accounts.find((a) => a.isActive && a.id !== firstActiveAccount)?.id || '';
-    const firstCat =
-      defaultType === 'transfer'
-        ? ''
-        : (categories.find(
-            (c) => c.categoryType === defaultType && c.isActive,
-          )?.id ?? '');
-
-    setTxType(defaultType);
-    setAccountId(firstActiveAccount);
-    setTransferAccountId(secondActiveAccount);
-    setCategoryId(firstCat);
-    setAmount('');
-    setTransferAmount('');
-    setTransferAmountTouched(false);
-    setExchangeRateToBase('');
-    setTransferExchangeRateToBase('');
-    setInstallmentsCount('1');
-    setOccurredDate(formatDateInput());
-    setDescription('');
-    setNotes('');
-    setShowNotes(false);
-    setStatus('posted');
-  }, [open, initialTransaction, defaultType, defaultAccountId, accounts, categories, baseCurrencyCode]);
+    setForm(
+      initialTransaction
+        ? transactionToForm(initialTransaction, baseCurrencyCode)
+        : emptyTransactionForm({
+            accounts,
+            categories,
+            defaultType,
+            defaultAccountId,
+          }),
+    );
+  }, [
+    open,
+    initialTransaction,
+    defaultType,
+    defaultAccountId,
+    accounts,
+    categories,
+    baseCurrencyCode,
+  ]);
 
   const handleTypeChange = (nextType: TransactionType) => {
     if (isEditing) return;
-    setTxType(nextType);
     setError(null);
-    if (nextType === 'transfer') {
-      if (!transferAccountId || transferAccountId === accountId) {
-        const nextDest = selectableAccounts.find((a) => a.id !== accountId);
-        setTransferAccountId(nextDest?.id ?? '');
+    setForm((prev) => {
+      if (nextType === 'transfer') {
+        const destId =
+          prev.transferAccountId && prev.transferAccountId !== prev.accountId
+            ? prev.transferAccountId
+            : (selectableAccounts.find((a) => a.id !== prev.accountId)?.id ??
+              '');
+        return {
+          ...prev,
+          txType: nextType,
+          transferAccountId: destId,
+          transferAmount: prev.transferAmountTouched
+            ? prev.transferAmount
+            : prev.amount,
+        };
       }
-      if (!transferAmountTouched) {
-        setTransferAmount(amount);
-      }
-    } else {
       const nextCat = categories.find(
         (c) => c.categoryType === nextType && c.isActive,
       );
-      setCategoryId(nextCat?.id ?? '');
-    }
+      return {
+        ...prev,
+        txType: nextType,
+        categoryId: nextCat?.id ?? '',
+      };
+    });
   };
 
   const handleAmountChange = (value: string) => {
-    setAmount(value);
-    if (
-      txType === 'transfer' &&
-      !transferAmountTouched &&
-      (!selectedDestAccount || isSameCurrencyTransfer)
-    ) {
-      setTransferAmount(value);
-    }
+    setForm((prev) => ({
+      ...prev,
+      amount: value,
+      transferAmount:
+        prev.txType === 'transfer' &&
+        !prev.transferAmountTouched &&
+        (!selectedDestAccount || isSameCurrencyTransfer)
+          ? value
+          : prev.transferAmount,
+    }));
   };
 
   const handleAccountChange = (nextId: string) => {
-    setAccountId(nextId);
-    if (txType === 'transfer' && transferAccountId === nextId) {
-      const alt = selectableAccounts.find((a) => a.id !== nextId);
-      setTransferAccountId(alt?.id ?? '');
-    }
+    setForm((prev) => ({
+      ...prev,
+      accountId: nextId,
+      transferAccountId:
+        prev.txType === 'transfer' && prev.transferAccountId === nextId
+          ? (selectableAccounts.find((a) => a.id !== nextId)?.id ?? '')
+          : prev.transferAccountId,
+    }));
   };
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setError(null);
 
-    const numericAmount = parsePositiveNumber(amount);
-    if (!numericAmount) {
-      setError('Ingresá un monto válido mayor a cero.');
-      return;
-    }
-    if (!accountId) {
-      setError('Seleccioná una cuenta.');
-      return;
-    }
-
-    const parsedSourceFx = showSourceFx
-      ? parsePositiveNumber(exchangeRateToBase)
-      : undefined;
-    if (showSourceFx && exchangeRateToBase.trim() !== '' && !parsedSourceFx) {
-      setError('El tipo de cambio debe ser mayor a cero.');
+    const built = buildTransactionPayload({
+      form,
+      initialTransaction,
+      showSourceFx,
+      showDestFx,
+      isSameCurrencyTransfer,
+      showInstallments,
+    });
+    if ('error' in built) {
+      setError(built.error);
       return;
     }
 
     setSubmitting(true);
     try {
-      const cleanDate = occurredDate.trim() || undefined;
-      const cleanDescription = description.trim() || undefined;
-      const cleanNotes = notes.trim() || undefined;
-
-      if (isEditing && initialTransaction) {
-        const originalDate = formatDateInput(initialTransaction.occurredAt);
-        const dateToSend =
-          cleanDate && cleanDate !== originalDate ? cleanDate : undefined;
-
-        if (txType === 'transfer') {
-          if (!transferAccountId || transferAccountId === accountId) {
-            setError('Seleccioná una cuenta de destino diferente.');
-            setSubmitting(false);
-            return;
-          }
-          const numericTransferAmount = parsePositiveNumber(transferAmount);
-          if (!numericTransferAmount) {
-            setError('Ingresá un monto de destino válido.');
-            setSubmitting(false);
-            return;
-          }
-          const parsedDestFx = showDestFx
-            ? parsePositiveNumber(transferExchangeRateToBase)
-            : undefined;
-          if (
-            showDestFx &&
-            transferExchangeRateToBase.trim() !== '' &&
-            !parsedDestFx
-          ) {
-            setError('El tipo de cambio de destino debe ser mayor a cero.');
-            setSubmitting(false);
-            return;
-          }
-
-          await api.updateTransaction(initialTransaction.id, {
-            accountId,
-            transferAccountId,
-            amount: numericAmount,
-            transferAmount: numericTransferAmount,
-            ...(dateToSend ? { occurredAt: dateToSend } : {}),
-            description: cleanDescription ?? null,
-            notes: cleanNotes ?? null,
-            status,
-            ...(parsedSourceFx ? { exchangeRateToBase: parsedSourceFx } : {}),
-            ...(parsedDestFx
-              ? { transferExchangeRateToBase: parsedDestFx }
-              : {}),
-          });
-        } else {
-          if (!categoryId) {
-            setError('Seleccioná una categoría.');
-            setSubmitting(false);
-            return;
-          }
-
-          await api.updateTransaction(initialTransaction.id, {
-            accountId,
-            categoryId,
-            amount: numericAmount,
-            ...(dateToSend ? { occurredAt: dateToSend } : {}),
-            description: cleanDescription ?? null,
-            notes: cleanNotes ?? null,
-            status,
-            ...(parsedSourceFx ? { exchangeRateToBase: parsedSourceFx } : {}),
-          });
-        }
-      } else if (txType === 'transfer') {
-        if (!transferAccountId || transferAccountId === accountId) {
-          setError('Seleccioná una cuenta de destino diferente.');
-          setSubmitting(false);
-          return;
-        }
-        const numericTransferAmount = parsePositiveNumber(
-          transferAmount || (isSameCurrencyTransfer ? amount : ''),
-        );
-        if (!numericTransferAmount) {
-          setError('Ingresá un monto de destino válido.');
-          setSubmitting(false);
-          return;
-        }
-        const parsedDestFx = showDestFx
-          ? parsePositiveNumber(transferExchangeRateToBase)
-          : undefined;
-        if (
-          showDestFx &&
-          transferExchangeRateToBase.trim() !== '' &&
-          !parsedDestFx
-        ) {
-          setError('El tipo de cambio de destino debe ser mayor a cero.');
-          setSubmitting(false);
-          return;
-        }
-
-        await api.createTransaction({
-          transactionType: 'transfer',
-          accountId,
-          transferAccountId,
-          amount: numericAmount,
-          transferAmount: numericTransferAmount,
-          status,
-          ...(cleanDate ? { occurredAt: cleanDate } : {}),
-          ...(cleanDescription ? { description: cleanDescription } : {}),
-          ...(cleanNotes ? { notes: cleanNotes } : {}),
-          ...(parsedSourceFx ? { exchangeRateToBase: parsedSourceFx } : {}),
-          ...(parsedDestFx
-            ? { transferExchangeRateToBase: parsedDestFx }
-            : {}),
-        });
-      } else {
-        if (!categoryId) {
-          setError('Seleccioná una categoría.');
-          setSubmitting(false);
-          return;
-        }
-        let parsedInstallments: number | undefined;
-        if (showInstallments) {
-          const n = Number(installmentsCount);
-          if (!Number.isInteger(n) || n < 1 || n > 240) {
-            setError('Las cuotas deben estar entre 1 y 240.');
-            setSubmitting(false);
-            return;
-          }
-          parsedInstallments = n;
-        }
-
-        await api.createTransaction({
-          transactionType: txType,
-          accountId,
-          categoryId,
-          amount: numericAmount,
-          status,
-          ...(cleanDate ? { occurredAt: cleanDate } : {}),
-          ...(cleanDescription ? { description: cleanDescription } : {}),
-          ...(cleanNotes ? { notes: cleanNotes } : {}),
-          ...(parsedSourceFx ? { exchangeRateToBase: parsedSourceFx } : {}),
-          ...(parsedInstallments !== undefined
-            ? { installmentsCount: parsedInstallments }
-            : {}),
-        });
+      if (initialTransaction && 'updatePayload' in built) {
+        await api.updateTransaction(initialTransaction.id, built.updatePayload);
+      } else if ('createPayload' in built) {
+        await api.createTransaction(built.createPayload);
       }
-
       onSaved();
       onClose();
     } catch (err) {
-      if (err instanceof ApiError) {
-        setError(err.message);
-      } else {
-        setError('No se pudo guardar el movimiento.');
-      }
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'No se pudo guardar el movimiento.',
+      );
     } finally {
       setSubmitting(false);
     }
   };
-
-  const inputClass =
-    'block w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2.5 text-sm text-gray-900 focus:border-blue-500 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400';
-
-  const labelClass =
-    'mb-1 block text-xs font-medium text-gray-600 dark:text-gray-300';
 
   return (
     <DrawerModal
@@ -448,33 +261,9 @@ export function TransactionModal({
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
         <div className="grid grid-cols-3 gap-1 rounded-xl bg-gray-100 p-1 dark:bg-gray-700/70">
-          {(
-            [
-              {
-                id: 'expense' as const,
-                label: 'Gasto',
-                icon: ArrowUpRight,
-                active:
-                  'bg-rose-600 text-white shadow-sm',
-              },
-              {
-                id: 'income' as const,
-                label: 'Ingreso',
-                icon: ArrowDownLeft,
-                active:
-                  'bg-emerald-600 text-white shadow-sm',
-              },
-              {
-                id: 'transfer' as const,
-                label: 'Transf.',
-                icon: ArrowLeftRight,
-                active:
-                  'bg-blue-600 text-white shadow-sm',
-              },
-            ]
-          ).map((item) => {
+          {TX_TYPE_TABS.map((item) => {
             const Icon = item.icon;
-            const active = txType === item.id;
+            const active = form.txType === item.id;
             return (
               <button
                 key={item.id}
@@ -496,10 +285,10 @@ export function TransactionModal({
         </div>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <div>
-            <label htmlFor="tx-amount" className={labelClass}>
-              Monto {selectedAccount ? `(${selectedAccount.currencyCode})` : ''}
-            </label>
+          <FormField
+            htmlFor="tx-amount"
+            label={`Monto${selectedAccount ? ` (${selectedAccount.currencyCode})` : ''}`}
+          >
             <input
               id="tx-amount"
               type="text"
@@ -507,37 +296,36 @@ export function TransactionModal({
               required
               autoFocus={!isEditing}
               placeholder="0.00"
-              value={amount}
+              value={form.amount}
               onChange={(e) => handleAmountChange(e.target.value)}
-              className={cn(inputClass, 'text-base font-semibold tabular-nums')}
+              className={cn(inputClass, 'py-2.5 text-base font-semibold tabular-nums')}
             />
-          </div>
+          </FormField>
 
-          <div>
-            <label htmlFor="tx-date" className={labelClass}>
-              Fecha
-            </label>
+          <FormField htmlFor="tx-date" label="Fecha">
             <input
               id="tx-date"
               type="date"
               required
-              value={occurredDate}
-              onChange={(e) => setOccurredDate(e.target.value)}
-              className={inputClass}
+              value={form.occurredDate}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, occurredDate: e.target.value }))
+              }
+              className={cn(inputClass, 'py-2.5')}
             />
-          </div>
+          </FormField>
         </div>
 
-        <div>
-          <label htmlFor="tx-account" className={labelClass}>
-            {txType === 'transfer' ? 'Cuenta origen' : 'Cuenta'}
-          </label>
+        <FormField
+          htmlFor="tx-account"
+          label={form.txType === 'transfer' ? 'Cuenta origen' : 'Cuenta'}
+        >
           <select
             id="tx-account"
             required
-            value={accountId}
+            value={form.accountId}
             onChange={(e) => handleAccountChange(e.target.value)}
-            className={inputClass}
+            className={cn(inputClass, 'py-2.5')}
           >
             <option value="">Seleccionar...</option>
             {selectableAccounts.map((acc) => (
@@ -546,20 +334,22 @@ export function TransactionModal({
               </option>
             ))}
           </select>
-        </div>
+        </FormField>
 
-        {txType === 'transfer' ? (
+        {form.txType === 'transfer' ? (
           <>
-            <div>
-              <label htmlFor="tx-dest-account" className={labelClass}>
-                Cuenta destino
-              </label>
+            <FormField htmlFor="tx-dest-account" label="Cuenta destino">
               <select
                 id="tx-dest-account"
                 required
-                value={transferAccountId}
-                onChange={(e) => setTransferAccountId(e.target.value)}
-                className={inputClass}
+                value={form.transferAccountId}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    transferAccountId: e.target.value,
+                  }))
+                }
+                className={cn(inputClass, 'py-2.5')}
               >
                 <option value="">Seleccionar...</option>
                 {destinationAccounts.map((acc) => (
@@ -568,41 +358,40 @@ export function TransactionModal({
                   </option>
                 ))}
               </select>
-            </div>
+            </FormField>
 
-            <div>
-              <label htmlFor="tx-transfer-amount" className={labelClass}>
-                Monto destino{' '}
-                {selectedDestAccount
-                  ? `(${selectedDestAccount.currencyCode})`
-                  : ''}
-              </label>
+            <FormField
+              htmlFor="tx-transfer-amount"
+              label={`Monto destino${selectedDestAccount ? ` (${selectedDestAccount.currencyCode})` : ''}`}
+            >
               <input
                 id="tx-transfer-amount"
                 type="text"
                 inputMode="decimal"
                 required
                 placeholder="0.00"
-                value={transferAmount}
-                onChange={(e) => {
-                  setTransferAmountTouched(true);
-                  setTransferAmount(e.target.value);
-                }}
-                className={cn(inputClass, 'tabular-nums')}
+                value={form.transferAmount}
+                onChange={(e) =>
+                  setForm((prev) => ({
+                    ...prev,
+                    transferAmountTouched: true,
+                    transferAmount: e.target.value,
+                  }))
+                }
+                className={cn(inputClass, 'py-2.5 tabular-nums')}
               />
-            </div>
+            </FormField>
           </>
         ) : (
-          <div>
-            <label htmlFor="tx-category" className={labelClass}>
-              Categoría
-            </label>
+          <FormField htmlFor="tx-category" label="Categoría">
             <select
               id="tx-category"
               required
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-              className={inputClass}
+              value={form.categoryId}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, categoryId: e.target.value }))
+              }
+              className={cn(inputClass, 'py-2.5')}
             >
               <option value="">Seleccionar...</option>
               {filteredCategories.map((cat) => (
@@ -611,90 +400,101 @@ export function TransactionModal({
                 </option>
               ))}
             </select>
-          </div>
+          </FormField>
         )}
 
         {(showSourceFx || showDestFx || showInstallments) && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {showSourceFx && (
-              <div>
-                <label htmlFor="tx-fx" className={labelClass}>
-                  TC a {baseCurrencyCode} (opcional)
-                </label>
+              <FormField
+                htmlFor="tx-fx"
+                label={`TC a ${baseCurrencyCode} (opcional)`}
+              >
                 <input
                   id="tx-fx"
                   type="text"
                   inputMode="decimal"
                   placeholder="Automático"
-                  value={exchangeRateToBase}
-                  onChange={(e) => setExchangeRateToBase(e.target.value)}
-                  className={cn(inputClass, 'tabular-nums')}
+                  value={form.exchangeRateToBase}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      exchangeRateToBase: e.target.value,
+                    }))
+                  }
+                  className={cn(inputClass, 'py-2.5 tabular-nums')}
                 />
-              </div>
+              </FormField>
             )}
 
             {showDestFx && (
-              <div>
-                <label htmlFor="tx-dest-fx" className={labelClass}>
-                  TC destino a {baseCurrencyCode} (opcional)
-                </label>
+              <FormField
+                htmlFor="tx-dest-fx"
+                label={`TC destino a ${baseCurrencyCode} (opcional)`}
+              >
                 <input
                   id="tx-dest-fx"
                   type="text"
                   inputMode="decimal"
                   placeholder="Automático"
-                  value={transferExchangeRateToBase}
+                  value={form.transferExchangeRateToBase}
                   onChange={(e) =>
-                    setTransferExchangeRateToBase(e.target.value)
+                    setForm((prev) => ({
+                      ...prev,
+                      transferExchangeRateToBase: e.target.value,
+                    }))
                   }
-                  className={cn(inputClass, 'tabular-nums')}
+                  className={cn(inputClass, 'py-2.5 tabular-nums')}
                 />
-              </div>
+              </FormField>
             )}
 
             {showInstallments && (
-              <div>
-                <label htmlFor="tx-installments" className={labelClass}>
-                  Cuotas
-                </label>
+              <FormField htmlFor="tx-installments" label="Cuotas">
                 <input
                   id="tx-installments"
                   type="number"
                   min={1}
                   max={240}
                   step={1}
-                  value={installmentsCount}
-                  onChange={(e) => setInstallmentsCount(e.target.value)}
-                  className={cn(inputClass, 'tabular-nums')}
+                  value={form.installmentsCount}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      installmentsCount: e.target.value,
+                    }))
+                  }
+                  className={cn(inputClass, 'py-2.5 tabular-nums')}
                 />
-              </div>
+              </FormField>
             )}
           </div>
         )}
 
-        <div>
-          <label htmlFor="tx-desc" className={labelClass}>
-            Descripción
-          </label>
+        <FormField htmlFor="tx-desc" label="Descripción">
           <input
             id="tx-desc"
             type="text"
             maxLength={1000}
             placeholder="Ej: Supermercado"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            className={inputClass}
+            value={form.description}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, description: e.target.value }))
+            }
+            className={cn(inputClass, 'py-2.5')}
           />
-        </div>
+        </FormField>
 
         <div className="flex items-center justify-between gap-2">
           <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-gray-600 dark:bg-gray-700/60">
             <button
               type="button"
-              onClick={() => setStatus('posted')}
+              onClick={() =>
+                setForm((prev) => ({ ...prev, status: 'posted' }))
+              }
               className={cn(
                 'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
-                status === 'posted'
+                form.status === 'posted'
                   ? 'bg-white text-emerald-700 shadow-sm dark:bg-gray-800 dark:text-emerald-400'
                   : 'text-gray-500 dark:text-gray-400',
               )}
@@ -704,10 +504,12 @@ export function TransactionModal({
             </button>
             <button
               type="button"
-              onClick={() => setStatus('pending')}
+              onClick={() =>
+                setForm((prev) => ({ ...prev, status: 'pending' }))
+              }
               className={cn(
                 'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
-                status === 'pending'
+                form.status === 'pending'
                   ? 'bg-white text-amber-700 shadow-sm dark:bg-gray-800 dark:text-amber-400'
                   : 'text-gray-500 dark:text-gray-400',
               )}
@@ -719,35 +521,30 @@ export function TransactionModal({
 
           <button
             type="button"
-            onClick={() => setShowNotes((v) => !v)}
+            onClick={() =>
+              setForm((prev) => ({ ...prev, showNotes: !prev.showNotes }))
+            }
             className="text-xs font-medium text-blue-600 hover:underline dark:text-blue-400"
           >
-            {showNotes ? 'Ocultar nota' : '+ Nota'}
+            {form.showNotes ? 'Ocultar nota' : '+ Nota'}
           </button>
         </div>
 
-        {showNotes && (
-          <div>
-            <textarea
-              id="tx-notes"
-              rows={2}
-              maxLength={5000}
-              placeholder="Nota opcional..."
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              className={inputClass}
-            />
-          </div>
+        {form.showNotes && (
+          <textarea
+            id="tx-notes"
+            rows={2}
+            maxLength={5000}
+            placeholder="Nota opcional..."
+            value={form.notes}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, notes: e.target.value }))
+            }
+            className={cn(inputClass, 'py-2.5')}
+          />
         )}
 
-        {error && (
-          <div
-            role="alert"
-            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700 dark:border-rose-800 dark:bg-rose-900/30 dark:text-rose-300"
-          >
-            {error}
-          </div>
-        )}
+        {error && <ErrorAlert message={error} compact />}
 
         <div className="flex items-center justify-end gap-2 pt-1">
           <button
