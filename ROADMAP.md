@@ -52,12 +52,12 @@ Los distintos canales no deben implementar lógica financiera por su cuenta. Deb
 
 ## 3. Despliegue de la API
 
-- [ ] Preparar entorno de producción en el VPS.
-- [ ] Configurar variables de entorno y secretos.
-- [ ] Configurar PostgreSQL y persistencia.
-- [ ] Desplegar la API mediante Docker Compose.
-- [ ] Configurar dominio y HTTPS mediante proxy inverso.
-- [ ] Verificar health check, readiness y conectividad.
+- [x] Preparar entorno de producción en el VPS.
+- [x] Configurar variables de entorno y secretos.
+- [x] Configurar PostgreSQL y persistencia.
+- [x] Desplegar la API mediante Docker Compose (red interna con n8n).
+- [ ] Configurar dominio y HTTPS mediante proxy inverso (Traefik, requerido para el panel web).
+- [x] Verificar health check, readiness y conectividad.
 - [ ] Definir estrategia de backups y recuperación.
 
 ## 4. Integración con WhatsApp
@@ -116,17 +116,19 @@ El flujo guiado solicita los datos en un orden definido.
 
 ### Comportamiento recomendado
 
-- [ ] Interpretar mensajes en lenguaje natural.
-- [ ] Detectar el tipo de operación: ingreso, gasto o transferencia.
-- [ ] Extraer los datos identificables.
-- [ ] Consultar la API para obtener cuentas, categorías y opciones válidas.
-- [ ] Detectar qué campos obligatorios faltan.
-- [ ] Preguntar solamente por los campos faltantes.
-- [ ] Mantener el estado de la operación mientras se completa.
-- [ ] Mostrar un resumen antes de confirmar.
-- [ ] Registrar la operación únicamente después de la confirmación.
-- [ ] Informar el resultado del registro al usuario.
-- [ ] Permitir cancelar o corregir una operación en curso.
+- [x] Interpretar mensajes en lenguaje natural (con titular por defecto según teléfono y sinónimos de categorías).
+- [x] Detectar el tipo de operación: ingreso, gasto o transferencia (con o sin preposición `"de"`).
+- [x] Extraer los datos identificables.
+- [x] Consultar la API para obtener cuentas, categorías y opciones válidas.
+- [x] Detectar qué campos obligatorios faltan (incluyendo tipo de cambio cuando no hay cotización cargada).
+- [x] Preguntar solamente por los campos faltantes (con desplegables interactivos paginados para cuentas y categorías).
+- [x] Mantener el estado de la operación mientras se completa (`whatsapp_integration.transaction_drafts`).
+- [x] Mostrar un resumen antes de confirmar.
+- [x] Registrar la operación únicamente después de la confirmación (con `Idempotency-Key`).
+- [x] Informar el resultado del registro al usuario.
+- [x] Permitir cancelar una operación en curso.
+- [ ] Permitir corregir un campo puntual del borrador sin cancelar.
+- [ ] Consultas rápidas por WhatsApp (`saldo`, `resumen`, `últimos movimientos`).
 
 La palabra clave debe servir como una forma explícita de iniciar el flujo guiado, no como requisito para utilizar lenguaje natural.
 

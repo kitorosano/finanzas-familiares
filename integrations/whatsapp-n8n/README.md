@@ -50,9 +50,12 @@ WHATSAPP_VERIFY_TOKEN=token-secreto-para-webhook-meta
 WHATSAPP_ACCESS_TOKEN=token-permanente-whatsapp-cloud-api
 WHATSAPP_PHONE_NUMBER_ID=id-del-numero-en-meta
 WHATSAPP_ALLOWED_PHONES=59899123456,59899654321
+# Opcional: mapeo teléfono -> titular (holderName) para desambiguar cuentas con mismo nombre
+WHATSAPP_PHONE_HOLDERS=59899123456:Kebu,59899654321:Vicky
 ```
 
-> **Nota:** Creá un usuario dedicado en `finanzas` (o usá un miembro del hogar) con contraseña configurada vía `npm run auth:setup-password`.
+> **Nota:** Creá un usuario dedicado en `finanzas` (o usá un miembro del hogar) con contraseña configurada vía:
+> `docker exec -it finanzas-api node dist/scripts/setup-initial-password.js`
 
 ## 4. Importar el workflow en n8n
 
@@ -78,12 +81,14 @@ Debe responder `ok123` con HTTP `200`.
 
 - **Lenguaje natural:**
   - `"Gasté 350 pesos en combustible con Itaú"`
-  - `"Gasté 350"` *(pregunta cuenta y luego categoría sin perder el importe)*
+  - `"gasto 50 dinero almacen grasa"` *(sinónimos de categorías como almacén/super → Alimentación, antel/ute → Servicios, aguinaldo/sueldo → Salario)*
+  - `"Gasté 350"` *(pregunta cuenta y luego categoría con desplegables interactivos paginados)*
   - `"Cobré 25.000 de sueldo en BROU"`
-  - `"Transferí 2000 de Prex a BROU"`
+  - `"Transferí 2000 de Prex a BROU"` o `"transferi 300 brou a bbva"` *(con o sin `"de"`; asume titular del teléfono por defecto salvo que se indique otro, ej. `"BROU Vicky"`)*
   - `"Compré 1200 en 3 cuotas con Visa"`
+  - Si la moneda de la cuenta no tiene cotización cargada en `/exchange-rates`, el bot solicita el tipo de cambio antes de reintentar la confirmación.
 - **Flujo guiado explícito:**
-  - `registrar`, `nuevo gasto`, `nuevo ingreso`, `transferencia`
+  - `registrar` / `registra`, `nuevo gasto`, `nuevo ingreso`, `transferencia`
 - **Control del borrador en curso:**
   - `confirmar` / `sí` (o botón **Confirmar**)
   - `cancelar` (o botón **Cancelar**)

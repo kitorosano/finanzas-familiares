@@ -95,4 +95,4 @@ Quedan explícitamente postergados para etapas posteriores:
   npm run typecheck
   npm run build
   ```
-- [ ] Verificar `/health` y `/ready` tras el despliegue en contenedor.
+- [x] Verificar `/health` y `/ready` tras el despliegue en contenedor.

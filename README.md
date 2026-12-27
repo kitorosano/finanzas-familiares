@@ -47,6 +47,7 @@ El proyecto busca centralizar la información financiera del hogar en una única
 - Soporte de monedas y cotización histórica hacia moneda base.
 - Snapshot de cotización e importe convertido a moneda base.
 - Compras con tarjeta de crédito y cuotas.
+- Idempotencia en creación de transacciones (`Idempotency-Key` por hogar).
 - Auditoría y operaciones transaccionales.
 
 ### Tarjetas de crédito
@@ -128,3 +129,4 @@ npm run dev
 - [Alcance y checklist de cierre del backend v1](./docs/backend-v1-scope.md)
 - [Referencia de API v1 (endpoints, payloads y errores)](./docs/api-v1.md)
 - [Contrato de integración WhatsApp Cloud API + n8n](./docs/whatsapp-n8n-contract.md)
+- [Guía de puesta en marcha de WhatsApp + n8n](./integrations/whatsapp-n8n/README.md)
