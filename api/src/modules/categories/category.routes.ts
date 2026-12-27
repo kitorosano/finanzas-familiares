@@ -4,6 +4,7 @@ import { getHouseholdScope } from '../authorization/household-context.js';
 
 import {
   CATEGORY_CREATE_SCHEMA,
+  CATEGORY_DELETE_SCHEMA,
   CATEGORY_DETAIL_SCHEMA,
   CATEGORY_LIST_SCHEMA,
   CATEGORY_UPDATE_SCHEMA,
@@ -11,6 +12,7 @@ import {
 
 import {
   createCategory,
+  deleteCategory,
   getCategoryById,
   listCategories,
   updateCategory,
@@ -110,6 +112,26 @@ export const categoryRoutes: FastifyPluginAsync = async (app) => {
           request.body,
         ),
       };
+    },
+  );
+
+  // =======================================================
+  // DELETE /categories/:categoryId
+  // Eliminar una categoría sin historial asociado
+  // =======================================================
+
+  app.delete<{ Params: CategoryParams }>(
+    '/:categoryId',
+    {
+      preHandler: [app.authenticate],
+      schema: CATEGORY_DELETE_SCHEMA,
+    },
+    async (request, reply) => {
+      const scope = getHouseholdScope(request);
+
+      await deleteCategory(scope, request.params.categoryId);
+
+      return reply.code(204).send();
     },
   );
 };
