@@ -118,6 +118,14 @@ export function parsePositiveNumber(raw: string): number | null {
   return num;
 }
 
+export function parseDecimalNumber(raw: string): number | null {
+  const normalized = raw.trim().replace(',', '.');
+  if (!normalized) return null;
+  const num = Number(normalized);
+  if (!Number.isFinite(num)) return null;
+  return num;
+}
+
 export function accountOptionLabel(
   acc: Pick<Account, 'name' | 'holderName' | 'currencyCode'>,
 ): string {
