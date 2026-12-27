@@ -4,14 +4,26 @@ import { AppError } from '../../errors/app-error.js';
 import { ERROR_CODES } from '../../errors/error-codes.js';
 
 import {
+  getHouseholdScope,
+  requireAuthContext,
+} from '../authorization/household-context.js';
+import {
   REFRESH_COOKIE_NAME,
   REFRESH_COOKIE_OPTIONS,
 } from './auth.constants.js';
-import { AUTH_LOGIN_SCHEMA } from './auth.schema.js';
-import { loginUser, refreshSession, revokeSession } from './auth.service.js';
+import {
+  AUTH_CHANGE_PASSWORD_SCHEMA,
+  AUTH_LOGIN_SCHEMA,
+} from './auth.schema.js';
+import {
+  changeUserPassword,
+  loginUser,
+  refreshSession,
+  revokeSession,
+} from './auth.service.js';
 import { clearRefreshCookie } from './auth.utils.js';
 
-import type { LoginBody } from './auth.types.js';
+import type { ChangePasswordBody, LoginBody } from './auth.types.js';
 
 export const authRoutes: FastifyPluginAsync = async (app) => {
   app.post<{ Body: LoginBody }>(
@@ -129,6 +141,30 @@ export const authRoutes: FastifyPluginAsync = async (app) => {
 
       return reply.code(200).send({
         message: 'Sesión cerrada correctamente',
+      });
+    },
+  );
+
+  app.post<{ Body: ChangePasswordBody }>(
+    '/change-password',
+    {
+      preHandler: [app.authenticate],
+      config: {
+        rateLimit: {
+          max: 5,
+          timeWindow: 15 * 60 * 1000,
+        },
+      },
+      schema: AUTH_CHANGE_PASSWORD_SCHEMA,
+    },
+    async (request, reply) => {
+      const auth = requireAuthContext(request);
+      const scope = getHouseholdScope(request);
+
+      await changeUserPassword(scope, auth.sessionId, request.body);
+
+      return reply.code(200).send({
+        message: 'Contraseña actualizada correctamente',
       });
     },
   );

@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { AlertsBanner } from '../components/dashboard/AlertsBanner';
 import { BudgetExecutionChart } from '../components/dashboard/BudgetExecutionChart';
 import { CashFlowComparisonChart } from '../components/dashboard/CashFlowComparisonChart';
 import { CashFlowRow } from '../components/dashboard/CashFlowRow';
 import { ExpenseByCategoryChart } from '../components/dashboard/ExpenseByCategoryChart';
+import { HistoricalTrendsSection } from '../components/dashboard/HistoricalTrendsSection';
 import { MonthSelector } from '../components/dashboard/MonthSelector';
 import { NetWorthCard } from '../components/dashboard/NetWorthCard';
 import { SavingsGoalsPreviewCard } from '../components/dashboard/SavingsGoalsPreviewCard';
@@ -12,7 +14,10 @@ import { api } from '../lib/api';
 import { monthRange } from '../lib/format';
 import type {
   Budget,
+  DashboardAlerts,
   DashboardSummary,
+  DashboardTrends,
+  DashboardTrendsWindow,
   MoreSection,
   NavTab,
   SavingsGoal,
@@ -62,6 +67,10 @@ export default function DashboardPage({
   const [expenses, setExpenses] = useState<Transaction[]>([]);
   const [budgets, setBudgets] = useState<Budget[]>([]);
   const [goals, setGoals] = useState<SavingsGoal[]>([]);
+  const [alerts, setAlerts] = useState<DashboardAlerts | null>(null);
+  const [trends, setTrends] = useState<DashboardTrends | null>(null);
+  const [trendsMonths, setTrendsMonths] = useState<DashboardTrendsWindow>(6);
+  const [trendsLoading, setTrendsLoading] = useState(true);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -78,24 +87,29 @@ export default function DashboardPage({
     setLoading(true);
     setError(null);
     try {
-      const [summaryData, expenseList, budgetsRes, goalsRes] = await Promise.all([
-        api.getDashboardSummary(range.from, range.to),
-        fetchMonthlyExpenses(range.from, range.to).catch(() => [] as Transaction[]),
-        api
-          .listBudgets({
-            periodFrom: range.from,
-            periodTo: range.to,
-            limit: 50,
-          })
-          .catch(() => ({ data: [] as Budget[] })),
-        api
-          .listSavingsGoals({ status: 'active', limit: 20 })
-          .catch(() => ({ data: [] as SavingsGoal[] })),
-      ]);
+      const [summaryData, expenseList, budgetsRes, goalsRes, alertsData] =
+        await Promise.all([
+          api.getDashboardSummary(range.from, range.to),
+          fetchMonthlyExpenses(range.from, range.to).catch(
+            () => [] as Transaction[],
+          ),
+          api
+            .listBudgets({
+              periodFrom: range.from,
+              periodTo: range.to,
+              limit: 50,
+            })
+            .catch(() => ({ data: [] as Budget[] })),
+          api
+            .listSavingsGoals({ status: 'active', limit: 20 })
+            .catch(() => ({ data: [] as SavingsGoal[] })),
+          api.getDashboardAlerts().catch(() => null),
+        ]);
       setSummary(summaryData);
       setExpenses(expenseList);
       setBudgets(budgetsRes.data);
       setGoals(goalsRes.data);
+      setAlerts(alertsData);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'No se pudo cargar el resumen.',
@@ -108,6 +122,23 @@ export default function DashboardPage({
   useEffect(() => {
     void loadDashboard();
   }, [loadDashboard, refreshKey]);
+
+  useEffect(() => {
+    let cancelled = false;
+    setTrendsLoading(true);
+    api
+      .getDashboardTrends(trendsMonths)
+      .catch(() => null)
+      .then((data) => {
+        if (!cancelled) {
+          setTrends(data);
+          setTrendsLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [trendsMonths, refreshKey]);
 
   const shiftMonth = (delta: number) => {
     setSelectedMonth((prev) => {
@@ -142,6 +173,13 @@ export default function DashboardPage({
           }}
         />
       )}
+
+      <AlertsBanner
+        alerts={alerts}
+        onOpenCards={() => onNavigate('more', 'credit-cards')}
+        onOpenBudgets={() => onNavigate('more', 'budgets')}
+        onOpenHousehold={() => onNavigate('more', 'household')}
+      />
 
       {loading && !summary ? (
         <div className="space-y-4">
@@ -198,6 +236,14 @@ export default function DashboardPage({
           <SavingsGoalsPreviewCard
             goals={goals}
             onOpenGoals={() => onNavigate('more', 'savings-goals')}
+          />
+
+          <HistoricalTrendsSection
+            trends={trends}
+            months={trendsMonths}
+            loading={trendsLoading}
+            onChangeMonths={setTrendsMonths}
+            onManageRates={() => onNavigate('more', 'rates')}
           />
         </>
       ) : null}

@@ -5,6 +5,7 @@ import {
   CreditCard,
   PiggyBank,
   Repeat,
+  Settings,
   ShieldCheck,
   Tag,
   Target,
@@ -13,6 +14,7 @@ import { AuditSection } from '../components/audit/AuditSection';
 import { BudgetsSection } from '../components/budgets/BudgetsSection';
 import { CategoriesSection } from '../components/categories/CategoriesSection';
 import { CreditCardsSection } from '../components/credit-cards/CreditCardsSection';
+import { HouseholdSection } from '../components/household/HouseholdSection';
 import { ExchangeRatesSection } from '../components/rates/ExchangeRatesSection';
 import { RecurringSection } from '../components/recurring/RecurringSection';
 import { SavingsGoalsSection } from '../components/savings-goals/SavingsGoalsSection';
@@ -98,6 +100,14 @@ const HUB_ITEMS: HubItem[] = [
     icon: ShieldCheck,
     badgeClass:
       'bg-slate-100 text-slate-600 dark:bg-slate-700/60 dark:text-slate-300',
+  },
+  {
+    id: 'household',
+    title: 'Hogar',
+    subtitle: 'Miembros, alertas y clave',
+    icon: Settings,
+    badgeClass:
+      'bg-indigo-50 text-indigo-600 dark:bg-indigo-900/30 dark:text-indigo-400',
   },
 ];
 
@@ -216,6 +226,9 @@ export default function MorePage({
         <ExchangeRatesSection refreshKey={refreshKey} onChanged={onChanged} />
       )}
       {section === 'audit' && <AuditSection refreshKey={refreshKey} />}
+      {section === 'household' && (
+        <HouseholdSection refreshKey={refreshKey} onChanged={onChanged} />
+      )}
     </div>
   );
 }

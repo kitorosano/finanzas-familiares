@@ -6,6 +6,7 @@ import { SCHEMA_ADDITIONAL_PROPERTIES } from '../../constants/schema.js';
 import {
   AUTH_EMAIL_MAX_LENGTH,
   AUTH_EMAIL_MIN_LENGTH,
+  AUTH_NEW_PASSWORD_MIN_LENGTH,
   AUTH_PASSWORD_MAX_LENGTH,
   AUTH_PASSWORD_MIN_LENGTH,
 } from './auth.constants.js';
@@ -33,6 +34,26 @@ export const AUTH_LOGIN_SCHEMA = {
         maxLength: AUTH_PASSWORD_MAX_LENGTH,
       },
       householdId: uuidSchema,
+    },
+  },
+} satisfies FastifySchema;
+
+export const AUTH_CHANGE_PASSWORD_SCHEMA = {
+  body: {
+    type: 'object',
+    additionalProperties: SCHEMA_ADDITIONAL_PROPERTIES,
+    required: ['currentPassword', 'newPassword'],
+    properties: {
+      currentPassword: {
+        type: 'string',
+        minLength: AUTH_PASSWORD_MIN_LENGTH,
+        maxLength: AUTH_PASSWORD_MAX_LENGTH,
+      },
+      newPassword: {
+        type: 'string',
+        minLength: AUTH_NEW_PASSWORD_MIN_LENGTH,
+        maxLength: AUTH_PASSWORD_MAX_LENGTH,
+      },
     },
   },
 } satisfies FastifySchema;

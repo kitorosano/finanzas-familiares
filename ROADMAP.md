@@ -10,7 +10,7 @@ El backend ya cuenta con los módulos principales para gestionar las finanzas de
 
 - [x] Revisión integral de seguridad, autenticación, autorización y aislamiento por hogar.
 - [x] Revisión de consistencia financiera y concurrencia.
-- [x] Revisión de migraciones y procedimiento de despliegue (`scripts/apply-migrations.sh`, 22/22 aplicadas).
+- [x] Revisión de migraciones y procedimiento de despliegue (`scripts/apply-migrations.sh`, 23/23 aplicadas).
 - [x] Verificación final de `npm run typecheck` y `npm run build`.
 - [x] Documentación de endpoints, payloads y errores ([docs/api-v1.md](./docs/api-v1.md) y [docs/backend-v1-scope.md](./docs/backend-v1-scope.md)).
 - [x] Preparación de versión v1 y despliegue estable (`v1.0.0`).
@@ -160,7 +160,7 @@ Funcionalidades previstas:
 - [x] Historial de cotizaciones.
 - [x] Visor de auditoría con paginación por cursor y filtros.
 - [x] Identidad visual y PWA instalable (Android, iOS y Desktop).
-- [ ] Configuración del hogar y sus miembros.
+- [x] Configuración del hogar y sus miembros (datos del hogar, zona horaria, umbrales de alertas, listado de miembros y cambio de contraseña en `Más → Hogar`).
 
 La aplicación debe consumir exclusivamente la API para las operaciones financieras.
 
@@ -168,10 +168,10 @@ La aplicación debe consumir exclusivamente la API para las operaciones financie
 
 Estas funcionalidades pueden desarrollarse una vez que los canales principales estén operativos.
 
-- [ ] Reportes y estadísticas avanzadas por período, categoría y cuenta.
-- [ ] Evolución histórica de ingresos, gastos y patrimonio.
+- [x] Reportes y estadísticas avanzadas por período, categoría y cuenta (comparativa mensual de gastos por categoría y tasa de ahorro).
+- [x] Evolución histórica de ingresos, gastos y patrimonio (`GET /dashboard/trends` y vistas de 3, 6 y 12 meses en la app web).
 - [ ] Evaluar integración con Looker Studio.
-- [x] Notificaciones y automatizaciones mediante n8n (crons diarios de cotizaciones y recurrentes en `integrations/n8n-crons/`).
+- [x] Notificaciones y automatizaciones mediante n8n (crons diarios de cotizaciones, transacciones recurrentes y alertas proactivas por WhatsApp de vencimientos de tarjetas y presupuestos en `integrations/n8n-crons/`).
 - [ ] *(Fuera de prioridad)* Importación de movimientos desde CSV, Excel o extractos bancarios.
 - [ ] *(Fuera de prioridad)* Detección de posibles transacciones duplicadas.
 - [x] Importación automática de cotizaciones desde fuentes externas (`open.er-api.com` vía n8n).

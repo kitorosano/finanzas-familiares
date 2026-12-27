@@ -14,6 +14,14 @@ Esta carpeta contiene los workflows programados que mantienen sincronizada la op
    - **Acción:** ejecuta `POST /recurring-transactions/execute` para procesar movimientos recurrentes vencidos.
    - **Notificación:** si se ejecutó al menos un movimiento (exitoso o fallido), envía un resumen breve por WhatsApp al primer número de `WHATSAPP_ALLOWED_PHONES`.
 
+3. **[alerts-cron.json](./alerts-cron.json)** (`finanzasCronAlrt1`)
+   - **Horario:** todos los días a las `10:00` (`America/Montevideo` / `13:00 UTC`).
+   - **Acción:** consulta `GET /dashboard/alerts`, verifica que `settings.whatsappAlertsEnabled` esté habilitado y envía un resumen consolidado en español por WhatsApp Cloud API (`v21.0`) a **todos** los números configurados en `WHATSAPP_ALLOWED_PHONES`.
+   - **Deduplicación:** persiste en `$getWorkflowStaticData('global').sentAlerts` un mapa `clave → YYYY-MM-DD` (con depuración automática a los 45 días):
+     - **Vencimientos de tarjetas:** `card:<statementId>:<dueDate>:<severity>:<due|soon>` — notifica una vez al entrar en la ventana previa al vencimiento y nuevamente si llega al día de vencimiento o queda vencida.
+     - **Presupuestos:** `budget:<budgetId>:<periodEnd>:<severity>` — notifica una vez al cruzar el umbral de advertencia (⚠️) y otra vez si alcanza el umbral crítico (🚨).
+   - **Configuración de umbrales:** los días de anticipación para tarjetas (`cardDueAlertDays`), los porcentajes de advertencia/crítico de presupuestos (`budgetAlertWarningPct`, `budgetAlertCriticalPct`) y la activación general de alertas por WhatsApp (`whatsappAlertsEnabled`) se ajustan desde la aplicación web en **Más → Hogar** (`PATCH /household`).
+
 ## Variables requeridas en n8n
 
 Reutilizan las mismas variables ya configuradas en `n8n-traefik/.env`:
@@ -22,4 +30,4 @@ Reutilizan las mismas variables ya configuradas en `n8n-traefik/.env`:
 - `FINANZAS_API_EMAIL`
 - `FINANZAS_API_PASSWORD`
 - `FINANZAS_HOUSEHOLD_ID` (opcional)
-- `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ALLOWED_PHONES` (solo para avisos del cron de recurrentes)
+- `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ALLOWED_PHONES` (avisos del cron de recurrentes y alertas de tarjetas/presupuestos)

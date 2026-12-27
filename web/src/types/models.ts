@@ -7,7 +7,8 @@ export type MoreSection =
   | 'recurring'
   | 'categories'
   | 'rates'
-  | 'audit';
+  | 'audit'
+  | 'household';
 
 export type CurrencyCode = 'UYU' | 'USD' | 'ARS' | 'BRL';
 
@@ -779,4 +780,142 @@ export interface ListAuditParams {
   cursor?: string;
   action?: AuditAction;
   entityName?: string;
+}
+
+// =======================================================
+// HOUSEHOLD & AUTH SETTINGS
+// =======================================================
+
+export interface HouseholdMember {
+  id: string;
+  userId: string;
+  displayName: string;
+  email: string;
+  role: string;
+  isActive: boolean;
+  joinedAt: string;
+}
+
+export interface HouseholdDetail {
+  id: string;
+  name: string;
+  baseCurrencyCode: CurrencyCode;
+  timeZone: string;
+  cardDueAlertDays: number;
+  budgetAlertWarningPct: number;
+  budgetAlertCriticalPct: number;
+  whatsappAlertsEnabled: boolean;
+  createdAt: string;
+  updatedAt: string;
+  members: HouseholdMember[];
+}
+
+export interface UpdateHouseholdInput {
+  name?: string;
+  baseCurrencyCode?: CurrencyCode;
+  timeZone?: string;
+  cardDueAlertDays?: number;
+  budgetAlertWarningPct?: number;
+  budgetAlertCriticalPct?: number;
+  whatsappAlertsEnabled?: boolean;
+}
+
+export interface ChangePasswordInput {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export interface ChangePasswordResponse {
+  message: string;
+}
+
+// =======================================================
+// DASHBOARD TRENDS & ALERTS
+// =======================================================
+
+export type DashboardTrendsWindow = 6 | 12;
+
+export interface MonthlyCashFlowPoint {
+  month: string;
+  income: string;
+  expenses: string;
+  savings: string;
+  savingsRate: number | null;
+}
+
+export interface NetWorthHistoryPoint {
+  month: string;
+  assets: string;
+  liabilities: string;
+  netWorth: string;
+  conversionStatus: SummaryConversionStatus;
+}
+
+export interface CategoryComparisonItem {
+  categoryId: string | null;
+  categoryName: string;
+  currentAmount: string;
+  previousAmount: string;
+  deltaAmount: string;
+  deltaPercentage: number | null;
+}
+
+export interface CategoryComparison {
+  currentMonth: string;
+  previousMonth: string;
+  categories: CategoryComparisonItem[];
+}
+
+export interface DashboardTrends {
+  baseCurrencyCode: CurrencyCode;
+  monthsCount: number;
+  monthlyCashFlow: MonthlyCashFlowPoint[];
+  netWorthHistory: NetWorthHistoryPoint[];
+  categoryComparison: CategoryComparison;
+}
+
+export type CardDueAlertSeverity = 'overdue' | 'due_soon';
+
+export type BudgetAlertSeverity = 'warning' | 'critical';
+
+export interface DashboardAlertSettings {
+  cardDueAlertDays: number;
+  budgetAlertWarningPct: number;
+  budgetAlertCriticalPct: number;
+  whatsappAlertsEnabled: boolean;
+}
+
+export interface CardDueAlert {
+  statementId: string;
+  accountId: string;
+  accountName: string;
+  dueDate: string;
+  daysUntilDue: number;
+  currencyCode: CurrencyCode;
+  outstandingAmount: string;
+  outstandingAmountBase: string | null;
+  paymentStatus: StatementPaymentStatus;
+  severity: CardDueAlertSeverity;
+}
+
+export interface BudgetAlert {
+  budgetId: string;
+  name: string | null;
+  categoryId: string;
+  categoryName: string;
+  periodStart: string;
+  periodEnd: string;
+  currencyCode: CurrencyCode;
+  amountBase: string;
+  spentAmountBase: string;
+  executionPercentage: string | number;
+  severity: BudgetAlertSeverity;
+}
+
+export interface DashboardAlerts {
+  settings: DashboardAlertSettings;
+  baseCurrencyCode: CurrencyCode;
+  evaluatedAt: string;
+  cardDueAlerts: CardDueAlert[];
+  budgetAlerts: BudgetAlert[];
 }

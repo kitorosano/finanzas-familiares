@@ -1,0 +1,55 @@
+{
+  "id": "finanzasCronAlrt1",
+  "name": "Finanzas Familiares — Cron Alertas Tarjetas y Presupuestos (v1)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 13 * * *"
+            }
+          ]
+        }
+      },
+      "id": "cron-alerts-trigger",
+      "name": "Daily 10:00 UY (13:00 UTC)",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const API_BASE = ($env.FINANZAS_API_BASE_URL || 'http://finanzas-api:3000').replace(/\\/$/, '');\nconst API_EMAIL = $env.FINANZAS_API_EMAIL || '';\nconst API_PASSWORD = $env.FINANZAS_API_PASSWORD || '';\nconst HOUSEHOLD_ID = $env.FINANZAS_HOUSEHOLD_ID || '';\nconst WA_TOKEN = $env.WHATSAPP_ACCESS_TOKEN || '';\nconst WA_PHONE_ID = $env.WHATSAPP_PHONE_NUMBER_ID || '';\nconst ALLOWED_PHONES = ($env.WHATSAPP_ALLOWED_PHONES || '')\n  .split(',')\n  .map((p) => p.trim())\n  .filter(Boolean);\nconst staticData = $getWorkflowStaticData('global');\n\nfunction extractCookieHeader(headers) {\n  const setCookie = headers?.['set-cookie'];\n  const list = Array.isArray(setCookie) ? setCookie : setCookie ? [setCookie] : [];\n  const found = list.find((c) => c.startsWith('finanzas_refresh='));\n  return found ? found.split(';')[0] : null;\n}\n\nasync function loginFinanzas() {\n  const payload = { email: API_EMAIL, password: API_PASSWORD };\n  if (HOUSEHOLD_ID) payload.householdId = HOUSEHOLD_ID;\n  const resp = await this.helpers.httpRequest({\n    method: 'POST',\n    url: `${API_BASE}/auth/login`,\n    body: payload,\n    json: true,\n    returnFullResponse: true,\n  });\n  const data = resp.body;\n  staticData.finanzasAuth = {\n    accessToken: data.accessToken,\n    expiresAt: Date.now() + Math.max(60, (data.expiresIn || 900) - 60) * 1000,\n    refreshCookie: extractCookieHeader(resp.headers),\n  };\n  return staticData.finanzasAuth;\n}\n\nasync function getAuth(forceRefresh = false) {\n  const cached = staticData.finanzasAuth;\n  if (!forceRefresh && cached?.accessToken && cached.expiresAt > Date.now()) return cached;\n  if (cached?.refreshCookie) {\n    try {\n      const resp = await this.helpers.httpRequest({\n        method: 'POST',\n        url: `${API_BASE}/auth/refresh`,\n        headers: { Cookie: cached.refreshCookie },\n        json: true,\n        returnFullResponse: true,\n      });\n      const data = resp.body;\n      staticData.finanzasAuth = {\n        accessToken: data.accessToken,\n        expiresAt: Date.now() + Math.max(60, (data.expiresIn || 900) - 60) * 1000,\n        refreshCookie: extractCookieHeader(resp.headers) || cached.refreshCookie,\n      };\n      return staticData.finanzasAuth;\n    } catch {\n      // fallback to login\n    }\n  }\n  return loginFinanzas.call(this);\n}\n\nfunction formatMoney(amount, currencyCode) {\n  const num = Number(amount);\n  const formatted = Number.isFinite(num)\n    ? new Intl.NumberFormat('es-UY', {\n        minimumFractionDigits: 0,\n        maximumFractionDigits: 2,\n      }).format(num)\n    : String(amount ?? '0');\n  const symbols = { UYU: '$', USD: 'US$', ARS: 'AR$', BRL: 'R$' };\n  const sym = symbols[currencyCode] || `${currencyCode || ''} `;\n  return `${sym}${formatted}`;\n}\n\nfunction formatDateShort(isoDate) {\n  if (!isoDate || typeof isoDate !== 'string') return '';\n  const parts = isoDate.split('-');\n  return parts.length === 3 ? `${parts[2]}/${parts[1]}` : isoDate;\n}\n\nlet auth = await getAuth.call(this, false);\nlet resp = await this.helpers.httpRequest({\n  method: 'GET',\n  url: `${API_BASE}/dashboard/alerts`,\n  headers: { Authorization: `Bearer ${auth.accessToken}` },\n  json: true,\n  returnFullResponse: true,\n  ignoreHttpStatusErrors: true,\n});\n\nif (resp.statusCode === 401) {\n  auth = await getAuth.call(this, true);\n  resp = await this.helpers.httpRequest({\n    method: 'GET',\n    url: `${API_BASE}/dashboard/alerts`,\n    headers: { Authorization: `Bearer ${auth.accessToken}` },\n    json: true,\n    returnFullResponse: true,\n    ignoreHttpStatusErrors: true,\n  });\n}\n\nif (resp.statusCode < 200 || resp.statusCode >= 300) {\n  throw new Error(`Error consultando alertas: HTTP ${resp.statusCode} ${JSON.stringify(resp.body)}`);\n}\n\nconst data = resp.body?.data || resp.body || {};\nconst settings = data.settings || {};\n\nif (settings.whatsappAlertsEnabled === false) {\n  return [{ json: { skipped: 'disabled' } }];\n}\n\nconst todayStr = new Intl.DateTimeFormat('en-CA', {\n  timeZone: 'America/Montevideo',\n  year: 'numeric',\n  month: '2-digit',\n  day: '2-digit',\n}).format(new Date());\n\nif (!staticData.sentAlerts || typeof staticData.sentAlerts !== 'object') {\n  staticData.sentAlerts = {};\n}\n\nconst todayMs = Date.parse(`${todayStr}T00:00:00Z`);\nconst MAX_AGE_MS = 45 * 24 * 60 * 60 * 1000;\nfor (const [key, dateStr] of Object.entries(staticData.sentAlerts)) {\n  const ts = Date.parse(`${dateStr}T00:00:00Z`);\n  if (!Number.isFinite(ts) || todayMs - ts > MAX_AGE_MS) {\n    delete staticData.sentAlerts[key];\n  }\n}\n\nconst cardAlerts = Array.isArray(data.cardDueAlerts) ? data.cardDueAlerts : [];\nconst budgetAlerts = Array.isArray(data.budgetAlerts) ? data.budgetAlerts : [];\n\nconst newCardAlerts = [];\nfor (const alert of cardAlerts) {\n  const daysUntilDue = Number(alert.daysUntilDue);\n  const key = `card:${alert.statementId}:${alert.dueDate}:${alert.severity}:${daysUntilDue <= 0 ? 'due' : 'soon'}`;\n  if (!staticData.sentAlerts[key]) {\n    newCardAlerts.push({ alert, key });\n  }\n}\n\nconst newBudgetAlerts = [];\nfor (const alert of budgetAlerts) {\n  const key = `budget:${alert.budgetId}:${alert.periodEnd}:${alert.severity}`;\n  if (!staticData.sentAlerts[key]) {\n    newBudgetAlerts.push({ alert, key });\n  }\n}\n\nif (newCardAlerts.length === 0 && newBudgetAlerts.length === 0) {\n  return [\n    {\n      json: {\n        date: todayStr,\n        skipped: 'no_new_alerts',\n        evaluatedCards: cardAlerts.length,\n        evaluatedBudgets: budgetAlerts.length,\n        notifiedPhones: 0,\n      },\n    },\n  ];\n}\n\nconst lines = ['🔔 *Alertas — Finanzas Familiares*'];\n\nif (newCardAlerts.length > 0) {\n  lines.push('', '💳 *Vencimientos de tarjetas*');\n  for (const { alert } of newCardAlerts) {\n    const days = Number(alert.daysUntilDue);\n    const icon = alert.severity === 'overdue' || days < 0 ? '🚨' : '⚠️';\n    let when;\n    if (days < 0) {\n      const abs = Math.abs(days);\n      when = `venció hace ${abs} ${abs === 1 ? 'día' : 'días'}`;\n    } else if (days === 0) {\n      when = 'vence hoy';\n    } else if (days === 1) {\n      when = 'vence mañana';\n    } else {\n      when = `vence en ${days} días`;\n    }\n    const amount = formatMoney(alert.outstandingAmount, alert.currencyCode);\n    lines.push(`• ${icon} *${alert.accountName}*: ${amount} — ${when} (${formatDateShort(alert.dueDate)})`);\n  }\n}\n\nif (newBudgetAlerts.length > 0) {\n  lines.push('', '📊 *Presupuestos*');\n  const baseCcy = data.baseCurrencyCode || 'UYU';\n  for (const { alert } of newBudgetAlerts) {\n    const icon = alert.severity === 'critical' ? '🚨' : '⚠️';\n    const label =\n      alert.name && alert.categoryName && alert.name !== alert.categoryName\n        ? `${alert.name} (${alert.categoryName})`\n        : alert.categoryName || alert.name || 'Presupuesto';\n    const pct = Math.round(Number(alert.executionPercentage || 0));\n    const spent = formatMoney(alert.spentAmountBase, baseCcy);\n    const limit = formatMoney(alert.amountBase, baseCcy);\n    lines.push(`• ${icon} *${label}*: ${pct}% (${spent} / ${limit})`);\n  }\n}\n\nconst message = lines.join('\\n');\nlet notifiedPhones = 0;\nconst sendErrors = [];\n\nif (WA_TOKEN && WA_PHONE_ID && ALLOWED_PHONES.length > 0) {\n  for (const phone of ALLOWED_PHONES) {\n    const waResp = await this.helpers.httpRequest({\n      method: 'POST',\n      url: `https://graph.facebook.com/v21.0/${WA_PHONE_ID}/messages`,\n      headers: { Authorization: `Bearer ${WA_TOKEN}` },\n      body: {\n        messaging_product: 'whatsapp',\n        recipient_type: 'individual',\n        to: phone,\n        type: 'text',\n        text: { body: message },\n      },\n      json: true,\n      returnFullResponse: true,\n      ignoreHttpStatusErrors: true,\n    });\n    if (waResp.statusCode >= 200 && waResp.statusCode < 300) {\n      notifiedPhones += 1;\n    } else {\n      sendErrors.push({ phone, statusCode: waResp.statusCode, body: waResp.body });\n    }\n  }\n\n  if (notifiedPhones > 0) {\n    for (const { key } of newCardAlerts) {\n      staticData.sentAlerts[key] = todayStr;\n    }\n    for (const { key } of newBudgetAlerts) {\n      staticData.sentAlerts[key] = todayStr;\n    }\n  }\n}\n\nreturn [\n  {\n    json: {\n      date: todayStr,\n      newCardAlerts: newCardAlerts.length,\n      newBudgetAlerts: newBudgetAlerts.length,\n      notifiedPhones,\n      totalPhones: ALLOWED_PHONES.length,\n      errors: sendErrors,\n      message,\n    },\n  },\n];\n"
+      },
+      "id": "cron-alerts-exec",
+      "name": "Check & Notify Alerts",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Daily 10:00 UY (13:00 UTC)": {
+      "main": [
+        [
+          {
+            "node": "Check & Notify Alerts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

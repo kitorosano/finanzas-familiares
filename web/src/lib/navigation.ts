@@ -15,6 +15,7 @@ const MORE_SECTION_SLUGS: Record<MoreSection, string> = {
   categories: 'categorias',
   rates: 'cotizaciones',
   audit: 'auditoria',
+  household: 'hogar',
 };
 
 const SLUG_TO_MORE_SECTION: Record<string, MoreSection> = Object.fromEntries(

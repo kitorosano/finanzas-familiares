@@ -6,6 +6,7 @@ import type {
   CreatedIdRow,
   HouseholdRow,
   RefreshRow,
+  UserPasswordRow,
   UserRow,
 } from './auth.types.js';
 
@@ -150,6 +151,49 @@ const AUTH_QUERIES = {
     WHERE rt.session_id = s.id
       AND s.id = $1
       AND s.user_id = $2
+  `,
+  findUserPasswordById: `
+    SELECT
+      id::text AS id,
+      password_hash,
+      is_active
+    FROM users
+    WHERE id = $1
+    LIMIT 1
+  `,
+  findUserPasswordForUpdate: `
+    SELECT
+      id::text AS id,
+      password_hash,
+      is_active
+    FROM users
+    WHERE id = $1
+    FOR UPDATE
+  `,
+  updateUserPasswordHash: `
+    UPDATE users
+    SET
+      password_hash = $2,
+      updated_at = NOW()
+    WHERE id = $1
+  `,
+  revokeOtherUserSessions: `
+    UPDATE auth_sessions
+    SET
+      revoked_at = COALESCE(revoked_at, NOW()),
+      revoked_reason = 'password_change'
+    WHERE user_id = $1
+      AND id <> $2
+      AND revoked_at IS NULL
+  `,
+  revokeOtherUserRefreshTokens: `
+    UPDATE auth_refresh_tokens rt
+    SET revoked_at = COALESCE(rt.revoked_at, NOW())
+    FROM auth_sessions s
+    WHERE rt.session_id = s.id
+      AND s.user_id = $1
+      AND s.id <> $2
+      AND rt.revoked_at IS NULL
   `,
 } as const;
 
@@ -300,5 +344,60 @@ export async function revokeRefreshTokensOnLogout(
   await client.query(AUTH_QUERIES.revokeRefreshTokensOnLogout, [
     sessionId,
     userId,
+  ]);
+}
+
+export async function findUserPasswordById(
+  userId: string,
+): Promise<UserPasswordRow | undefined> {
+  const result = await db.query<UserPasswordRow>(
+    AUTH_QUERIES.findUserPasswordById,
+    [userId],
+  );
+  return result.rows[0];
+}
+
+export async function findUserPasswordForUpdate(
+  client: PoolClient,
+  userId: string,
+): Promise<UserPasswordRow | undefined> {
+  const result = await client.query<UserPasswordRow>(
+    AUTH_QUERIES.findUserPasswordForUpdate,
+    [userId],
+  );
+  return result.rows[0];
+}
+
+export async function updateUserPasswordHash(
+  client: PoolClient,
+  userId: string,
+  passwordHash: string,
+): Promise<void> {
+  await client.query(AUTH_QUERIES.updateUserPasswordHash, [
+    userId,
+    passwordHash,
+  ]);
+}
+
+export async function revokeOtherUserSessions(
+  client: PoolClient,
+  userId: string,
+  currentSessionId: string,
+): Promise<number> {
+  const result = await client.query(AUTH_QUERIES.revokeOtherUserSessions, [
+    userId,
+    currentSessionId,
+  ]);
+  return result.rowCount ?? 0;
+}
+
+export async function revokeOtherUserRefreshTokens(
+  client: PoolClient,
+  userId: string,
+  currentSessionId: string,
+): Promise<void> {
+  await client.query(AUTH_QUERIES.revokeOtherUserRefreshTokens, [
+    userId,
+    currentSessionId,
   ]);
 }

@@ -20,6 +20,8 @@ export interface AuthContextValue {
   loading: boolean;
   login: (email: string, password: string, householdId?: string) => Promise<void>;
   logout: () => Promise<void>;
+  refreshMe: () => Promise<void>;
+  updateHouseholdContext: (patch: Partial<AuthHousehold>) => void;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -82,9 +84,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const refreshMe = useCallback(async () => {
+    const res = await api.me();
+    setUser(res.user);
+    setHousehold(res.household);
+  }, []);
+
+  const updateHouseholdContext = useCallback((patch: Partial<AuthHousehold>) => {
+    setHousehold((prev) => (prev ? { ...prev, ...patch } : prev));
+  }, []);
+
   const value = useMemo<AuthContextValue>(
-    () => ({ user, household, loading, login, logout }),
-    [user, household, loading, login, logout],
+    () => ({
+      user,
+      household,
+      loading,
+      login,
+      logout,
+      refreshMe,
+      updateHouseholdContext,
+    }),
+    [user, household, loading, login, logout, refreshMe, updateHouseholdContext],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

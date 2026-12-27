@@ -32,6 +32,17 @@ export interface LoginBody {
   householdId?: string;
 }
 
+export interface ChangePasswordBody {
+  currentPassword: string;
+  newPassword: string;
+}
+
+export interface UserPasswordRow {
+  id: string;
+  password_hash: string | null;
+  is_active: boolean;
+}
+
 export interface AuthResponse {
   accessToken: string;
   tokenType: 'Bearer';
