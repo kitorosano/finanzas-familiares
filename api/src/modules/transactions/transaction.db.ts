@@ -219,7 +219,8 @@ const TRANSACTION_QUERIES = {
     ${TRANSACTION_FILTERS}
 
     ORDER BY
-      t.occurred_at DESC,
+      (t.occurred_at AT TIME ZONE h.time_zone)::date DESC,
+      t.created_at DESC,
       t.id DESC
 
     LIMIT $8

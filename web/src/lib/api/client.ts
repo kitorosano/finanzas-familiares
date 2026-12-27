@@ -56,8 +56,20 @@ export function normalizeOccurredAt(value?: string): string | undefined {
   if (!value) return undefined;
   const trimmed = value.trim();
   if (!trimmed) return undefined;
-  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
-    return `${trimmed}T12:00:00.000Z`;
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(trimmed);
+  if (match) {
+    const y = Number(match[1]);
+    const m = Number(match[2]);
+    const d = Number(match[3]);
+    const now = new Date();
+    const isToday =
+      now.getFullYear() === y &&
+      now.getMonth() + 1 === m &&
+      now.getDate() === d;
+    if (isToday) {
+      return now.toISOString();
+    }
+    return new Date(y, m - 1, d, 12, 0, 0).toISOString();
   }
   return trimmed;
 }
