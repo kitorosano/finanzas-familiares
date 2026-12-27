@@ -200,7 +200,7 @@ export function AccountFormModal({
           </select>
         </FormField>
 
-        {!editing && (
+        <div className="space-y-1.5">
           <div className="grid grid-cols-2 gap-3">
             <FormField htmlFor="acc-opening-balance" label="Saldo inicial">
               <input
@@ -234,7 +234,12 @@ export function AccountFormModal({
               />
             </FormField>
           </div>
-        )}
+          {editing && (
+            <p className="text-[11px] text-gray-500 dark:text-gray-400">
+              Modificar el saldo inicial recalcula el saldo actual y el patrimonio histórico desde esa fecha.
+            </p>
+          )}
+        </div>
 
         {form.accountType === 'credit_card' && (
           <div className="space-y-3 rounded-xl border border-rose-200/70 bg-rose-50/40 p-3 dark:border-rose-800/40 dark:bg-rose-900/10">

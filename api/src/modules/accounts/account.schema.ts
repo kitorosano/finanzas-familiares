@@ -148,6 +148,13 @@ export const ACCOUNT_UPDATE_SCHEMA = {
         type: ['string', 'null'],
         pattern: UUID_PATTERN,
       },
+      openingBalance: {
+        type: 'number',
+      },
+      openingBalanceDate: {
+        type: 'string',
+        format: 'date',
+      },
       creditLimit: {
         type: ['number', 'null'],
         minimum: ACCOUNT_CREDIT_LIMIT_MINIMUM,
