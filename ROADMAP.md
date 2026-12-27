@@ -127,8 +127,8 @@ El flujo guiado solicita los datos en un orden definido.
 - [x] Registrar la operación únicamente después de la confirmación (con `Idempotency-Key`).
 - [x] Informar el resultado del registro al usuario.
 - [x] Permitir cancelar una operación en curso.
-- [ ] Permitir corregir un campo puntual del borrador sin cancelar.
-- [ ] Consultas rápidas por WhatsApp (`saldo`, `resumen`, `últimos movimientos`).
+- [x] Permitir corregir un campo puntual del borrador sin cancelar (`era 600`, `cambiar categoría`, `cambiar cuenta`, `cambiar detalle`).
+- [x] Consultas rápidas por WhatsApp (`saldo`, `resumen`, `ultimos`, `ayuda`).
 
 La palabra clave debe servir como una forma explícita de iniciar el flujo guiado, no como requisito para utilizar lenguaje natural.
 
