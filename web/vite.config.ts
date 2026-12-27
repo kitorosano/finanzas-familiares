@@ -10,6 +10,7 @@ export default defineConfig({
       manifest: false,
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png,webmanifest}'],
+        globIgnores: ['og-image.jpg'],
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         skipWaiting: true,

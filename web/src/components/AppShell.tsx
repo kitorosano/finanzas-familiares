@@ -66,9 +66,14 @@ export function AppShell({
         <div className="mx-auto flex h-14 max-w-lg items-center justify-between gap-2 px-3.5 md:max-w-5xl md:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
             <img
-              src="/icon.svg"
-              alt="Finanzas"
-              className="h-7 w-7 shrink-0 rounded-lg"
+              src="/brand-symbol.png"
+              alt="Finanzas Familiares"
+              className="h-8 w-8 shrink-0 rounded-lg dark:hidden"
+            />
+            <img
+              src="/brand-app-icon.png"
+              alt="Finanzas Familiares"
+              className="hidden h-8 w-8 shrink-0 rounded-lg dark:block"
             />
             <span className="truncate text-sm font-semibold text-gray-900 dark:text-white">
               {household?.name ?? 'Finanzas Familiares'}
