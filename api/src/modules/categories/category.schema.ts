@@ -99,3 +99,7 @@ export const CATEGORY_UPDATE_SCHEMA = {
     },
   },
 } satisfies FastifySchema;
+
+export const CATEGORY_DELETE_SCHEMA = {
+  params: categoryParamsSchema,
+} satisfies FastifySchema;

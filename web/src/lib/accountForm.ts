@@ -12,14 +12,66 @@ export interface AccountFormState {
   accountType: AccountType;
   currencyCode: CurrencyCode;
   institution: string;
+  holderUserId: string;
   openingBalance: string;
   openingBalanceDate: string;
   includeInNetWorth: boolean;
+  isActive: boolean;
   creditLimit: string;
   statementClosingDay: string;
   paymentDueDay: string;
   paymentDueMonthOffset: string;
   notes: string;
+}
+
+const ACCOUNT_TYPE_SORT_ORDER: Record<AccountType, number> = {
+  cash: 0,
+  investment: 1,
+  digital_wallet: 2,
+  bank: 3,
+  credit_card: 4,
+  other: 5,
+};
+
+const CURRENCY_SORT_ORDER: Record<CurrencyCode, number> = {
+  UYU: 0,
+  USD: 1,
+  ARS: 2,
+  BRL: 3,
+};
+
+export function sortAccounts(accounts: Account[]): Account[] {
+  return [...accounts].sort((a, b) => {
+    // 1. Compartidas primero, luego individuales (agrupadas por titular)
+    const aShared = a.holderUserId === null ? 0 : 1;
+    const bShared = b.holderUserId === null ? 0 : 1;
+    if (aShared !== bShared) return aShared - bShared;
+    if (aShared === 1) {
+      const holderCmp = (a.holderName ?? '').localeCompare(
+        b.holderName ?? '',
+        'es',
+      );
+      if (holderCmp !== 0) return holderCmp;
+    }
+
+    // 2. Tipo: efectivo - inversión - billetera - banco - tarjeta - otra
+    const typeA = ACCOUNT_TYPE_SORT_ORDER[a.accountType] ?? 99;
+    const typeB = ACCOUNT_TYPE_SORT_ORDER[b.accountType] ?? 99;
+    if (typeA !== typeB) return typeA - typeB;
+
+    // 3. Moneda: UYU - USD - ARS - BRL
+    const curA = CURRENCY_SORT_ORDER[a.currencyCode] ?? 99;
+    const curB = CURRENCY_SORT_ORDER[b.currencyCode] ?? 99;
+    if (curA !== curB) return curA - curB;
+
+    // 4. Incluidas en patrimonio primero
+    const nwA = a.includeInNetWorth ? 0 : 1;
+    const nwB = b.includeInNetWorth ? 0 : 1;
+    if (nwA !== nwB) return nwA - nwB;
+
+    // 5. Nombre A-Z
+    return a.name.localeCompare(b.name, 'es');
+  });
 }
 
 export function emptyAccountForm(): AccountFormState {
@@ -28,9 +80,11 @@ export function emptyAccountForm(): AccountFormState {
     accountType: 'bank',
     currencyCode: 'UYU',
     institution: '',
+    holderUserId: '',
     openingBalance: '0',
     openingBalanceDate: formatDateInput(),
     includeInNetWorth: true,
+    isActive: true,
     creditLimit: '',
     statementClosingDay: '',
     paymentDueDay: '',
@@ -45,9 +99,11 @@ export function accountToForm(acc: Account): AccountFormState {
     accountType: acc.accountType,
     currencyCode: acc.currencyCode,
     institution: acc.institution ?? '',
+    holderUserId: acc.holderUserId ?? '',
     openingBalance: acc.openingBalance,
     openingBalanceDate: formatDateInput(acc.openingBalanceDate),
     includeInNetWorth: acc.includeInNetWorth,
+    isActive: acc.isActive,
     creditLimit: acc.creditLimit ?? '',
     statementClosingDay:
       acc.statementClosingDay !== null ? String(acc.statementClosingDay) : '',
@@ -117,7 +173,9 @@ export function buildAccountPayload(
     const updatePayload: UpdateAccountInput = {
       name: trimmedName,
       institution: form.institution.trim() || null,
+      holderUserId: form.holderUserId || null,
       includeInNetWorth: form.includeInNetWorth,
+      isActive: form.isActive,
       notes: form.notes.trim() || null,
     };
     if (isCreditCard) {
@@ -137,6 +195,7 @@ export function buildAccountPayload(
     name: trimmedName,
     accountType: form.accountType,
     currencyCode: form.currencyCode,
+    holderUserId: form.holderUserId || null,
     includeInNetWorth: form.includeInNetWorth,
   };
   const inst = form.institution.trim();

@@ -154,7 +154,7 @@ Documentación oficial de endpoints, contratos de entrada, autenticación y cód
 ## 5. Categorías (`/categories`)
 
 - **Tipos de categoría (`categoryType`):** `income`, `expense`.
-- Las categorías del sistema son de solo lectura (`CATEGORY_SYSTEM_READ_ONLY`).
+- Las categorías iniciales se asignaron al hogar (`migration 025`) y son editables/borrables. Si una categoría tiene movimientos, presupuestos, recurrentes o subcategorías asociadas, `DELETE` devuelve `409 CATEGORY_IN_USE` y se debe desactivar.
 
 | Método | Ruta | Query / Params | Body (campos obligatorios en **negrita**) | Respuesta |
 | --- | --- | --- | --- | --- |
@@ -162,6 +162,7 @@ Documentación oficial de endpoints, contratos de entrada, autenticación y cód
 | `GET` | `/categories/:categoryId` | `categoryId` (UUID) | — | `200 { "data": {...} }` |
 | `POST` | `/categories` | — | **`name`**, **`categoryType`**, `parentId` (UUID \| null), `sortOrder` (int) | `201 { "data": {...} }` |
 | `PATCH` | `/categories/:categoryId` | `categoryId` (UUID) | Al menos 1 campo: `name`, `parentId`, `sortOrder`, `isActive` | `200 { "data": {...} }` |
+| `DELETE` | `/categories/:categoryId` | `categoryId` (UUID) | — | `204` (o `409 CATEGORY_IN_USE`) |
 
 ---
 

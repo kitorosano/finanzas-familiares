@@ -8,6 +8,7 @@ import {
   api,
   type Account,
   type Category,
+  type HouseholdMember,
   type MoreSection,
   type Tag,
   type Transaction,
@@ -57,20 +58,25 @@ function AuthenticatedApp() {
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
+  const [members, setMembers] = useState<HouseholdMember[]>([]);
 
   const [txModalOpen, setTxModalOpen] = useState(false);
   const [editingTx, setEditingTx] = useState<Transaction | null>(null);
 
   const loadMetadata = useCallback(async () => {
     try {
-      const [accList, catList, tagList] = await Promise.all([
+      const [accList, catList, tagList, householdData] = await Promise.all([
         api.listAccounts({ includeInactive: true }),
         api.listCategories({ includeInactive: true }),
         api.listTags().catch(() => [] as Tag[]),
+        api.getHousehold().catch(() => null),
       ]);
       setAccounts(accList);
       setCategories(catList);
       setTags(tagList);
+      if (householdData) {
+        setMembers(householdData.members);
+      }
     } catch {
       // Pages surface their own fetch errors cleanly
     }
@@ -119,7 +125,11 @@ function AuthenticatedApp() {
         />
       )}
       {activeTab === 'accounts' && (
-        <AccountsPage refreshKey={refreshKey} onChanged={triggerRefresh} />
+        <AccountsPage
+          refreshKey={refreshKey}
+          members={members}
+          onChanged={triggerRefresh}
+        />
       )}
       {activeTab === 'more' && (
         <MorePage
@@ -128,8 +138,10 @@ function AuthenticatedApp() {
           accounts={accounts}
           categories={categories}
           tags={tags}
+          members={members}
           baseCurrencyCode={household?.baseCurrencyCode ?? 'UYU'}
           refreshKey={refreshKey}
+          refreshing={refreshing}
           onChanged={triggerRefresh}
         />
       )}

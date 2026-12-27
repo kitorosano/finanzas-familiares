@@ -1,9 +1,11 @@
 import type { ComponentType } from 'react';
 import {
   ArrowLeft,
+  Calculator,
   Coins,
   CreditCard,
   PiggyBank,
+  RefreshCw,
   Repeat,
   Settings,
   ShieldCheck,
@@ -11,6 +13,7 @@ import {
   Target,
 } from 'lucide-react';
 import { AuditSection } from '../components/audit/AuditSection';
+import { AvailableBalanceSection } from '../components/available-balance/AvailableBalanceSection';
 import { BudgetsSection } from '../components/budgets/BudgetsSection';
 import { CategoriesSection } from '../components/categories/CategoriesSection';
 import { CreditCardsSection } from '../components/credit-cards/CreditCardsSection';
@@ -18,11 +21,13 @@ import { HouseholdSection } from '../components/household/HouseholdSection';
 import { ExchangeRatesSection } from '../components/rates/ExchangeRatesSection';
 import { RecurringSection } from '../components/recurring/RecurringSection';
 import { SavingsGoalsSection } from '../components/savings-goals/SavingsGoalsSection';
+import { IconButton } from '../components/ui/IconButton';
 import { cn } from '../lib/format';
 import type {
   Account,
   Category,
   CurrencyCode,
+  HouseholdMember,
   MoreSection,
   Tag,
 } from '../types/models';
@@ -33,8 +38,10 @@ export interface MorePageProps {
   accounts: Account[];
   categories: Category[];
   tags: Tag[];
+  members: HouseholdMember[];
   baseCurrencyCode: CurrencyCode;
   refreshKey: number;
+  refreshing?: boolean;
   onChanged: () => void;
 }
 
@@ -47,6 +54,14 @@ interface HubItem {
 }
 
 const HUB_ITEMS: HubItem[] = [
+  {
+    id: 'available-balance',
+    title: 'Disponible real',
+    subtitle: 'Dinero libre y simulador',
+    icon: Calculator,
+    badgeClass:
+      'bg-teal-50 text-teal-600 dark:bg-teal-900/30 dark:text-teal-400',
+  },
   {
     id: 'credit-cards',
     title: 'Tarjetas',
@@ -119,13 +134,29 @@ export default function MorePage({
   accounts,
   categories,
   tags,
+  members,
   baseCurrencyCode,
   refreshKey,
+  refreshing = false,
   onChanged,
 }: MorePageProps) {
   if (section === null) {
     return (
       <div className="space-y-4">
+        <div className="flex items-center justify-between gap-2">
+          <h1 className="text-base font-semibold text-gray-900 dark:text-white">
+            Más opciones
+          </h1>
+          <IconButton
+            label="Actualizar datos"
+            variant="outline"
+            size="md"
+            onClick={onChanged}
+          >
+            <RefreshCw className={cn('h-4 w-4', refreshing && 'animate-spin')} />
+          </IconButton>
+        </div>
+
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {HUB_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -190,9 +221,16 @@ export default function MorePage({
         </div>
       </div>
 
+      {section === 'available-balance' && (
+        <AvailableBalanceSection
+          refreshKey={refreshKey}
+          onNavigateSection={onSectionChange}
+        />
+      )}
       {section === 'credit-cards' && (
         <CreditCardsSection
           accounts={accounts}
+          members={members}
           baseCurrencyCode={baseCurrencyCode}
           refreshKey={refreshKey}
           onChanged={onChanged}

@@ -294,6 +294,43 @@ const CATEGORY_QUERIES = {
     LEFT JOIN categories p
       ON p.id = u.parent_id
   `,
+
+  isInUse: `
+    SELECT (
+      EXISTS (
+        SELECT 1
+        FROM categories child
+        WHERE child.parent_id = $2
+          AND child.household_id = $1
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM transactions t
+        WHERE t.category_id = $2
+          AND t.household_id = $1
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM budgets b
+        WHERE b.category_id = $2
+          AND b.household_id = $1
+      )
+      OR EXISTS (
+        SELECT 1
+        FROM recurring_transactions rt
+        WHERE rt.category_id = $2
+          AND rt.household_id = $1
+      )
+    ) AS exists
+  `,
+
+  delete: `
+    DELETE FROM categories
+    WHERE id = $1
+      AND household_id = $2
+      AND is_system = FALSE
+    RETURNING id::text AS id
+  `,
 } as const;
 
 export async function listCategories(
@@ -434,4 +471,30 @@ export async function updateCategory(
   ]);
 
   return result.rows[0];
+}
+
+export async function isCategoryInUse(
+  client: PoolClient,
+  householdId: string,
+  categoryId: string,
+): Promise<boolean> {
+  const result = await client.query<CategoryExistsRow>(
+    CATEGORY_QUERIES.isInUse,
+    [householdId, categoryId],
+  );
+
+  return result.rows[0]?.exists ?? false;
+}
+
+export async function deleteCategory(
+  client: PoolClient,
+  householdId: string,
+  categoryId: string,
+): Promise<boolean> {
+  const result = await client.query<{ id: string }>(
+    CATEGORY_QUERIES.delete,
+    [categoryId, householdId],
+  );
+
+  return result.rows.length > 0;
 }

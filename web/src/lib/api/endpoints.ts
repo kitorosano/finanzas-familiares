@@ -275,6 +275,12 @@ export const api = {
     return res.data;
   },
 
+  async deleteCategory(id: string): Promise<void> {
+    await request<void>(`/categories/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
   // =======================================================
   // TAGS
   // =======================================================

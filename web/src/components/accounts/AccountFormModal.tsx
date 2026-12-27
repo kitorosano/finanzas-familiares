@@ -12,7 +12,12 @@ import {
   CURRENCIES,
 } from '../../lib/constants';
 import { cn } from '../../lib/format';
-import type { Account, AccountType, CurrencyCode } from '../../types/models';
+import type {
+  Account,
+  AccountType,
+  CurrencyCode,
+  HouseholdMember,
+} from '../../types/models';
 import { DrawerModal } from '../DrawerModal';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import {
@@ -26,6 +31,7 @@ import { ModalFooter } from '../ui/ModalFooter';
 export interface AccountFormModalProps {
   open: boolean;
   editing: Account | null;
+  members?: HouseholdMember[];
   onClose: () => void;
   onSaved: () => void;
 }
@@ -33,6 +39,7 @@ export interface AccountFormModalProps {
 export function AccountFormModal({
   open,
   editing,
+  members = [],
   onClose,
   onSaved,
 }: AccountFormModalProps) {
@@ -169,6 +176,30 @@ export function AccountFormModal({
           />
         </FormField>
 
+        <FormField htmlFor="acc-holder" label="Titular">
+          <select
+            id="acc-holder"
+            value={form.holderUserId}
+            onChange={(e) =>
+              setForm((prev) => ({ ...prev, holderUserId: e.target.value }))
+            }
+            className={inputClass}
+          >
+            <option value="">Compartida (hogar)</option>
+            {members.map((m) => (
+              <option key={m.userId} value={m.userId}>
+                {m.displayName}
+              </option>
+            ))}
+            {form.holderUserId &&
+              !members.some((m) => m.userId === form.holderUserId) && (
+                <option value={form.holderUserId}>
+                  {editing?.holderName || 'Titular actual'}
+                </option>
+              )}
+          </select>
+        </FormField>
+
         {!editing && (
           <div className="grid grid-cols-2 gap-3">
             <FormField htmlFor="acc-opening-balance" label="Saldo inicial">
@@ -297,6 +328,16 @@ export function AccountFormModal({
             setForm((prev) => ({ ...prev, includeInNetWorth: checked }))
           }
         />
+
+        {editing && (
+          <ToggleRow
+            label="Cuenta activa"
+            checked={form.isActive}
+            onChange={(checked) =>
+              setForm((prev) => ({ ...prev, isActive: checked }))
+            }
+          />
+        )}
 
         <FormField htmlFor="acc-notes" label="Notas">
           <textarea

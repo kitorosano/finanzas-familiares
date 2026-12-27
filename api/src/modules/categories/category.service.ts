@@ -7,10 +7,12 @@ import type { HouseholdScope } from '../authorization/authorization.types.js';
 
 import {
   createCategory as createCategoryInDb,
+  deleteCategory as deleteCategoryInDb,
   getCategoryById as getCategoryByIdFromDb,
   getCategoryForUpdate,
   getCategoryParentForCreate,
   hasActiveCategoryDescendants,
+  isCategoryInUse,
   isParentInCategorySubtree,
   listCategories as listCategoriesFromDb,
   lockHouseholdCategories,
@@ -274,4 +276,60 @@ export async function updateCategory(
 
     throw error;
   }
+}
+
+export async function deleteCategory(
+  scope: HouseholdScope,
+  categoryId: string,
+): Promise<void> {
+  await withTransaction(async (client) => {
+    await lockHouseholdCategories(client, scope.householdId);
+
+    const category = await getCategoryForUpdate(
+      client,
+      scope.householdId,
+      categoryId,
+    );
+
+    if (!category) {
+      throw new AppError(
+        404,
+        ERROR_CODES.CATEGORY_NOT_FOUND,
+        'No se encontró la categoría en el hogar',
+      );
+    }
+
+    if (category.householdId !== scope.householdId || category.isSystem) {
+      throw new AppError(
+        403,
+        ERROR_CODES.CATEGORY_SYSTEM_READ_ONLY,
+        'No se pueden eliminar categorías del sistema',
+      );
+    }
+
+    if (await isCategoryInUse(client, scope.householdId, categoryId)) {
+      throw new AppError(
+        409,
+        ERROR_CODES.CATEGORY_IN_USE,
+        'Esta categoría tiene movimientos, presupuestos, recurrentes o subcategorías asociadas. Desactivala en lugar de eliminarla.',
+      );
+    }
+
+    const deleted = await deleteCategoryInDb(
+      client,
+      scope.householdId,
+      categoryId,
+    );
+
+    if (!deleted) {
+      throw new Error('Category delete did not affect any row');
+    }
+
+    await writeAuditLog(client, scope, {
+      action: 'delete',
+      entityName: 'categories',
+      entityId: categoryId,
+      oldValues: getCategoryAuditValues(category),
+    });
+  });
 }
