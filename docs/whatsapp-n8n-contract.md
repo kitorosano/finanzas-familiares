@@ -130,7 +130,10 @@ El borrador conversacional es estado temporal de UX exclusivo del canal WhatsApp
 - `installments_count` (INTEGER, NULL)
 - `exchange_rate_to_base` (NUMERIC, NULL), `transfer_exchange_rate_to_base` (NUMERIC, NULL)
 - `pending_field` (TEXT, NULL — último campo preguntado para interpretar respuestas cortas)
-- `confirmed_transaction_id` (UUID, NULL — ID devuelto por `POST /transactions`)
+- `confirmed_transaction_id` (UUID, NULL — ID devuelto por `POST /transactions` o actualizado vía `PATCH /transactions/:id`)
+- `draft_mode` (`'create' | 'edit'`, NOT NULL DEFAULT `'create'`)
+- `target_transaction_id` (UUID, NULL — movimiento objetivo cuando `draft_mode = 'edit'`)
+- `original_snapshot` (JSONB, NULL — lista de candidatos o snapshot original del movimiento para diff `Antes → Después`)
 - `expires_at` (TIMESTAMPTZ — TTL de 30 minutos desde la última interacción)
 - `created_at`, `updated_at`
 
@@ -185,10 +188,14 @@ La API determina `missingFields` en un orden determinista según `transactionTyp
 6. Detectar comandos globales (prioridad alta):
    - "cancelar" / botón CANCEL_DRAFT  ──► marcar draft 'cancelled' en Postgres
    - "confirmar" / "sí" / botón CONFIRM_DRAFT (solo si status === 'awaiting_confirmation')
-                                      ──► POST /transactions con Idempotency-Key: whatsapp-draft:<draftId>
+                                      ──► si draft_mode === 'edit': PATCH /transactions/:targetId (solo campos modificados)
+                                      ──► si draft_mode === 'create': POST /transactions con Idempotency-Key: whatsapp-draft:<draftId>
                                       ──► marcar draft 'confirmed' en Postgres
+   - "editar" / "corregir" (si no hay borrador 'create' activo)
+                                      ──► GET /transactions?limit=15, filtrar anulados y pagos de tarjeta, mostrar últimos 5
+                                      ──► iniciar/actualizar draft con draft_mode = 'edit' y pending_field = 'edit_select_tx'
    - "registrar" / "nuevo gasto" / "nuevo ingreso" / "transferencia"
-                                      ──► iniciar/reiniciar borrador en modo guiado
+                                      ──► iniciar/reiniciar borrador en modo guiado ('create')
         │
 7. Si NO es comando de cierre:
    - Consultar catálogos activos (GET /accounts?includeInactive=false, GET /categories?includeInactive=false)

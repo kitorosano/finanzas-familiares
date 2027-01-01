@@ -60,10 +60,42 @@ CREATE TABLE IF NOT EXISTS whatsapp_integration.transaction_drafts (
     pending_field VARCHAR(40),
     confirmed_transaction_id UUID,
 
+    draft_mode VARCHAR(10) NOT NULL DEFAULT 'create'
+        CONSTRAINT transaction_drafts_draft_mode_check CHECK (draft_mode IN ('create', 'edit')),
+    target_transaction_id UUID,
+    original_snapshot JSONB,
+
     expires_at TIMESTAMPTZ NOT NULL DEFAULT (NOW() + INTERVAL '30 minutes'),
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- Migraciones idempotentes para instalaciones existentes (VPS)
+ALTER TABLE whatsapp_integration.transaction_drafts
+    ADD COLUMN IF NOT EXISTS draft_mode VARCHAR(10) NOT NULL DEFAULT 'create';
+
+ALTER TABLE whatsapp_integration.transaction_drafts
+    ADD COLUMN IF NOT EXISTS target_transaction_id UUID;
+
+ALTER TABLE whatsapp_integration.transaction_drafts
+    ADD COLUMN IF NOT EXISTS original_snapshot JSONB;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_constraint c
+        JOIN pg_class t ON t.oid = c.conrelid
+        JOIN pg_namespace n ON n.oid = t.relnamespace
+        WHERE n.nspname = 'whatsapp_integration'
+          AND t.relname = 'transaction_drafts'
+          AND c.conname = 'transaction_drafts_draft_mode_check'
+    ) THEN
+        ALTER TABLE whatsapp_integration.transaction_drafts
+            ADD CONSTRAINT transaction_drafts_draft_mode_check
+            CHECK (draft_mode IN ('create', 'edit'));
+    END IF;
+END $$;
 
 -- A lo sumo un borrador abierto por conversación (teléfono)
 CREATE UNIQUE INDEX IF NOT EXISTS whatsapp_transaction_drafts_one_open_per_phone_idx

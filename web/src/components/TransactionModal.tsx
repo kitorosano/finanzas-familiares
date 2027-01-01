@@ -6,6 +6,7 @@ import {
   Check,
   Clock,
   Hash,
+  Info,
   Loader2,
   Plus,
 } from 'lucide-react';
@@ -68,6 +69,9 @@ export function TransactionModal({
   defaultAccountId,
 }: TransactionModalProps) {
   const isEditing = Boolean(initialTransaction);
+  const isCreditCardPurchaseEdit = Boolean(
+    isEditing && initialTransaction?.creditCardPurchaseId,
+  );
 
   const [form, setForm] = useState<TransactionFormState>(() =>
     emptyTransactionForm({ accounts, categories, defaultType, defaultAccountId }),
@@ -285,6 +289,7 @@ export function TransactionModal({
   };
 
   const handleAmountChange = (value: string) => {
+    if (isCreditCardPurchaseEdit) return;
     setForm((prev) => ({
       ...prev,
       amount: value,
@@ -298,6 +303,7 @@ export function TransactionModal({
   };
 
   const handleAccountChange = (nextId: string) => {
+    if (isCreditCardPurchaseEdit) return;
     setForm((prev) => ({
       ...prev,
       accountId: nextId,
@@ -364,6 +370,17 @@ export function TransactionModal({
           }))}
         />
 
+        {isCreditCardPurchaseEdit && (
+          <div className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800 dark:border-blue-800/60 dark:bg-blue-900/20 dark:text-blue-200">
+            <Info className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              Compra con tarjeta: solo podés editar categoría, descripción,
+              notas y etiquetas. Para corregir monto, fecha o cuotas, anulá el
+              movimiento y volvelo a registrar.
+            </span>
+          </div>
+        )}
+
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <FormField
             htmlFor="tx-amount"
@@ -374,11 +391,15 @@ export function TransactionModal({
               type="text"
               inputMode="decimal"
               required
+              disabled={isCreditCardPurchaseEdit}
               autoFocus={!isEditing}
               placeholder="0.00"
               value={form.amount}
               onChange={(e) => handleAmountChange(e.target.value)}
-              className={cn(inputClass, 'py-2.5 text-base font-semibold tabular-nums')}
+              className={cn(
+                inputClass,
+                'py-2.5 text-base font-semibold tabular-nums disabled:opacity-60 disabled:cursor-not-allowed',
+              )}
             />
           </FormField>
 
@@ -387,11 +408,16 @@ export function TransactionModal({
               id="tx-date"
               type="date"
               required
+              disabled={isCreditCardPurchaseEdit}
               value={form.occurredDate}
-              onChange={(e) =>
-                setForm((prev) => ({ ...prev, occurredDate: e.target.value }))
-              }
-              className={cn(inputClass, 'py-2.5')}
+              onChange={(e) => {
+                if (isCreditCardPurchaseEdit) return;
+                setForm((prev) => ({ ...prev, occurredDate: e.target.value }));
+              }}
+              className={cn(
+                inputClass,
+                'py-2.5 disabled:opacity-60 disabled:cursor-not-allowed',
+              )}
             />
           </FormField>
         </div>
@@ -403,9 +429,13 @@ export function TransactionModal({
           <select
             id="tx-account"
             required
+            disabled={isCreditCardPurchaseEdit}
             value={form.accountId}
             onChange={(e) => handleAccountChange(e.target.value)}
-            className={cn(inputClass, 'py-2.5')}
+            className={cn(
+              inputClass,
+              'py-2.5 disabled:opacity-60 disabled:cursor-not-allowed',
+            )}
           >
             <option value="">Seleccionar...</option>
             {selectableAccounts.map((acc) => (
@@ -483,7 +513,10 @@ export function TransactionModal({
           </FormField>
         )}
 
-        {(showSourceFx || showDestFx || showInstallments) && (
+        {(showSourceFx ||
+          showDestFx ||
+          showInstallments ||
+          isCreditCardPurchaseEdit) && (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             {showSourceFx && (
               <FormField
@@ -494,15 +527,20 @@ export function TransactionModal({
                   id="tx-fx"
                   type="text"
                   inputMode="decimal"
+                  disabled={isCreditCardPurchaseEdit}
                   placeholder="Automático"
                   value={form.exchangeRateToBase}
-                  onChange={(e) =>
+                  onChange={(e) => {
+                    if (isCreditCardPurchaseEdit) return;
                     setForm((prev) => ({
                       ...prev,
                       exchangeRateToBase: e.target.value,
-                    }))
-                  }
-                  className={cn(inputClass, 'py-2.5 tabular-nums')}
+                    }));
+                  }}
+                  className={cn(
+                    inputClass,
+                    'py-2.5 tabular-nums disabled:opacity-60 disabled:cursor-not-allowed',
+                  )}
                 />
               </FormField>
             )}
@@ -529,7 +567,7 @@ export function TransactionModal({
               </FormField>
             )}
 
-            {showInstallments && (
+            {(showInstallments || isCreditCardPurchaseEdit) && (
               <FormField htmlFor="tx-installments" label="Cuotas">
                 <input
                   id="tx-installments"
@@ -537,14 +575,23 @@ export function TransactionModal({
                   min={1}
                   max={240}
                   step={1}
-                  value={form.installmentsCount}
-                  onChange={(e) =>
+                  disabled={isCreditCardPurchaseEdit}
+                  value={
+                    isCreditCardPurchaseEdit
+                      ? String(initialTransaction?.installmentsCount ?? 1)
+                      : form.installmentsCount
+                  }
+                  onChange={(e) => {
+                    if (isCreditCardPurchaseEdit) return;
                     setForm((prev) => ({
                       ...prev,
                       installmentsCount: e.target.value,
-                    }))
-                  }
-                  className={cn(inputClass, 'py-2.5 tabular-nums')}
+                    }));
+                  }}
+                  className={cn(
+                    inputClass,
+                    'py-2.5 tabular-nums disabled:opacity-60 disabled:cursor-not-allowed',
+                  )}
                 />
               </FormField>
             )}
@@ -654,11 +701,13 @@ export function TransactionModal({
           <div className="inline-flex rounded-lg border border-gray-200 bg-gray-50 p-0.5 dark:border-gray-600 dark:bg-gray-700/60">
             <button
               type="button"
-              onClick={() =>
-                setForm((prev) => ({ ...prev, status: 'posted' }))
-              }
+              disabled={isCreditCardPurchaseEdit}
+              onClick={() => {
+                if (isCreditCardPurchaseEdit) return;
+                setForm((prev) => ({ ...prev, status: 'posted' }));
+              }}
               className={cn(
-                'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed',
                 form.status === 'posted'
                   ? 'bg-white text-emerald-700 shadow-sm dark:bg-gray-800 dark:text-emerald-400'
                   : 'text-gray-500 dark:text-gray-400',
@@ -669,11 +718,13 @@ export function TransactionModal({
             </button>
             <button
               type="button"
-              onClick={() =>
-                setForm((prev) => ({ ...prev, status: 'pending' }))
-              }
+              disabled={isCreditCardPurchaseEdit}
+              onClick={() => {
+                if (isCreditCardPurchaseEdit) return;
+                setForm((prev) => ({ ...prev, status: 'pending' }));
+              }}
               className={cn(
-                'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
+                'inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium transition-colors disabled:opacity-60 disabled:cursor-not-allowed',
                 form.status === 'pending'
                   ? 'bg-white text-amber-700 shadow-sm dark:bg-gray-800 dark:text-amber-400'
                   : 'text-gray-500 dark:text-gray-400',

@@ -120,6 +120,25 @@ export function buildTransactionPayload(params: {
   } = params;
   const isEditing = Boolean(initialTransaction);
 
+  const cleanDate = form.occurredDate.trim() || undefined;
+  const cleanDescription = form.description.trim() || undefined;
+  const cleanNotes = form.notes.trim() || undefined;
+
+  if (isEditing && initialTransaction?.creditCardPurchaseId) {
+    if (!form.categoryId) {
+      return { error: 'Seleccioná una categoría.' };
+    }
+
+    return {
+      updatePayload: {
+        categoryId: form.categoryId,
+        description: cleanDescription ?? null,
+        notes: cleanNotes ?? null,
+        tagIds: form.tagIds,
+      },
+    };
+  }
+
   const numericAmount = parsePositiveNumber(form.amount);
   if (!numericAmount) {
     return { error: 'Ingresá un monto válido mayor a cero.' };
@@ -135,20 +154,22 @@ export function buildTransactionPayload(params: {
     return { error: 'El tipo de cambio debe ser mayor a cero.' };
   }
 
-  const cleanDate = form.occurredDate.trim() || undefined;
-  const cleanDescription = form.description.trim() || undefined;
-  const cleanNotes = form.notes.trim() || undefined;
-
   if (isEditing && initialTransaction) {
     const originalDate = formatDateInput(initialTransaction.occurredAt);
     const dateToSend =
       cleanDate && cleanDate !== originalDate ? cleanDate : undefined;
 
-    if (initialTransaction.creditCardPurchaseId) {
+    if (initialTransaction.accountType === 'credit_card') {
       const originalStatus =
         initialTransaction.status === 'pending' ? 'pending' : 'posted';
       const originalDesc = initialTransaction.description?.trim() || null;
       const originalNotes = initialTransaction.notes?.trim() || null;
+      const sameTransferFields =
+        form.txType !== 'transfer' ||
+        (form.transferAccountId ===
+          (initialTransaction.transferAccountId ?? '') &&
+          parsePositiveNumber(form.transferAmount) ===
+            Number(initialTransaction.transferAmount));
       const onlyTagsChanged =
         form.accountId === initialTransaction.accountId &&
         (form.categoryId || null) === (initialTransaction.categoryId ?? null) &&
@@ -157,6 +178,7 @@ export function buildTransactionPayload(params: {
         (cleanDescription ?? null) === originalDesc &&
         (cleanNotes ?? null) === originalNotes &&
         form.status === originalStatus &&
+        sameTransferFields &&
         (!parsedSourceFx ||
           parsedSourceFx === Number(initialTransaction.exchangeRateToBase));
 

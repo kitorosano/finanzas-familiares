@@ -7,6 +7,8 @@ import type { CurrencyCode } from '../../types/money.js';
 
 import type {
   CreatedPurchaseRow,
+  CreditCardPurchaseForUpdateRow,
+  DeletedInstallmentRow,
   InsertTransactionIdempotencyParams,
   InsertTransactionParams,
   ListTransactionsQuery,
@@ -411,6 +413,20 @@ const TRANSACTION_QUERIES = {
     RETURNING id::text AS id
   `,
 
+  updateMetadata: `
+    UPDATE transactions
+    SET
+      category_id = $3::uuid,
+      description = $4,
+      notes = $5,
+      updated_by = $6
+
+    WHERE household_id = $1
+      AND id = $2
+
+    RETURNING id::text AS id
+  `,
+
   void: `
     UPDATE transactions
     SET
@@ -425,6 +441,78 @@ const TRANSACTION_QUERIES = {
     RETURNING
       id::text AS id,
       voided_at
+  `,
+
+  getCreditCardPurchaseForUpdate: `
+    SELECT
+      id::text AS id,
+      installments_count,
+      first_due_date::text AS first_due_date
+
+    FROM credit_card_purchases
+
+    WHERE household_id = $1
+      AND transaction_id = $2
+
+    FOR UPDATE
+  `,
+
+  lockCreditCardStatementsForPurchase: `
+    SELECT s.id::text AS id
+
+    FROM credit_card_statements s
+
+    WHERE s.household_id = $1
+      AND s.id IN (
+        SELECT i.statement_id
+        FROM credit_card_installments i
+        WHERE i.household_id = $1
+          AND i.purchase_id = $2
+          AND i.statement_id IS NOT NULL
+      )
+
+    ORDER BY s.id
+
+    FOR UPDATE OF s
+  `,
+
+  hasCreditCardStatementPayments: `
+    SELECT (COALESCE(SUM(p.amount), 0) > 0) AS has_payments
+
+    FROM credit_card_statement_payments p
+
+    WHERE p.household_id = $1
+      AND p.statement_id = ANY($2::uuid[])
+  `,
+
+  deleteCreditCardInstallmentsByPurchase: `
+    DELETE FROM credit_card_installments
+
+    WHERE household_id = $1
+      AND purchase_id = $2
+
+    RETURNING
+      id::text AS id,
+      statement_id::text AS statement_id
+  `,
+
+  deleteEmptyCreditCardStatements: `
+    DELETE FROM credit_card_statements
+
+    WHERE household_id = $1
+      AND id = ANY($2::uuid[])
+      AND NOT EXISTS (
+        SELECT 1
+        FROM credit_card_installments
+        WHERE statement_id = credit_card_statements.id
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM credit_card_statement_payments
+        WHERE statement_id = credit_card_statements.id
+      )
+
+    RETURNING id::text AS id
   `,
 
   acquireIdempotencyLock: `
@@ -668,6 +756,34 @@ export async function updateTransaction(
   return result.rows.length > 0;
 }
 
+export interface UpdateTransactionMetadataParams {
+  categoryId: string | null;
+  description: string | null;
+  notes: string | null;
+  userId: string;
+}
+
+export async function updateTransactionMetadata(
+  client: PoolClient,
+  householdId: string,
+  transactionId: string,
+  values: UpdateTransactionMetadataParams,
+): Promise<boolean> {
+  const result = await client.query<{ id: string }>(
+    TRANSACTION_QUERIES.updateMetadata,
+    [
+      householdId,
+      transactionId,
+      values.categoryId,
+      values.description,
+      values.notes,
+      values.userId,
+    ],
+  );
+
+  return result.rows.length > 0;
+}
+
 export async function getTransactionByIdWithClient(
   client: PoolClient,
   householdId: string,
@@ -693,6 +809,79 @@ export async function voidTransaction(
   }>(TRANSACTION_QUERIES.void, [householdId, transactionId, userId]);
 
   return result.rows[0];
+}
+
+export async function getCreditCardPurchaseForUpdate(
+  client: PoolClient,
+  householdId: string,
+  transactionId: string,
+): Promise<CreditCardPurchaseForUpdateRow | undefined> {
+  const result = await client.query<CreditCardPurchaseForUpdateRow>(
+    TRANSACTION_QUERIES.getCreditCardPurchaseForUpdate,
+    [householdId, transactionId],
+  );
+
+  return result.rows[0];
+}
+
+export async function lockCreditCardStatementsForPurchase(
+  client: PoolClient,
+  householdId: string,
+  purchaseId: string,
+): Promise<string[]> {
+  const result = await client.query<{ id: string }>(
+    TRANSACTION_QUERIES.lockCreditCardStatementsForPurchase,
+    [householdId, purchaseId],
+  );
+
+  return result.rows.map((row) => row.id);
+}
+
+export async function hasCreditCardStatementPayments(
+  client: PoolClient,
+  householdId: string,
+  statementIds: string[],
+): Promise<boolean> {
+  if (statementIds.length === 0) {
+    return false;
+  }
+
+  const result = await client.query<{ has_payments: boolean }>(
+    TRANSACTION_QUERIES.hasCreditCardStatementPayments,
+    [householdId, statementIds],
+  );
+
+  return result.rows[0]?.has_payments ?? false;
+}
+
+export async function deleteCreditCardInstallmentsByPurchase(
+  client: PoolClient,
+  householdId: string,
+  purchaseId: string,
+): Promise<DeletedInstallmentRow[]> {
+  const result = await client.query<DeletedInstallmentRow>(
+    TRANSACTION_QUERIES.deleteCreditCardInstallmentsByPurchase,
+    [householdId, purchaseId],
+  );
+
+  return result.rows;
+}
+
+export async function deleteEmptyCreditCardStatements(
+  client: PoolClient,
+  householdId: string,
+  statementIds: string[],
+): Promise<string[]> {
+  if (statementIds.length === 0) {
+    return [];
+  }
+
+  const result = await client.query<{ id: string }>(
+    TRANSACTION_QUERIES.deleteEmptyCreditCardStatements,
+    [householdId, statementIds],
+  );
+
+  return result.rows.map((row) => row.id);
 }
 
 export async function acquireTransactionIdempotencyLock(

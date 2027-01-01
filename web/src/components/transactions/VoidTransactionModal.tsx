@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Ban } from 'lucide-react';
+import { Ban, Info } from 'lucide-react';
 import { api } from '../../lib/api';
 import { formatDate, formatMoney } from '../../lib/format';
 import type { Transaction } from '../../types/models';
@@ -82,6 +82,17 @@ export function VoidTransactionModal({
               {formatDate(transaction.occurredAt)}
             </div>
           </div>
+
+          {transaction.creditCardPurchaseId && (
+            <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-800/60 dark:bg-amber-900/20 dark:text-amber-200">
+              <Info className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                Al anular esta compra se quitarán sus cuotas de los estados de
+                cuenta. Solo es posible si ningún resumen afectado tiene pagos
+                aplicados.
+              </span>
+            </div>
+          )}
 
           {error && <ErrorAlert message={error} compact />}
 

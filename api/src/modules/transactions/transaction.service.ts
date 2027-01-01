@@ -20,16 +20,22 @@ import type { FastifyRequest } from 'fastify';
 import {
   acquireTransactionIdempotencyLock,
   createCreditCardPurchase,
+  deleteCreditCardInstallmentsByPurchase,
+  deleteEmptyCreditCardStatements,
   findTransactionIdempotencyKey,
+  getCreditCardPurchaseForUpdate,
   getHouseholdBaseCurrency,
   getTransactionById as getTransactionByIdFromDb,
   getTransactionByIdWithClient,
   getTransactionForUpdate,
   getTransactionRowById,
+  hasCreditCardStatementPayments,
   insertTransaction,
   insertTransactionIdempotencyKey,
   listTransactions as listTransactionsFromDb,
+  lockCreditCardStatementsForPurchase,
   updateTransaction as updateTransactionInDb,
+  updateTransactionMetadata,
   voidTransaction as voidTransactionInDb,
 } from './transaction.db.js';
 import type {
@@ -37,6 +43,7 @@ import type {
   CreateTransactionExecutionResult,
   CreateTransactionResult,
   ListTransactionsQuery,
+  TransactionForUpdateRow,
   TransactionQueryRow,
   TransactionStatus,
   TransactionsListResult,
@@ -74,6 +81,77 @@ async function validateHouseholdTagIds(
   }
 
   return uniqueTagIds;
+}
+
+async function applyMetadataOnlyUpdate(
+  client: PoolClient,
+  scope: HouseholdScope,
+  current: TransactionForUpdateRow,
+  params: {
+    categoryId: string | null;
+    description: string | null;
+    notes: string | null;
+    validatedTagIds: string[] | undefined;
+  },
+): Promise<TransactionQueryRow> {
+  const previous =
+    params.validatedTagIds !== undefined
+      ? await getTransactionByIdWithClient(client, scope.householdId, current.id)
+      : undefined;
+
+  const updated = await updateTransactionMetadata(
+    client,
+    scope.householdId,
+    current.id,
+    {
+      categoryId: params.categoryId,
+      description: params.description,
+      notes: params.notes,
+      userId: scope.userId,
+    },
+  );
+
+  if (!updated) {
+    throw new Error('Transaction update did not return a row');
+  }
+
+  if (params.validatedTagIds !== undefined) {
+    await replaceTransactionTags(client, current.id, params.validatedTagIds);
+  }
+
+  const transaction = await getTransactionByIdWithClient(
+    client,
+    scope.householdId,
+    current.id,
+  );
+
+  if (!transaction) {
+    throw new Error('Updated transaction could not be retrieved');
+  }
+
+  await writeAuditLog(client, scope, {
+    action: 'update',
+    entityName: 'transactions',
+    entityId: current.id,
+    oldValues: {
+      categoryId: current.category_id,
+      description: current.description,
+      notes: current.notes,
+      ...(params.validatedTagIds !== undefined
+        ? { tagIds: previous?.tags.map((tag) => tag.id) ?? [] }
+        : {}),
+    },
+    newValues: {
+      categoryId: transaction.categoryId,
+      description: transaction.description,
+      notes: transaction.notes,
+      ...(params.validatedTagIds !== undefined
+        ? { tagIds: transaction.tags.map((tag) => tag.id) }
+        : {}),
+    },
+  });
+
+  return transaction;
 }
 
 /**
@@ -572,6 +650,68 @@ export async function updateTransaction(
       );
     }
 
+    // En compras con tarjeta se permiten únicamente cambios de metadatos
+    // (categoría, descripción, notas y etiquetas); no importes, fechas ni cuentas.
+    if (
+      current.has_credit_card_purchase &&
+      !current.has_card_payment_allocations &&
+      !isTransfer
+    ) {
+      const hasFinancialFields =
+        body.accountId !== undefined ||
+        body.amount !== undefined ||
+        body.occurredAt !== undefined ||
+        body.status !== undefined ||
+        body.exchangeRateToBase !== undefined;
+
+      if (hasFinancialFields) {
+        throw new AppError(
+          409,
+          ERROR_CODES.TRANSACTION_REQUIRES_SPECIALIZED_OPERATION,
+          'En compras con tarjeta solo se pueden editar categoría, descripción, notas y etiquetas. Para cambiar importe, fecha o cuotas, anulá el movimiento y registralo nuevamente.',
+        );
+      }
+
+      let categoryId = current.category_id;
+
+      if (body.categoryId !== undefined) {
+        const category = await getActiveCategories(
+          client,
+          scope.householdId,
+          body.categoryId,
+        );
+
+        if (!category) {
+          throw new AppError(
+            404,
+            ERROR_CODES.CATEGORY_NOT_FOUND,
+            'No se encontró una categoría activa en el hogar',
+          );
+        }
+
+        if (category.categoryType !== current.transaction_type) {
+          throw new AppError(
+            400,
+            ERROR_CODES.CATEGORY_TYPE_MISMATCH,
+            'La categoría no corresponde al tipo de movimiento',
+          );
+        }
+
+        categoryId = body.categoryId;
+      }
+
+      const description =
+        body.description !== undefined ? body.description : current.description;
+      const notes = body.notes !== undefined ? body.notes : current.notes;
+
+      return applyMetadataOnlyUpdate(client, scope, current, {
+        categoryId,
+        description,
+        notes,
+        validatedTagIds,
+      });
+    }
+
     // Las compras y los pagos de tarjetas tienen dependencias
     // financieras que no deben modificarse mediante un PATCH genérico.
     if (
@@ -585,6 +725,39 @@ export async function updateTransaction(
         ERROR_CODES.TRANSACTION_REQUIRES_SPECIALIZED_OPERATION,
         'Este movimiento está relacionado con una tarjeta de crédito y requiere una operación especializada',
       );
+    }
+
+    // Los aportes a objetivos de ahorro solo permiten editar descripción, notas y etiquetas.
+    if (current.has_savings_goal_contribution) {
+      const hasFinancialOrStructuralFields =
+        body.accountId !== undefined ||
+        body.amount !== undefined ||
+        body.occurredAt !== undefined ||
+        body.status !== undefined ||
+        body.exchangeRateToBase !== undefined ||
+        body.categoryId !== undefined ||
+        body.transferAccountId !== undefined ||
+        body.transferAmount !== undefined ||
+        body.transferExchangeRateToBase !== undefined;
+
+      if (hasFinancialOrStructuralFields) {
+        throw new AppError(
+          409,
+          ERROR_CODES.TRANSACTION_REQUIRES_SPECIALIZED_OPERATION,
+          'Este movimiento corresponde a un aporte a un objetivo de ahorro y no permite modificar importes ni cuentas',
+        );
+      }
+
+      const description =
+        body.description !== undefined ? body.description : current.description;
+      const notes = body.notes !== undefined ? body.notes : current.notes;
+
+      return applyMetadataOnlyUpdate(client, scope, current, {
+        categoryId: current.category_id,
+        description,
+        notes,
+        validatedTagIds,
+      });
     }
 
     const household = await getHouseholdBaseCurrency(client, scope.householdId);
@@ -909,11 +1082,11 @@ export async function voidTransaction(
     }
 
     const requiresSpecializedOperation =
-      current.has_credit_card_purchase ||
       current.has_card_payment_allocations ||
       current.has_savings_goal_contribution ||
-      current.account_type === 'credit_card' ||
-      current.transfer_account_type === 'credit_card';
+      current.transfer_account_type === 'credit_card' ||
+      (!current.has_credit_card_purchase &&
+        current.account_type === 'credit_card');
 
     if (requiresSpecializedOperation) {
       throw new AppError(
@@ -943,15 +1116,96 @@ export async function voidTransaction(
       voidedAt: current.voided_at?.toISOString() ?? null,
     };
 
-    const voidResult = await voidTransactionInDb(
-      client,
-      scope.householdId,
-      transactionId,
-      scope.userId,
-    );
+    let creditCardVoidAudit:
+      | {
+          creditCardPurchaseId: string;
+          installmentsCount: number;
+          removedInstallmentsCount: number;
+          affectedStatementIds: string[];
+          deletedEmptyStatementIds: string[];
+        }
+      | undefined;
 
-    if (!voidResult) {
-      throw new Error('Transaction void did not return a row');
+    if (current.has_credit_card_purchase) {
+      const purchase = await getCreditCardPurchaseForUpdate(
+        client,
+        scope.householdId,
+        transactionId,
+      );
+
+      if (!purchase) {
+        throw new Error('Credit card purchase record could not be found');
+      }
+
+      const lockedStatementIds = await lockCreditCardStatementsForPurchase(
+        client,
+        scope.householdId,
+        purchase.id,
+      );
+
+      const hasPayments = await hasCreditCardStatementPayments(
+        client,
+        scope.householdId,
+        lockedStatementIds,
+      );
+
+      if (hasPayments) {
+        throw new AppError(
+          409,
+          ERROR_CODES.CREDIT_CARD_PURCHASE_HAS_STATEMENT_PAYMENTS,
+          'No se puede anular esta compra porque al menos una cuota pertenece a un estado de cuenta que ya tiene pagos aplicados',
+        );
+      }
+
+      const voidResult = await voidTransactionInDb(
+        client,
+        scope.householdId,
+        transactionId,
+        scope.userId,
+      );
+
+      if (!voidResult) {
+        throw new Error('Transaction void did not return a row');
+      }
+
+      const deletedInstallments = await deleteCreditCardInstallmentsByPurchase(
+        client,
+        scope.householdId,
+        purchase.id,
+      );
+
+      const affectedStatementIds = [
+        ...new Set(
+          deletedInstallments
+            .map((installment) => installment.statement_id)
+            .filter((statementId): statementId is string => statementId !== null),
+        ),
+      ];
+
+      const deletedEmptyStatementIds = await deleteEmptyCreditCardStatements(
+        client,
+        scope.householdId,
+        affectedStatementIds,
+      );
+
+      creditCardVoidAudit = {
+        creditCardPurchaseId: purchase.id,
+        installmentsCount: purchase.installments_count,
+        removedInstallmentsCount: deletedInstallments.length,
+        affectedStatementIds,
+        deletedEmptyStatementIds,
+      };
+    } else {
+      const voidResult = await voidTransactionInDb(
+        client,
+        scope.householdId,
+        transactionId,
+        scope.userId,
+      );
+
+      if (!voidResult) {
+        throw new Error('Transaction void did not return a row');
+      }
     }
 
     const transaction = await getTransactionByIdWithClient(
@@ -987,6 +1241,7 @@ export async function voidTransaction(
         transferAmountBase: transaction.transferAmountBase,
         notes: transaction.notes,
         voidedAt: transaction.voidedAt?.toISOString() ?? null,
+        ...(creditCardVoidAudit ?? {}),
         reason,
       },
     });

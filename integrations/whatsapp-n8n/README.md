@@ -4,8 +4,8 @@ Esta carpeta contiene los artefactos listos para desplegar el flujo conversacion
 
 ## Contenido
 
-- [schema.sql](./schema.sql): crea el esquema `whatsapp_integration` con las tablas `processed_messages` y `transaction_drafts` en PostgreSQL.
-- [workflow.json](./workflow.json): workflow importable en n8n con verificación de webhook de Meta, deduplicación por `wamid`, caché de sesión JWT + cookie `finanzas_refresh`, máquina de estados de borrador, listas/botones interactivos y confirmación idempotente contra `POST /transactions`.
+- [schema.sql](./schema.sql): crea/actualiza de forma idempotente el esquema `whatsapp_integration` con las tablas `processed_messages` y `transaction_drafts` (incluye columnas `draft_mode`, `target_transaction_id`, `original_snapshot` para edición) en PostgreSQL.
+- [workflow.json](./workflow.json): workflow importable en n8n con verificación de webhook de Meta, deduplicación por `wamid`, caché de sesión JWT + cookie `finanzas_refresh`, máquina de estados de borrador (creación y edición de últimos 5 movimientos), listas/botones interactivos y confirmación idempotente contra `POST /transactions` o `PATCH /transactions/:id`.
 
 ---
 
@@ -92,12 +92,19 @@ Debe responder `ok123` con HTTP `200`.
   - Si la moneda de la cuenta no tiene cotización cargada en `/exchange-rates`, el bot solicita el tipo de cambio antes de reintentar la confirmación.
 - **Flujo guiado explícito:**
   - `registrar` / `registra`, `nuevo gasto`, `nuevo ingreso`, `transferencia`
+- **Edición de movimientos guardados (últimos 5 editables):**
+  - `editar` / `editar movimiento` / `editar ultimo` / `editar ultimos` / `corregir` *(fuera de un borrador de creación activo)*
+  - Muestra lista interactiva con los últimos 5 movimientos editables (excluye anulados y pagos de tarjeta); también acepta responder `1`..`5`.
+  - Permite editar campo por campo con resumen `Antes → Después`, botón **Cambiar otro** y confirmación vía `PATCH /transactions/:id`.
+  - En compras con tarjeta de crédito solo habilita `Categoría`, `Descripción` y `Notas` (monto/cuenta/cuotas requieren anular en la web).
 - **Control del borrador en curso:**
   - `confirmar` / `sí` (o botón **Confirmar**)
   - `cancelar` (o botón **Cancelar**)
-  - Corregir un campo sin cancelar: `era 600`, `era Prex`, `cambiar categoría`, `cambiar categoría a transporte`, `cambiar cuenta a BBVA`, `cambiar destino a BROU`, `cambiar detalle a ...`, `cambiar cuotas a 3`
+  - Corregir un campo sin cancelar (en borrador de creación): `era 600`, `era Prex`, `cambiar categoría`, `cambiar categoría a transporte`, `cambiar cuenta a BBVA`, `cambiar destino a BROU`, `cambiar detalle a ...`, `cambiar cuotas a 3`
 - **Consultas rápidas (solo lectura, sin alterar borradores):**
   - `resumen` (flujo de caja del mes, patrimonio neto y próximos vencimientos)
   - `saldo` / `saldo <cuenta>` / `saldo vicky` / `saldo todas`
   - `ultimos` / `ultimos 10`
   - `ayuda`
+
+> **Actualización de esquema existente (VPS):** al volver a ejecutar `schema.sql`, se agregan de forma idempotente `draft_mode`, `target_transaction_id`, `original_snapshot` y el constraint `CHECK (draft_mode IN ('create', 'edit'))` mediante `ALTER TABLE ... ADD COLUMN IF NOT EXISTS`.

@@ -20,6 +20,17 @@ export interface CreatedPurchaseRow {
   purchase_id: string;
 }
 
+export interface CreditCardPurchaseForUpdateRow {
+  id: string;
+  installments_count: number;
+  first_due_date: string;
+}
+
+export interface DeletedInstallmentRow {
+  id: string;
+  statement_id: string | null;
+}
+
 export interface CreateTransactionResult {
   transaction: TransactionRow;
   creditCardPurchaseId: string | null;
