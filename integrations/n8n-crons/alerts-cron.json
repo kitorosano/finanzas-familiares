@@ -1,6 +1,6 @@
 {
   "id": "finanzasCronAlrt1",
-  "name": "Finanzas Familiares — Cron Alertas Tarjetas y Presupuestos (v1)",
+  "name": "Finanzas · Cron Alertas (10:00)",
   "nodes": [
     {
       "parameters": {

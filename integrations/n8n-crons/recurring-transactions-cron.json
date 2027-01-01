@@ -1,6 +1,6 @@
 {
   "id": "finanzasCronRec1",
-  "name": "Finanzas Familiares — Cron Transacciones Recurrentes (v1)",
+  "name": "Finanzas · Cron Recurrentes (09:00)",
   "nodes": [
     {
       "parameters": {

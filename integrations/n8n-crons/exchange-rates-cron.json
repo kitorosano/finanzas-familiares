@@ -1,6 +1,6 @@
 {
   "id": "finanzasCronFx01",
-  "name": "Finanzas Familiares — Cron Cotizaciones Diarias (v1)",
+  "name": "Finanzas · Cron Cotizaciones (08:00)",
   "nodes": [
     {
       "parameters": {

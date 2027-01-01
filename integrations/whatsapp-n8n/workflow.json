@@ -1,5 +1,5 @@
 {
-  "name": "Finanzas Familiares — WhatsApp Cloud API (v1)",
+  "name": "Finanzas · Bot WhatsApp",
   "nodes": [
     {
       "parameters": {
@@ -15,7 +15,8 @@
       "position": [
         200,
         120
-      ]
+      ],
+      "webhookId": "5f919f34-2c95-4454-962d-7a0eb3fc3de6"
     },
     {
       "parameters": {
@@ -61,7 +62,8 @@
       "position": [
         200,
         380
-      ]
+      ],
+      "webhookId": "8411502f-3269-40de-ac76-2fb3ab17af14"
     },
     {
       "parameters": {
