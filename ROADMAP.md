@@ -207,6 +207,7 @@ Las importaciones bancarias, reportes avanzados y automatizaciones adicionales p
 Funcionalidades planificadas para futuras iteraciones:
 
 - [ ] **Soporte multi-hogar por usuario:** permitir que una misma cuenta pertenezca a más de un hogar, aceptar invitaciones sin crear un usuario nuevo y cambiar entre hogares desde `Hogar`.
+- [ ] **Edición financiera de compras con tarjeta de crédito:** permitir modificar monto, fecha y cantidad de cuotas de una compra ya registrada (recalculando cuotas/resúmenes en una transacción SQL, protegiendo resúmenes con pagos imputados y difiriendo la validación de totales).
 - [ ] Evaluar integración con Looker Studio.
 - [ ] *(Fuera de prioridad)* Importación de movimientos desde CSV, Excel o extractos bancarios.
 - [ ] *(Fuera de prioridad)* Detección de posibles transacciones duplicadas.

@@ -355,20 +355,29 @@ export function TransactionModal({
     <DrawerModal
       open={open}
       onClose={onClose}
-      title={isEditing ? 'Editar movimiento' : 'Nuevo movimiento'}
+      title={
+        isEditing
+          ? form.txType === 'income'
+            ? 'Editar ingreso'
+            : form.txType === 'transfer'
+              ? 'Editar transferencia'
+              : 'Editar gasto'
+          : 'Nuevo movimiento'
+      }
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
-        <SegmentedControl<TransactionType>
-          value={form.txType}
-          onChange={handleTypeChange}
-          disabled={isEditing}
-          options={TX_TYPE_TABS.map((item) => ({
-            id: item.id,
-            label: item.label,
-            icon: item.icon,
-            activeClassName: item.active,
-          }))}
-        />
+        {!isEditing && (
+          <SegmentedControl<TransactionType>
+            value={form.txType}
+            onChange={handleTypeChange}
+            options={TX_TYPE_TABS.map((item) => ({
+              id: item.id,
+              label: item.label,
+              icon: item.icon,
+              activeClassName: item.active,
+            }))}
+          />
+        )}
 
         {isCreditCardPurchaseEdit && (
           <div className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800 dark:border-blue-800/60 dark:bg-blue-900/20 dark:text-blue-200">

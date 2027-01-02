@@ -3,6 +3,29 @@
 Todos los cambios relevantes de **Finanzas Familiares** se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [2.3.0] - 2027-01-02
+
+Versión menor de pulido UX en Web/PWA: rediseño de **Categorías y Etiquetas**, mejora del *swipe* en iOS Safari, bloqueo del cambio de tipo al editar un movimiento y organización de la **Etapa 10** en el roadmap.
+
+### Agregado
+
+- **Categorías y Etiquetas (`CategoriesSection` / `CategoryFormModal`):**
+  - Secciones **Gastos**, **Ingresos** y **Etiquetas** convertidas en acordeones colapsables (`Gastos` abierto por defecto).
+  - Edición de etiquetas (nombre y color) con vista previa del badge en vivo.
+  - Modal unificado con 3 pestañas al crear (**`Gasto` / `Ingreso` / `Etiqueta`**), eliminando el formulario inline de etiquetas.
+  - Gestos *swipe* en etiquetas (`Eliminar`) con tap para editar y botones inline en desktop (`md:`).
+- **Recurrentes:** acción **`Pausar` / `Activar`** disponible en *swipe* mobile y en los botones inline de desktop.
+- **Roadmap:** nueva **Etapa 10** con el backlog pendiente (soporte multi-hogar, edición financiera de compras con tarjeta, Looker Studio, importación CSV/Excel y detección de duplicados).
+
+### Cambiado
+
+- **Movimientos (`TransactionModal`):** ocultado el selector de tipo (**`Gasto` / `Ingreso` / `Transferencia`**) al editar un movimiento existente; el título ahora refleja el tipo fijo (`Editar gasto`, `Editar ingreso` o `Editar transferencia`). Para cambiar el tipo se anula el movimiento y se crea otro.
+- **Modales de edición:** removidos los toggles duplicados de activar/desactivar en **Categorías**, **Presupuestos** y **Recurrentes** (se gestiona vía *swipe* en mobile y botones inline en desktop).
+
+### Corregido
+
+- **Swipe en iOS Safari (`SwipeableRow`):** las bandejas ahora se desmontan al cerrarse y se recortan dinámicamente según el ancho revelado; se agregó `isolation: isolate` y `backfaceVisibility: hidden`, y se movieron `opacity-*` y `md:hover:bg-*` al contenido interno en los 7 listados para evitar transparencias o hovers pegajosos en iOS.
+
 ## [2.2.0] - 2027-01-02
 
 Versión menor que completa la **Etapa 9** del roadmap: gestos *swipe* en mobile, invitaciones al hogar con enlace y código QR, y wizard de onboarding de usuario y hogar (migración `027`).
