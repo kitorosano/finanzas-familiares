@@ -172,10 +172,7 @@ Estas funcionalidades pueden desarrollarse una vez que los canales principales e
 
 - [x] Reportes y estadísticas avanzadas por período, categoría y cuenta (comparativa mensual de gastos por categoría y tasa de ahorro).
 - [x] Evolución histórica de ingresos, gastos y patrimonio (`GET /dashboard/trends` 3–12 meses y selector `6 meses` / `1 año` en pantalla **Históricos**), **proyección futura de cuotas de tarjetas** (`GET /credit-cards/installments-projection`) y **cálculo de Disponible real** (`GET /dashboard/available-balance` en pantalla **Liquidez**).
-- [ ] Evaluar integración con Looker Studio.
 - [x] Notificaciones y automatizaciones mediante n8n (crons diarios de cotizaciones, transacciones recurrentes y alertas proactivas por WhatsApp de vencimientos de tarjetas y presupuestos en `integrations/n8n-crons/`).
-- [ ] *(Fuera de prioridad)* Importación de movimientos desde CSV, Excel o extractos bancarios.
-- [ ] *(Fuera de prioridad)* Detección de posibles transacciones duplicadas.
 - [x] Importación automática de cotizaciones desde fuentes externas (`open.er-api.com` vía n8n).
 
 ## 7. Orden de trabajo recomendado
@@ -199,11 +196,17 @@ La prioridad es contar con:
 
 Las importaciones bancarias, reportes avanzados y automatizaciones adicionales pueden incorporarse progresivamente.
 
-## 9. Próximas versiones / Backlog
-
-Funcionalidades planificadas para futuras iteraciones:
+## 9. Etapa 9 — UX mobile, onboarding e invitaciones
 
 - [x] **Acciones por gesto swipe en listados:** acciones al deslizar (izquierda/derecha) en mobile en los 7 listados principales (movimientos, presupuestos, objetivos, recurrentes, categorías, cotizaciones y tarjetas), manteniendo *tap para editar* y botones inline en desktop.
 - [x] **Onboarding de usuario y hogar:** flujo guiado de 4 pasos (`/registro`) con seed automático de 14 categorías base, cuentas iniciales y preferencias. Controlado por `ALLOW_PUBLIC_REGISTRATION` (default `false`; cambiar a `ALLOW_PUBLIC_REGISTRATION=true` al abrir al público).
 - [x] **Invitaciones al hogar:** generación, listado, revocación y aceptación de invitaciones por enlace compartible o código QR desde `Hogar` (`/unirse/:token`), con almacenamiento exclusivo del hash SHA-256.
-- [ ] **Soporte multi-hogar por usuario:** permitir que una misma cuenta pertenezca a más de un hogar y aceptar invitaciones sin crear un usuario nuevo.
+
+## 10. Etapa 10 — Próximas versiones / Backlog
+
+Funcionalidades planificadas para futuras iteraciones:
+
+- [ ] **Soporte multi-hogar por usuario:** permitir que una misma cuenta pertenezca a más de un hogar, aceptar invitaciones sin crear un usuario nuevo y cambiar entre hogares desde `Hogar`.
+- [ ] Evaluar integración con Looker Studio.
+- [ ] *(Fuera de prioridad)* Importación de movimientos desde CSV, Excel o extractos bancarios.
+- [ ] *(Fuera de prioridad)* Detección de posibles transacciones duplicadas.
