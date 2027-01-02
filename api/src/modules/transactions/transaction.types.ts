@@ -31,6 +31,17 @@ export interface DeletedInstallmentRow {
   statement_id: string | null;
 }
 
+export interface UpdatedCreditCardPurchaseRow {
+  purchase_id: string;
+  old_installments_count: number;
+  new_installments_count: number;
+  old_first_due_date: string;
+  new_first_due_date: string;
+  removed_installments_count: number;
+  affected_statement_ids: string[];
+  deleted_empty_statement_ids: string[];
+}
+
 export interface CreateTransactionResult {
   transaction: TransactionRow;
   creditCardPurchaseId: string | null;
@@ -199,6 +210,8 @@ export interface UpdateTransactionBody {
   exchangeRateToBase?: number;
 
   categoryId?: string;
+
+  installmentsCount?: number;
 
   transferAccountId?: string;
   transferAmount?: number;

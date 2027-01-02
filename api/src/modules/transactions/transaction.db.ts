@@ -18,6 +18,7 @@ import type {
   TransactionRow,
   TransactionsListResult,
   TransactionStatus,
+  UpdatedCreditCardPurchaseRow,
 } from './transaction.types.js';
 
 const TRANSACTION_SELECT = `
@@ -259,6 +260,23 @@ const TRANSACTION_QUERIES = {
       $2::smallint,
       $3::uuid
     ) AS purchase_id
+  `,
+
+  updateCreditCardPurchase: `
+    SELECT
+      purchase_id::text AS purchase_id,
+      old_installments_count,
+      new_installments_count,
+      old_first_due_date::text AS old_first_due_date,
+      new_first_due_date::text AS new_first_due_date,
+      removed_installments_count,
+      affected_statement_ids::text[] AS affected_statement_ids,
+      deleted_empty_statement_ids::text[] AS deleted_empty_statement_ids
+    FROM public.update_credit_card_purchase_auto(
+      $1::uuid,
+      $2::smallint,
+      $3::uuid
+    )
   `,
 
   list: `
@@ -638,6 +656,20 @@ export async function createCreditCardPurchase(
   );
 
   return result.rows[0]?.purchase_id;
+}
+
+export async function updateCreditCardPurchase(
+  client: PoolClient,
+  transactionId: string,
+  installmentsCount: number,
+  userId: string,
+): Promise<UpdatedCreditCardPurchaseRow | undefined> {
+  const result = await client.query<UpdatedCreditCardPurchaseRow>(
+    TRANSACTION_QUERIES.updateCreditCardPurchase,
+    [transactionId, installmentsCount, userId],
+  );
+
+  return result.rows[0];
 }
 
 export async function listTransactions(

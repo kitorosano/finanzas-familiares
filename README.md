@@ -56,7 +56,7 @@ El proyecto busca centralizar la información financiera del hogar en una única
 - Validación de cuentas y categorías.
 - Soporte de monedas y cotización histórica hacia moneda base.
 - Snapshot de cotización e importe convertido a moneda base.
-- Compras con tarjeta de crédito y cuotas (edición de categoría/descripción/notas/etiquetas y anulación segura `void` cuando los resúmenes afectados no tienen pagos aplicados).
+- Compras con tarjeta de crédito y cuotas (edición de categoría/descripción/notas/etiquetas, edición financiera de monto, fecha, tipo de cambio y cuotas recalculando cuotas y resúmenes atómicamente si no tienen pagos imputados, y anulación segura `void` cuando los resúmenes afectados no tienen pagos aplicados).
 - Protección contra cambios financieros/estructurales en transferencias vinculadas a aportes de objetivos de ahorro.
 - Idempotencia en creación de transacciones (`Idempotency-Key` por hogar).
 - Auditoría y operaciones transaccionales.

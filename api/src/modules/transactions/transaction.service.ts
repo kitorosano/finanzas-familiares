@@ -34,6 +34,7 @@ import {
   insertTransactionIdempotencyKey,
   listTransactions as listTransactionsFromDb,
   lockCreditCardStatementsForPurchase,
+  updateCreditCardPurchase,
   updateTransaction as updateTransactionInDb,
   updateTransactionMetadata,
   voidTransaction as voidTransactionInDb,
@@ -48,6 +49,7 @@ import type {
   TransactionStatus,
   TransactionsListResult,
   UpdateTransactionBody,
+  UpdatedCreditCardPurchaseRow,
   VoidTransactionBody,
 } from './transaction.types.js';
 import {
@@ -594,6 +596,7 @@ export async function updateTransaction(
       body.status !== undefined ||
       body.exchangeRateToBase !== undefined ||
       body.categoryId !== undefined ||
+      body.installmentsCount !== undefined ||
       body.transferAccountId !== undefined ||
       body.transferAmount !== undefined ||
       body.transferExchangeRateToBase !== undefined;
@@ -650,25 +653,32 @@ export async function updateTransaction(
       );
     }
 
-    // En compras con tarjeta se permiten únicamente cambios de metadatos
-    // (categoría, descripción, notas y etiquetas); no importes, fechas ni cuentas.
+    if (
+      !current.has_credit_card_purchase &&
+      body.installmentsCount !== undefined
+    ) {
+      throw new AppError(
+        400,
+        ERROR_CODES.INVALID_INSTALLMENTS,
+        'Las cuotas solo aplican a compras con tarjeta de crédito',
+      );
+    }
+
+    // Compras con tarjeta: metadata siempre editable (incluso con resúmenes pagos).
+    // Si cambia monto, fecha, cuotas o cotización se actualiza y recalcula atómicamente.
     if (
       current.has_credit_card_purchase &&
       !current.has_card_payment_allocations &&
       !isTransfer
     ) {
-      const hasFinancialFields =
-        body.accountId !== undefined ||
-        body.amount !== undefined ||
-        body.occurredAt !== undefined ||
-        body.status !== undefined ||
-        body.exchangeRateToBase !== undefined;
-
-      if (hasFinancialFields) {
+      if (
+        (body.accountId !== undefined && body.accountId !== current.account_id) ||
+        (body.status !== undefined && body.status !== current.status)
+      ) {
         throw new AppError(
           409,
           ERROR_CODES.TRANSACTION_REQUIRES_SPECIALIZED_OPERATION,
-          'En compras con tarjeta solo se pueden editar categoría, descripción, notas y etiquetas. Para cambiar importe, fecha o cuotas, anulá el movimiento y registralo nuevamente.',
+          'En compras con tarjeta no se puede cambiar la tarjeta ni el estado. Para eso, anulá el movimiento y registralo nuevamente.',
         );
       }
 
@@ -704,12 +714,214 @@ export async function updateTransaction(
         body.description !== undefined ? body.description : current.description;
       const notes = body.notes !== undefined ? body.notes : current.notes;
 
-      return applyMetadataOnlyUpdate(client, scope, current, {
-        categoryId,
-        description,
-        notes,
-        validatedTagIds,
+      const purchase = await getCreditCardPurchaseForUpdate(
+        client,
+        scope.householdId,
+        transactionId,
+      );
+
+      if (!purchase) {
+        throw new Error('Credit card purchase record could not be found');
+      }
+
+      const amountChanged =
+        body.amount !== undefined &&
+        Math.abs(body.amount - Number(current.amount)) > 1e-9;
+
+      const occurredAtChanged =
+        body.occurredAt !== undefined &&
+        new Date(body.occurredAt).getTime() !== current.occurred_at.getTime();
+
+      const installmentsChanged =
+        body.installmentsCount !== undefined &&
+        body.installmentsCount !== purchase.installments_count;
+
+      const exchangeRateChanged =
+        body.exchangeRateToBase !== undefined &&
+        Math.abs(
+          body.exchangeRateToBase - Number(current.exchange_rate_to_base),
+        ) > 1e-12;
+
+      if (
+        !amountChanged &&
+        !occurredAtChanged &&
+        !installmentsChanged &&
+        !exchangeRateChanged
+      ) {
+        return applyMetadataOnlyUpdate(client, scope, current, {
+          categoryId,
+          description,
+          notes,
+          validatedTagIds,
+        });
+      }
+
+      const household = await getHouseholdBaseCurrency(
+        client,
+        scope.householdId,
+      );
+
+      if (!household) {
+        throw new AppError(
+          404,
+          ERROR_CODES.HOUSEHOLD_NOT_FOUND,
+          'No se encontró el hogar de la sesión',
+        );
+      }
+
+      const nextAmount = body.amount ?? Number(current.amount);
+      const nextOccurredAt =
+        body.occurredAt ?? current.occurred_at.toISOString();
+      const nextInstallmentsCount =
+        body.installmentsCount ?? purchase.installments_count;
+
+      const sourceExchangeRate = resolveExchangeRate(
+        body.exchangeRateToBase ?? Number(current.exchange_rate_to_base),
+        current.currency_code,
+        household.base_currency_code,
+      );
+
+      const previous =
+        validatedTagIds !== undefined
+          ? await getTransactionByIdWithClient(
+              client,
+              scope.householdId,
+              transactionId,
+            )
+          : undefined;
+
+      const oldValues = {
+        transactionType: current.transaction_type,
+        status: current.status,
+        occurredAt: current.occurred_at.toISOString(),
+        description: current.description,
+        amount: current.amount,
+        currencyCode: current.currency_code,
+        exchangeRateToBase: current.exchange_rate_to_base,
+        amountBase: current.amount_base,
+        accountId: current.account_id,
+        categoryId: current.category_id,
+        notes: current.notes,
+        creditCardPurchaseId: purchase.id,
+        installmentsCount: purchase.installments_count,
+        firstDueDate: purchase.first_due_date,
+        ...(validatedTagIds !== undefined
+          ? { tagIds: previous?.tags.map((tag) => tag.id) ?? [] }
+          : {}),
+      };
+
+      const updated = await updateTransactionInDb(
+        client,
+        scope.householdId,
+        transactionId,
+        {
+          occurredAt: nextOccurredAt,
+          description,
+          amount: nextAmount,
+          currencyCode: current.currency_code,
+          exchangeRateToBase: sourceExchangeRate,
+          accountId: current.account_id,
+          categoryId,
+          status: current.status as TransactionStatus,
+          transferAccountId: null,
+          transferAmount: null,
+          transferCurrencyCode: null,
+          transferExchangeRateToBase: null,
+          notes,
+          userId: scope.userId,
+        },
+      );
+
+      if (!updated) {
+        throw new Error('Transaction update did not return a row');
+      }
+
+      let recalculated: UpdatedCreditCardPurchaseRow | undefined;
+
+      if (amountChanged || occurredAtChanged || installmentsChanged) {
+        try {
+          recalculated = await updateCreditCardPurchase(
+            client,
+            transactionId,
+            nextInstallmentsCount,
+            scope.userId,
+          );
+        } catch (error) {
+          const pgError = error as { code?: string; message?: string };
+          if (
+            pgError?.code === 'P0001' &&
+            typeof pgError?.message === 'string' &&
+            pgError.message.includes(
+              'CREDIT_CARD_PURCHASE_HAS_STATEMENT_PAYMENTS',
+            )
+          ) {
+            throw new AppError(
+              409,
+              ERROR_CODES.CREDIT_CARD_PURCHASE_HAS_STATEMENT_PAYMENTS,
+              'No se puede modificar monto, fecha o cuotas porque al menos un estado de cuenta afectado ya tiene pagos aplicados',
+            );
+          }
+
+          throw error;
+        }
+
+        if (!recalculated) {
+          throw new Error(
+            'Credit card purchase update function did not return a row',
+          );
+        }
+      }
+
+      if (validatedTagIds !== undefined) {
+        await replaceTransactionTags(client, transactionId, validatedTagIds);
+      }
+
+      const transaction = await getTransactionByIdWithClient(
+        client,
+        scope.householdId,
+        transactionId,
+      );
+
+      if (!transaction) {
+        throw new Error('Updated transaction could not be retrieved');
+      }
+
+      await writeAuditLog(client, scope, {
+        action: 'update',
+        entityName: 'transactions',
+        entityId: transactionId,
+        oldValues,
+        newValues: {
+          transactionType: transaction.transactionType,
+          status: transaction.status,
+          occurredAt: transaction.occurredAt.toISOString(),
+          description: transaction.description,
+          amount: transaction.amount,
+          currencyCode: transaction.currencyCode,
+          exchangeRateToBase: transaction.exchangeRateToBase,
+          amountBase: transaction.amountBase,
+          accountId: transaction.accountId,
+          categoryId: transaction.categoryId,
+          notes: transaction.notes,
+          creditCardPurchaseId: purchase.id,
+          installmentsCount: transaction.installmentsCount,
+          firstDueDate: transaction.firstDueDate,
+          ...(recalculated
+            ? {
+                removedInstallmentsCount:
+                  recalculated.removed_installments_count,
+                affectedStatementIds: recalculated.affected_statement_ids,
+                deletedEmptyStatementIds:
+                  recalculated.deleted_empty_statement_ids,
+              }
+            : {}),
+          ...(validatedTagIds !== undefined
+            ? { tagIds: transaction.tags.map((tag) => tag.id) }
+            : {}),
+        },
       });
+
+      return transaction;
     }
 
     // Las compras y los pagos de tarjetas tienen dependencias

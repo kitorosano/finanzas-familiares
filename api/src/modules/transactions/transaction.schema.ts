@@ -226,6 +226,12 @@ export const TRANSACTION_UPDATE_SCHEMA = {
 
       categoryId: uuidSchema,
 
+      installmentsCount: {
+        type: 'integer',
+        minimum: TRANSACTION_INSTALLMENTS_MIN,
+        maximum: TRANSACTION_INSTALLMENTS_MAX,
+      },
+
       transferAccountId: uuidSchema,
 
       transferAmount: {

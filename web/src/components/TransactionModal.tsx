@@ -289,7 +289,6 @@ export function TransactionModal({
   };
 
   const handleAmountChange = (value: string) => {
-    if (isCreditCardPurchaseEdit) return;
     setForm((prev) => ({
       ...prev,
       amount: value,
@@ -383,9 +382,10 @@ export function TransactionModal({
           <div className="flex items-start gap-2 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs text-blue-800 dark:border-blue-800/60 dark:bg-blue-900/20 dark:text-blue-200">
             <Info className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
-              Compra con tarjeta: solo podés editar categoría, descripción,
-              notas y etiquetas. Para corregir monto, fecha o cuotas, anulá el
-              movimiento y volvelo a registrar.
+              Compra con tarjeta: si cambiás monto, fecha o cuotas se
+              recalcularán las cuotas y resúmenes (siempre que los resúmenes
+              afectados no tengan pagos aplicados). Para cambiar de tarjeta,
+              anulá el movimiento y volvelo a registrar.
             </span>
           </div>
         )}
@@ -400,14 +400,13 @@ export function TransactionModal({
               type="text"
               inputMode="decimal"
               required
-              disabled={isCreditCardPurchaseEdit}
               autoFocus={!isEditing}
               placeholder="0.00"
               value={form.amount}
               onChange={(e) => handleAmountChange(e.target.value)}
               className={cn(
                 inputClass,
-                'py-2.5 text-base font-semibold tabular-nums disabled:opacity-60 disabled:cursor-not-allowed',
+                'py-2.5 text-base font-semibold tabular-nums',
               )}
             />
           </FormField>
@@ -417,16 +416,11 @@ export function TransactionModal({
               id="tx-date"
               type="date"
               required
-              disabled={isCreditCardPurchaseEdit}
               value={form.occurredDate}
-              onChange={(e) => {
-                if (isCreditCardPurchaseEdit) return;
-                setForm((prev) => ({ ...prev, occurredDate: e.target.value }));
-              }}
-              className={cn(
-                inputClass,
-                'py-2.5 disabled:opacity-60 disabled:cursor-not-allowed',
-              )}
+              onChange={(e) =>
+                setForm((prev) => ({ ...prev, occurredDate: e.target.value }))
+              }
+              className={cn(inputClass, 'py-2.5')}
             />
           </FormField>
         </div>
@@ -536,20 +530,15 @@ export function TransactionModal({
                   id="tx-fx"
                   type="text"
                   inputMode="decimal"
-                  disabled={isCreditCardPurchaseEdit}
                   placeholder="Automático"
                   value={form.exchangeRateToBase}
-                  onChange={(e) => {
-                    if (isCreditCardPurchaseEdit) return;
+                  onChange={(e) =>
                     setForm((prev) => ({
                       ...prev,
                       exchangeRateToBase: e.target.value,
-                    }));
-                  }}
-                  className={cn(
-                    inputClass,
-                    'py-2.5 tabular-nums disabled:opacity-60 disabled:cursor-not-allowed',
-                  )}
+                    }))
+                  }
+                  className={cn(inputClass, 'py-2.5 tabular-nums')}
                 />
               </FormField>
             )}
@@ -584,14 +573,8 @@ export function TransactionModal({
                   inputMode="numeric"
                   pattern="[0-9]*"
                   maxLength={3}
-                  disabled={isCreditCardPurchaseEdit}
-                  value={
-                    isCreditCardPurchaseEdit
-                      ? String(initialTransaction?.installmentsCount ?? 1)
-                      : form.installmentsCount
-                  }
+                  value={form.installmentsCount}
                   onChange={(e) => {
-                    if (isCreditCardPurchaseEdit) return;
                     const digitsOnly = e.target.value
                       .replace(/\D/g, '')
                       .slice(0, 3);
@@ -600,10 +583,7 @@ export function TransactionModal({
                       installmentsCount: digitsOnly,
                     }));
                   }}
-                  className={cn(
-                    inputClass,
-                    'py-2.5 tabular-nums disabled:opacity-60 disabled:cursor-not-allowed',
-                  )}
+                  className={cn(inputClass, 'py-2.5 tabular-nums')}
                 />
               </FormField>
             )}

@@ -371,6 +371,7 @@ export interface UpdateTransactionInput {
   notes?: string | null;
   status?: TransactionStatus;
   exchangeRateToBase?: number;
+  installmentsCount?: number;
   categoryId?: string;
   transferAccountId?: string;
   transferAmount?: number;

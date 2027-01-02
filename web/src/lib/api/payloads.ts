@@ -84,6 +84,7 @@ export function cleanTransactionUpdatePayload(
     'notes',
     'status',
     'exchangeRateToBase',
+    'installmentsCount',
     'categoryId',
     'transferAccountId',
     'transferAmount',
@@ -100,6 +101,12 @@ export function cleanTransactionUpdatePayload(
         out.tagIds = Array.from(
           new Set(value.map((id) => id.trim()).filter(Boolean)),
         );
+      }
+      continue;
+    }
+    if (key === 'installmentsCount') {
+      if (typeof value === 'number' && value >= 1) {
+        out.installmentsCount = Math.trunc(value);
       }
       continue;
     }

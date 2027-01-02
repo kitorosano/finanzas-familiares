@@ -128,6 +128,37 @@ export function buildTransactionPayload(params: {
     if (!form.categoryId) {
       return { error: 'Seleccioná una categoría.' };
     }
+    const numericAmount = parsePositiveNumber(form.amount);
+    if (!numericAmount) {
+      return { error: 'Ingresá un monto válido mayor a cero.' };
+    }
+    const parsedInstallments = Number(form.installmentsCount);
+    if (
+      !Number.isInteger(parsedInstallments) ||
+      parsedInstallments < 1 ||
+      parsedInstallments > 240
+    ) {
+      return { error: 'Las cuotas deben estar entre 1 y 240.' };
+    }
+    const parsedSourceFx = showSourceFx
+      ? parsePositiveNumber(form.exchangeRateToBase)
+      : undefined;
+    if (showSourceFx && form.exchangeRateToBase.trim() !== '' && !parsedSourceFx) {
+      return { error: 'El tipo de cambio debe ser mayor a cero.' };
+    }
+
+    const amountChanged =
+      Math.abs(numericAmount - Number(initialTransaction.amount)) > 1e-9;
+    const originalDate = formatDateInput(initialTransaction.occurredAt);
+    const dateToSend =
+      cleanDate && cleanDate !== originalDate ? cleanDate : undefined;
+    const originalInstallments = initialTransaction.installmentsCount ?? 1;
+    const installmentsChanged = parsedInstallments !== originalInstallments;
+    const fxChanged = Boolean(
+      parsedSourceFx &&
+        Math.abs(parsedSourceFx - Number(initialTransaction.exchangeRateToBase)) >
+          1e-9,
+    );
 
     return {
       updatePayload: {
@@ -135,6 +166,12 @@ export function buildTransactionPayload(params: {
         description: cleanDescription ?? null,
         notes: cleanNotes ?? null,
         tagIds: form.tagIds,
+        ...(amountChanged ? { amount: numericAmount } : {}),
+        ...(dateToSend ? { occurredAt: dateToSend } : {}),
+        ...(installmentsChanged ? { installmentsCount: parsedInstallments } : {}),
+        ...(fxChanged && parsedSourceFx
+          ? { exchangeRateToBase: parsedSourceFx }
+          : {}),
       },
     };
   }

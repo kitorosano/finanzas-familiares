@@ -346,8 +346,11 @@ Acepta dos variantes mutuamente excluyentes (`oneOf`):
 - **Respuesta:** `201` (creada) o `200` (replay idempotente).
 
 ### `PATCH /transactions/:transactionId`
-- **Body (al menos 1 campo):** `accountId`, `amount`, `occurredAt`, `description`, `notes`, `status`, `exchangeRateToBase`, `categoryId`, `transferAccountId`, `transferAmount`, `transferExchangeRateToBase`, `tagIds` (`uuid[]`, únicos, máx. `10`; enviar `[]` quita todas las etiquetas; actualizar únicamente `tagIds` también está permitido en transacciones vinculadas a pagos de tarjeta).
-- **Compras con tarjeta (`creditCardPurchaseId`):** permite editar metadata (`categoryId`, `description`, `notes`, `tagIds`); rechaza cambios financieros (`accountId`, `amount`, `occurredAt`, `status`, `exchangeRateToBase`) con `409 TRANSACTION_REQUIRES_SPECIALIZED_OPERATION`.
+- **Body (al menos 1 campo):** `accountId`, `amount`, `occurredAt`, `description`, `notes`, `status`, `exchangeRateToBase`, `categoryId`, `installmentsCount` (`integer`, `1..240`, solo en compras con tarjeta; en otros movimientos devuelve `400 INVALID_INSTALLMENTS`), `transferAccountId`, `transferAmount`, `transferExchangeRateToBase`, `tagIds` (`uuid[]`, únicos, máx. `10`; enviar `[]` quita todas las etiquetas; actualizar únicamente `tagIds` también está permitido en transacciones vinculadas a pagos de tarjeta).
+- **Compras con tarjeta (`creditCardPurchaseId`, `migration 028`):**
+  - Metadata (`categoryId`, `description`, `notes`, `tagIds`): siempre editable, incluso si los resúmenes asociados ya tienen pagos aplicados.
+  - Edición financiera (`amount`, `occurredAt`, `installmentsCount`, `exchangeRateToBase`): actualiza la compra **in-place** (`public.update_credit_card_purchase_auto`) y recalcula cuotas y resúmenes atómicamente (eliminando resúmenes viejos que queden con 0 cuotas y 0 pagos). Si algún resumen **viejo afectado o destino** ya tiene pagos aplicados, devuelve `409 CREDIT_CARD_PURCHASE_HAS_STATEMENT_PAYMENTS`.
+  - Cambiar tarjeta (`accountId`) o estado (`status`) devuelve `409 TRANSACTION_REQUIRES_SPECIALIZED_OPERATION`.
 - **Aportes a objetivos de ahorro (`savings_goal_contributions`):** permite editar solo `description`, `notes` y `tagIds`; rechaza cambios financieros/estructurales (incluido `categoryId` y `transfer*`) con `409 TRANSACTION_REQUIRES_SPECIALIZED_OPERATION`.
 - **Respuesta `200`:** `{ "data": {...} }`.
 

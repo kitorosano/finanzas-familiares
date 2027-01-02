@@ -3,6 +3,21 @@
 Todos los cambios relevantes de **Finanzas Familiares** se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [2.4.0] - 2027-01-02
+
+Versión menor que completa la **Etapa 10** del roadmap: edición financiera atómica de compras con tarjeta de crédito en PostgreSQL (migración `028`), API, Web y WhatsApp.
+
+### Agregado
+
+- **Base de datos (migración `028`):** función `public.update_credit_card_purchase_auto` para recálculo atómico de cuotas y resúmenes con bloqueo determinista (`FOR UPDATE`) sobre resúmenes viejos y destino, protección `409 CREDIT_CARD_PURCHASE_HAS_STATEMENT_PAYMENTS` ante pagos imputados, actualización *in-place* de `credit_card_purchases` (preservando `transaction_idempotency_keys`) y limpieza automática de resúmenes vacíos.
+- **API (`PATCH /transactions/:transactionId`):** soporte de `installmentsCount` (`1..240`), edición de `amount`, `occurredAt` y `exchangeRateToBase` en compras con tarjeta, auditoría antes/después y bypass solo-metadata para compras en resúmenes ya pagados. Documentado en `docs/api-v1.md`.
+- **Web (`TransactionModal`):** habilitación de monto, fecha, tipo de cambio y cuotas (solo dígitos `1..240`) al editar compras con tarjeta, enviando campos financieros solo si cambiaron.
+- **WhatsApp (`integrations/whatsapp-n8n/workflow.json`):** edición de monto y cuotas (`1..240` + botones `1/3/6` + atajos naturales) en compras con tarjeta desde `editar`, resumen `Antes → Después` y mensaje claro ante error `409`.
+
+### Cambiado
+
+- **Roadmap:** cerrada Etapa 10, eliminados Looker Studio e importación CSV/Excel, y organizada Etapa 11 (pagos de tarjeta desde WhatsApp, detección de duplicados y soporte multi-hogar).
+
 ## [2.3.0] - 2027-01-02
 
 Versión menor de pulido UX en Web/PWA: rediseño de **Categorías y Etiquetas**, mejora del *swipe* en iOS Safari, bloqueo del cambio de tipo al editar un movimiento y organización de la **Etapa 10** en el roadmap.
