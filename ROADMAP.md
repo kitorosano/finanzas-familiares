@@ -127,7 +127,9 @@ El flujo guiado solicita los datos en un orden definido.
 - [x] Registrar la operación únicamente después de la confirmación (con `Idempotency-Key`).
 - [x] Informar el resultado del registro al usuario.
 - [x] Permitir cancelar una operación en curso.
-- [x] Permitir corregir un campo puntual del borrador sin cancelar (`era 600`, `cambiar categoría`, `cambiar cuenta`, `cambiar detalle`).
+- [x] Permitir corregir un campo puntual del borrador sin cancelar (`era 600`, `cambiar categoría`, `cambiar cuenta`, `cambiar detalle`) y botón **`Corregir`** siempre disponible en confirmaciones (`create` y `edit`).
+- [x] Editar cualquiera de los últimos 5 movimientos editables (`editar` / `1..5`, metadata en compras con tarjeta, lookup de cotización y resumen `Antes → Después`).
+- [x] Listas compactas de cuentas (`Cuenta - Titular`, sin subtítulo) y detección mejorada de transferencias/cuentas/titulares (infinitivos, aliases, `mi`/`mis`, exclusión de tarjetas en transferencias, desempate `UYU` y remitente en Gemini).
 - [x] Consultas rápidas por WhatsApp (`saldo`, `resumen`, `ultimos`, `ayuda`).
 
 La palabra clave debe servir como una forma explícita de iniciar el flujo guiado, no como requisito para utilizar lenguaje natural.
@@ -151,7 +153,7 @@ Funcionalidades previstas:
 - [x] Autenticación de usuarios (ambos miembros con contraseña configurada).
 - [x] Dashboard financiero con gráficas (gastos por categoría, flujo ingresos vs gastos, composición de patrimonio, ejecución de presupuestos, objetivos activos y próximos vencimientos).
 - [x] Gestión de cuentas (grilla 2 columnas clickeable, titular editable y ordenamiento inteligente).
-- [x] Registro y consulta de transacciones **agrupadas por fecha**, con **presets rápidos de fecha**, chips removibles de filtros avanzados, **búsqueda de texto libre** y **etiquetas libres** (asignación múltiple y filtrado).
+- [x] Registro y consulta de transacciones **agrupadas por fecha**, con **presets rápidos de fecha** (`Hasta hoy` por defecto tras `Todas`), chips removibles de filtros avanzados, **búsqueda de texto libre**, **etiquetas libres** (asignación múltiple y filtrado), **campo de cuotas solo numérico**, y edición de metadata + anulación segura en compras con tarjeta.
 - [x] Administración de categorías (propias del hogar, editables con estado activo/inactivo en modal y borrables sin uso) y **etiquetas** (`Más → Categorías`).
 - [x] Gestión de tarjetas y estados de cuenta (cuotas, **proyección futura de cuotas a 6/12 meses por tarjeta**, pagos, anticipos y edición directa de límite/cierre/vencimiento).
 - [x] Presupuestos (CRUD, **edición por tap** con estado activo/inactivo en modal y seguimiento por categoría/período).
@@ -159,7 +161,7 @@ Funcionalidades previstas:
 - [x] Administración de transacciones recurrentes (CRUD, **edición por tap**, ejecución manual y drawer expandible de historial con filtro por recurrencia).
 - [x] Historial de cotizaciones **agrupado por fecha** con filtros por moneda/fecha, **paginador de 10 registros**, edición al tocar la fila y **eliminación con confirmación inline** (`DELETE /exchange-rates/:exchangeRateId`).
 - [x] Visor de auditoría con **paginador de 10 registros (`offset`/`total`)** retrocompatible con cursor, **agrupación por fecha** y filtros por acción, entidad y rango de fechas (`createdFrom`/`createdTo`).
-- [x] Identidad visual, PWA instalable (Android, iOS y Desktop), navegación sincronizada por URL, **barra inferior personalizable de 2 a 5 accesos** (`Inicio` y `Más` fijos + hasta 3 espacios configurables), **FAB contextual animado**, pull-to-refresh en iOS/Android, **modo privacidad** (ocultar montos) y pantallas dedicadas **Históricos** (`/historicos`), **Liquidez** (`/liquidez`), **Apariencia** (`/mas/apariencia`, selector manual de tema `Claro` / `Oscuro` / `Sistema`), **Notificaciones** (`/mas/notificaciones`) y **Usuario** (`/mas/usuario`: perfil con `PATCH /auth/me`, cambio de contraseña y cierre de sesión).
+- [x] Identidad visual, PWA instalable (Android, iOS y Desktop), header con **nombre de usuario (`displayName`)**, navegación sincronizada por URL, **barra inferior personalizable de 2 a 5 accesos** (`Inicio` y `Más` fijos + hasta 3 espacios configurables), **FAB contextual animado**, pull-to-refresh en iOS/Android, **modo privacidad** (ocultar montos) y pantallas dedicadas **Históricos** (`/historicos`), **Liquidez** (`/liquidez`), **Apariencia** (`/mas/apariencia`, selector manual de tema `Claro` / `Oscuro` / `Sistema`), **Notificaciones** (`/mas/notificaciones`) y **Usuario** (`/mas/usuario`: perfil con `PATCH /auth/me`, cambio de contraseña y cierre de sesión).
 - [x] Configuración del hogar y sus miembros (datos base del hogar, moneda base, zona horaria y listado de miembros en `Más → Hogar`; umbrales de alertas separados en `Más → Notificaciones`).
 
 La aplicación debe consumir exclusivamente la API para las operaciones financieras.

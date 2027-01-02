@@ -3,6 +3,38 @@
 Todos los cambios relevantes de **Finanzas Familiares** se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [2.1.0] - 2027-01-02
+
+Versión menor enfocada en corrección de movimientos (incluyendo compras con tarjeta), protección de aportes a objetivos y mejoras de UX en Web y WhatsApp/n8n.
+
+### Agregado
+
+- **API + Migración `026` (`migrations/026_void_credit_card_purchase.sql`):**
+  - Edición de metadata (`categoryId`, `description`, `notes`, `tagIds`) en compras con tarjeta vía `PATCH /transactions/:transactionId` (rechaza campos financieros con `409 TRANSACTION_REQUIRES_SPECIALIZED_OPERATION`).
+  - Anulación lógica segura (`POST /transactions/:transactionId/void`) de compras con tarjeta sin pagos aplicados: elimina cuotas, limpia resúmenes vacíos y conserva `credit_card_purchases` (FK de idempotencia); rechaza con `409 CREDIT_CARD_PURCHASE_HAS_STATEMENT_PAYMENTS` si algún resumen afectado ya tiene pagos.
+  - Protección en `PATCH /transactions/:transactionId` contra cambios financieros/estructurales en transferencias vinculadas a aportes de objetivos de ahorro (`409`), permitiendo editar solo `description`, `notes` y `tagIds`.
+- **WhatsApp + n8n:**
+  - Comando `editar` sobre los últimos 5 movimientos editables (lista interactiva o `1..5`, metadata en compras con tarjeta, lookup de cotización al cambiar de moneda, resumen `Antes → Después`, `PATCH` mínimo).
+  - Columnas idempotentes `draft_mode`, `target_transaction_id` y `original_snapshot` en `whatsapp_integration.transaction_drafts`.
+  - Botón **`Corregir`** siempre disponible en confirmaciones (`create` vía `CORRECT_DRAFT`/`CORR_FIELD:*` y `edit` renombrando `'Cambiar otro'`).
+
+### Cambiado
+
+- **Panel Web / PWA:**
+  - Header muestra el nombre de usuario (`displayName`, con el correo en tooltip) en lugar del correo.
+  - Campo de cuotas (`#tx-installments`) acepta exclusivamente dígitos (`type="text"`, `inputMode="numeric"`, `maxLength={3}`).
+  - En **Movimientos**, el preset `Hoy` se reemplazó por **`Hasta hoy`** como filtro inicial por defecto (manteniendo `Todas` primero) para ocultar cuotas futuras.
+  - `TransactionModal` restringe campos financieros en compras con tarjeta con banner informativo y cuotas solo lectura; `VoidTransactionModal` advierte el impacto sobre cuotas y resúmenes.
+- **WhatsApp + n8n:**
+  - Listas de cuentas compactas `Cuenta - Titular` (`<= 24` chars, sin sufijo cuando no hay titular) y sin subtítulo.
+  - Nombres simplificados en los 4 workflows (`Finanzas · Bot WhatsApp`, `Finanzas · Cron Cotizaciones (08:00)`, `Finanzas · Cron Recurrentes (09:00)`, `Finanzas · Cron Alertas (10:00)`).
+
+### Corregido
+
+- **WhatsApp + n8n:**
+  - Detección de cuentas origen/destino en transferencias con infinitivos (`transferir`, `pasar`, `mover`, `enviar`, `mandar`), cuentas multi-palabra, aliases (`mp`, `efectivo`, `cash`, `plata`, `fondo`), posesivos (`mi`/`mis`), titular del remitente en prompts de Gemini, desempate por moneda base (`UYU`), exclusión de tarjetas de crédito en transferencias y reset de origen preliminar si Gemini descubre `transfer`.
+  - Preservación de `webhookId`s en `integrations/whatsapp-n8n/workflow.json` para evitar rutas con prefijo al importar por CLI en n8n v2.
+
 ## [2.0.0] - 2026-12-27
 
 Primera versión mayor que consolida la plataforma completa en producción: **API REST v1** (25 migraciones), **integración WhatsApp + Gemini + n8n**, **Panel Web/PWA instalable** con identidad visual propia, **reportes históricos, alertas proactivas y operación automatizada**.

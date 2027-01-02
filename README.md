@@ -54,7 +54,8 @@ El proyecto busca centralizar la información financiera del hogar en una única
 - Validación de cuentas y categorías.
 - Soporte de monedas y cotización histórica hacia moneda base.
 - Snapshot de cotización e importe convertido a moneda base.
-- Compras con tarjeta de crédito y cuotas.
+- Compras con tarjeta de crédito y cuotas (edición de categoría/descripción/notas/etiquetas y anulación segura `void` cuando los resúmenes afectados no tienen pagos aplicados).
+- Protección contra cambios financieros/estructurales en transferencias vinculadas a aportes de objetivos de ahorro.
 - Idempotencia en creación de transacciones (`Idempotency-Key` por hogar).
 - Auditoría y operaciones transaccionales.
 
@@ -120,7 +121,7 @@ El proyecto busca centralizar la información financiera del hogar en una única
 
 ### Infraestructura y calidad
 
-- Migraciones SQL versionadas (`scripts/apply-migrations.sh`, 25/25 aplicadas).
+- Migraciones SQL versionadas (`scripts/apply-migrations.sh`, 26/26 aplicadas).
 - Scripts operativos de backup/restauración (`scripts/backup-db.sh`, `scripts/restore-db.sh`) y limpieza transaccional de movimientos de prueba con backup previo (`scripts/reset-transactions.sh`).
 - Health check y readiness check.
 - Validación de schemas en rutas.
@@ -137,10 +138,10 @@ PWA mobile-first en `web/` (React 19, Vite, TypeScript, Tailwind CSS, Flowbite, 
 - Dashboard mensual en **Inicio** con banner de alertas, patrimonio neto, flujo de caja, ejecución de presupuestos, próximos vencimientos de tarjetas, **gráfica donut de gastos por categoría**, **comparativa ingresos vs gastos y composición de patrimonio**, y vista previa de objetivos activos.
 - Pantalla dedicada **Históricos** (`/historicos`) con evolución histórica (`6 meses` / `1 año`): ingresos/gastos/ahorro, patrimonio neto y comparativa de gastos por categoría mes actual vs anterior.
 - Pantalla dedicada **Liquidez** (`/liquidez`, alias `/mas/disponible`) con el **Disponible real** y simulador interactivo siempre visible (card hero con barra visual de proporción, desglose con selector `Este mes` / `Todas` para tarjetas y chips rápidos `+1.000`, `+5.000`, `+10.000`).
-- Movimientos: alta/edición/anulación (`void`), **listas agrupadas por fecha** (sin repetir fecha en cada fila), **presets rápidos de fecha** (`Todas`, `Hoy`, `7 días`, `Este mes`, `Mes ant.`), chips removibles de filtros avanzados, **búsqueda libre en tiempo real**, **etiquetas libres** (asignación, alta rápida y filtro por etiqueta), filtros por tipo/cuenta/categoría/fechas y paginación progresiva.
+- Movimientos: alta/edición/anulación (`void`), **listas agrupadas por fecha** (sin repetir fecha en cada fila), **presets rápidos de fecha** (`Todas`, `Hasta hoy` — filtro inicial por defecto para ocultar cuotas futuras —, `7 días`, `Este mes`, `Mes ant.`), chips removibles de filtros avanzados, **búsqueda libre en tiempo real**, **etiquetas libres** (asignación, alta rápida y filtro por etiqueta), filtros por tipo/cuenta/categoría/fechas, edición de metadata y anulación segura en compras con tarjeta, **campo de cuotas solo numérico** y paginación progresiva.
 - Cuentas: grilla compacta de 2 columnas en mobile con ordenamiento inteligente (compartidas primero → tipo → moneda → patrimonio), toque directo para editar (incluyendo titular y activar/desactivar) y configuración de tarjetas de crédito.
 - Hub **Más** (muestra dinámicamente las secciones que no están fijadas en la barra inferior) con tarjetas de crédito (estados, cuotas, **proyección gráfica de cuotas futuras a `6 meses` / `1 año` con desglose por tarjeta**, pagos/anticipos y edición directa de límite/cierre/vencimiento), presupuestos (**edición por tap** con estado activo/inactivo en el modal y progreso), objetivos de ahorro (CRUD, aportes y anulación), transacciones recurrentes (**edición por tap** con estado activo/pausado en el modal, ejecución manual y drawer de historial expandible con filtro por recurrencia), categorías (edición con estado activo/inactivo en modal, borrables si no tienen uso) y **etiquetas**, cotizaciones históricas (**agrupadas por fecha, filtros por moneda/fecha, paginador de 10 registros, filas editables al tocar y eliminación con confirmación inline**), **Notificaciones** (`/mas/notificaciones`: umbrales de alertas de tarjetas y presupuestos y toggle de WhatsApp), **Hogar** (`/mas/hogar`: miembros y configuración base del hogar — nombre, moneda base y zona horaria), **Apariencia** (`/mas/apariencia`: selector de tema y personalización de los 2 a 5 accesos de la barra inferior), **Usuario** (`/mas/usuario`: edición de nombre a mostrar, cambio de contraseña y cierre de sesión) y auditoría (**paginador de 10 registros con `offset`/`total`, retrocompatible con cursor, agrupada por fecha y con filtros `createdFrom`/`createdTo`**).
-- Barra superior limpia con **modo privacidad** (oculta montos y ejes de gráficas con un toque); **selector manual de tema** (`Claro` / `Oscuro` / `Sistema`) en `Más → Apariencia` sin parpadeo inicial (anti-FOUC).
+- Barra superior limpia con el **nombre de usuario (`displayName`)** a la derecha (correo en tooltip) y **modo privacidad** (oculta montos y ejes de gráficas con un toque); **selector manual de tema** (`Claro` / `Oscuro` / `Sistema`) en `Más → Apariencia` sin parpadeo inicial (anti-FOUC).
 - Instalable como **PWA** (Android Chrome, iOS Safari y Desktop) con Service Worker (`vite-plugin-pwa`, política `NetworkOnly` para `/api/*`), íconos PNG + maskable y prompt de instalación discreto en la barra superior.
 
 ## Identidad visual

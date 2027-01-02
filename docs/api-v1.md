@@ -265,11 +265,14 @@ Acepta dos variantes mutuamente excluyentes (`oneOf`):
 - **Respuesta:** `201` (creada) o `200` (replay idempotente).
 
 ### `PATCH /transactions/:transactionId`
-- **Body (al menos 1 campo):** `accountId`, `amount`, `occurredAt`, `description`, `notes`, `status`, `exchangeRateToBase`, `categoryId`, `transferAccountId`, `transferAmount`, `transferExchangeRateToBase`, `tagIds` (`uuid[]`, únicos, máx. `10`; enviar `[]` quita todas las etiquetas; actualizar únicamente `tagIds` también está permitido en transacciones vinculadas a compras/pagos de tarjeta).
+- **Body (al menos 1 campo):** `accountId`, `amount`, `occurredAt`, `description`, `notes`, `status`, `exchangeRateToBase`, `categoryId`, `transferAccountId`, `transferAmount`, `transferExchangeRateToBase`, `tagIds` (`uuid[]`, únicos, máx. `10`; enviar `[]` quita todas las etiquetas; actualizar únicamente `tagIds` también está permitido en transacciones vinculadas a pagos de tarjeta).
+- **Compras con tarjeta (`creditCardPurchaseId`):** permite editar metadata (`categoryId`, `description`, `notes`, `tagIds`); rechaza cambios financieros (`accountId`, `amount`, `occurredAt`, `status`, `exchangeRateToBase`) con `409 TRANSACTION_REQUIRES_SPECIALIZED_OPERATION`.
+- **Aportes a objetivos de ahorro (`savings_goal_contributions`):** permite editar solo `description`, `notes` y `tagIds`; rechaza cambios financieros/estructurales (incluido `categoryId` y `transfer*`) con `409 TRANSACTION_REQUIRES_SPECIALIZED_OPERATION`.
 - **Respuesta `200`:** `{ "data": {...} }`.
 
 ### `POST /transactions/:transactionId/void`
 - **Body:** `{ "reason": "string (1..1000)" }`.
+- **Compras con tarjeta (`migration 026`):** permite anular si ningún estado de cuenta afectado tiene pagos aplicados; elimina sus `credit_card_installments`, borra los estados de cuenta que queden vacíos (0 cuotas y 0 pagos) y conserva la fila de `credit_card_purchases` (FK de `transaction_idempotency_keys`). Si algún resumen afectado ya tiene pagos, devuelve `409 CREDIT_CARD_PURCHASE_HAS_STATEMENT_PAYMENTS`.
 - **Respuesta `200`:** `{ "data": {...} }`.
 
 ---
@@ -514,7 +517,7 @@ Fuente: `api/src/errors/error-codes.ts`.
 - **Etiquetas:** `TAG_NOT_FOUND`, `TAG_ALREADY_EXISTS`, `INVALID_TAG_NAME`, `INVALID_TAG_IDS`.
 - **Transacciones:** `TRANSACTION_NOT_FOUND`, `TRANSACTION_ALREADY_VOID`, `INVALID_INSTALLMENTS`, `INVALID_TRANSFER_ACCOUNTS`, `TRANSFER_ACCOUNT_NOT_FOUND`, `TRANSFER_ACCOUNT_INACTIVE`, `TRANSFER_EXCHANGE_RATE_MISMATCH`, `INVALID_TRANSACTION_DATE_RANGE`, `INVALID_TRANSACTION_UPDATE_FIELDS`, `TRANSACTION_REQUIRES_SPECIALIZED_OPERATION`, `INVALID_TRANSACTION_VOID_REASON`, `INVALID_IDEMPOTENCY_KEY`, `IDEMPOTENCY_KEY_CONFLICT`.
 - **Monedas y cotizaciones:** `EXCHANGE_RATE_NOT_FOUND`, `EXCHANGE_RATE_REQUIRED`, `INVALID_EXCHANGE_RATE`, `CURRENCY_MISMATCH`, `EXCHANGE_RATE_ALREADY_EXISTS`, `INVALID_EXCHANGE_RATE_CURRENCY_PAIR`, `INVALID_EXCHANGE_RATE_DATE_RANGE`, `INVALID_EXCHANGE_RATE_SOURCE`.
-- **Tarjetas de crédito:** `CREDIT_CARD_NOT_FOUND`, `CREDIT_CARD_INACTIVE`, `CREDIT_CARD_EXPENSE_MUST_BE_POSTED`, `CREDIT_CARD_STATEMENT_NOT_FOUND`, `INVALID_DUE_DATE_RANGE`, `INVALID_PAYMENT_AMOUNT`, `INVALID_SOURCE_ACCOUNT`, `SOURCE_ACCOUNT_NOT_FOUND`, `SOURCE_ACCOUNT_INACTIVE`, `USE_CREDIT_CARD_PAYMENT`.
+- **Tarjetas de crédito:** `CREDIT_CARD_NOT_FOUND`, `CREDIT_CARD_INACTIVE`, `CREDIT_CARD_EXPENSE_MUST_BE_POSTED`, `CREDIT_CARD_STATEMENT_NOT_FOUND`, `CREDIT_CARD_PURCHASE_HAS_STATEMENT_PAYMENTS`, `INVALID_DUE_DATE_RANGE`, `INVALID_PAYMENT_AMOUNT`, `INVALID_SOURCE_ACCOUNT`, `SOURCE_ACCOUNT_NOT_FOUND`, `SOURCE_ACCOUNT_INACTIVE`, `USE_CREDIT_CARD_PAYMENT`.
 - **Presupuestos:** `BUDGET_NOT_FOUND`, `BUDGET_ALREADY_EXISTS`, `INVALID_BUDGET_DATE_RANGE`, `INVALID_BUDGET_NAME`, `BUDGET_CATEGORY_MUST_BE_EXPENSE`.
 - **Objetivos de ahorro:** `SAVINGS_GOAL_NOT_FOUND`, `INVALID_SAVINGS_GOAL_NAME`, `INVALID_SAVINGS_GOAL_TARGET_AMOUNT`, `SAVINGS_GOAL_CURRENCY_IMMUTABLE`, `SAVINGS_GOAL_CANNOT_COMPLETE`, `SAVINGS_GOAL_COMPLETED`, `SAVINGS_GOAL_CANCELLED`, `SAVINGS_GOAL_NOT_ACTIVE`, `INVALID_SAVINGS_GOAL_ACCOUNTS`, `SAVINGS_GOAL_ACCOUNT_TYPE_NOT_SUPPORTED`, `INVALID_SAVINGS_GOAL_CONTRIBUTION_AMOUNT`, `SAVINGS_GOAL_CONTRIBUTION_NOT_FOUND`, `SAVINGS_GOAL_CONTRIBUTION_ALREADY_VOID`, `SAVINGS_GOAL_CONTRIBUTION_TRANSFER_INVALID`, `INVALID_SAVINGS_GOAL_VOID_REASON`.
 - **Recurrentes y auditoría:** `RECURRING_TRANSACTION_NOT_FOUND`, `INVALID_RECURRING_TRANSACTION_DESCRIPTION`, `INVALID_RECURRING_TRANSACTION_AMOUNT`, `INVALID_RECURRING_TRANSACTION_INTERVAL`, `INVALID_RECURRING_TRANSACTION_DATE_RANGE`, `RECURRING_TRANSACTION_ACCOUNT_TYPE_NOT_SUPPORTED`, `INVALID_AUDIT_CURSOR`.
