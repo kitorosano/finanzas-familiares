@@ -3,6 +3,16 @@
 Todos los cambios relevantes de **Finanzas Familiares** se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [2.4.1] - 2027-01-02
+
+### Corregido
+
+- **API (`PATCH /transactions/:transactionId` y `POST /transactions/:transactionId/void`):** habilitada la edición (incluyendo tipo de cambio `exchangeRateToBase`, monto, fecha, categoría y notas) y anulación (`void`) de movimientos de tipo **ingreso** (`income`) registrados en cuentas de tarjeta de crédito sin compras/pagos asociados.
+
+### Cambiado
+
+- **Web (`StatementsDrawer`):** en el detalle de estados de cuenta por mes, cada cuota ahora muestra la fecha de compra (`purchaseOccurredAt`) en lugar de la categoría.
+
 ## [2.4.0] - 2027-01-02
 
 Versión menor que completa la **Etapa 10** del roadmap: edición financiera atómica de compras con tarjeta de crédito en PostgreSQL (migración `028`), API, Web y WhatsApp.

@@ -924,12 +924,18 @@ export async function updateTransaction(
       return transaction;
     }
 
+    const isOrdinaryCreditCardIncome =
+      current.transaction_type === 'income' &&
+      current.account_type === 'credit_card' &&
+      !current.has_credit_card_purchase &&
+      !current.has_card_payment_allocations;
+
     // Las compras y los pagos de tarjetas tienen dependencias
     // financieras que no deben modificarse mediante un PATCH genérico.
     if (
       current.has_credit_card_purchase ||
       current.has_card_payment_allocations ||
-      current.account_type === 'credit_card' ||
+      (current.account_type === 'credit_card' && !isOrdinaryCreditCardIncome) ||
       current.transfer_account_type === 'credit_card'
     ) {
       throw new AppError(
@@ -1030,7 +1036,10 @@ export async function updateTransaction(
       );
     }
 
-    if (sourceAccount.account_type === 'credit_card') {
+    if (
+      sourceAccount.account_type === 'credit_card' &&
+      current.transaction_type !== 'income'
+    ) {
       throw new AppError(
         409,
         ERROR_CODES.TRANSACTION_REQUIRES_SPECIALIZED_OPERATION,
@@ -1293,11 +1302,18 @@ export async function voidTransaction(
       );
     }
 
+    const isOrdinaryCreditCardIncome =
+      current.transaction_type === 'income' &&
+      current.account_type === 'credit_card' &&
+      !current.has_credit_card_purchase &&
+      !current.has_card_payment_allocations;
+
     const requiresSpecializedOperation =
       current.has_card_payment_allocations ||
       current.has_savings_goal_contribution ||
       current.transfer_account_type === 'credit_card' ||
       (!current.has_credit_card_purchase &&
+        !isOrdinaryCreditCardIncome &&
         current.account_type === 'credit_card');
 
     if (requiresSpecializedOperation) {
