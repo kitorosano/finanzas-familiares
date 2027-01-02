@@ -9,6 +9,8 @@ import { setAuditActor } from '../audit/audit-context.js';
 import { writeAuditLog } from '../audit/audit.db.js';
 import type { HouseholdScope } from '../authorization/authorization.types.js';
 import { getHouseholdScope } from '../authorization/household-context.js';
+import { getExchangeRateToBase } from '../exchange-rates/exchange-rate.db.js';
+import type { CurrencyCode } from '../../types/money.js';
 
 import { CREDIT_CARD_PROJECTION_MONTHS_DEFAULT } from './credit-card.constants.js';
 import {
@@ -114,11 +116,11 @@ export async function payCreditCard(
       );
     }
 
-    if (source.account_type === 'credit_card') {
+    if (source.account_type !== 'bank') {
       throw new AppError(
         400,
         ERROR_CODES.INVALID_SOURCE_ACCOUNT,
-        'La cuenta de origen no puede ser otra tarjeta de crédito',
+        'La cuenta de origen debe ser una cuenta bancaria de débito',
       );
     }
 
@@ -130,16 +132,30 @@ export async function payCreditCard(
       );
     }
 
-    // 4. Both accounts must use the same currency.
-    if (source.currency_code !== card.currency_code) {
+    const normalizeInstitution = (value: string | null) =>
+      (value ?? '').trim().toLowerCase();
+
+    const cardInstitution = normalizeInstitution(card.institution);
+    const sourceInstitution = normalizeInstitution(source.institution);
+
+    // 4. Only debit bank accounts from the same bank and holder can pay the card.
+    if (!cardInstitution || !sourceInstitution || sourceInstitution !== cardInstitution) {
       throw new AppError(
         400,
-        ERROR_CODES.CURRENCY_MISMATCH,
-        'La cuenta de origen y la tarjeta deben utilizar la misma moneda',
+        ERROR_CODES.INVALID_SOURCE_ACCOUNT,
+        'La cuenta de origen debe pertenecer al mismo banco que la tarjeta de crédito',
       );
     }
 
-    // 5. Resolve the historical exchange rate against household base currency.
+    if (source.holder_user_id !== card.holder_user_id) {
+      throw new AppError(
+        400,
+        ERROR_CODES.INVALID_SOURCE_ACCOUNT,
+        'La cuenta de origen debe pertenecer al mismo titular que la tarjeta de crédito',
+      );
+    }
+
+    // 5. Resolve historical exchange rates against household base currency.
     const household = await getHouseholdBaseCurrencyFromDb(
       client,
       scope.householdId,
@@ -153,23 +169,104 @@ export async function payCreditCard(
       );
     }
 
-    const exchangeRate = resolveExchangeRate(
+    const occurredAt = body.occurredAt ?? new Date().toISOString();
+    const effectiveDate = occurredAt.slice(0, 10);
+
+    const resolveRateOrLookup = async (
+      supplied: number | undefined,
+      currencyCode: CurrencyCode,
+    ): Promise<number> => {
+      if (currencyCode === household.base_currency_code) {
+        return resolveExchangeRate(
+          supplied,
+          currencyCode,
+          household.base_currency_code,
+        );
+      }
+
+      if (supplied !== undefined) {
+        return resolveExchangeRate(
+          supplied,
+          currencyCode,
+          household.base_currency_code,
+        );
+      }
+
+      const lookedUp = await getExchangeRateToBase(
+        client,
+        currencyCode,
+        household.base_currency_code,
+        effectiveDate,
+      );
+
+      if (!lookedUp) {
+        throw new AppError(
+          400,
+          ERROR_CODES.EXCHANGE_RATE_REQUIRED,
+          `No existe una cotización cargada para ${currencyCode} → ${household.base_currency_code}`,
+        );
+      }
+
+      return lookedUp;
+    };
+
+    const isSameCurrency = source.currency_code === card.currency_code;
+
+    const cardExchangeRate = await resolveRateOrLookup(
       body.exchangeRateToBase,
       card.currency_code,
-      household.base_currency_code,
     );
 
-    const occurredAt = body.occurredAt ?? new Date().toISOString();
+    let sourceAmount: number;
+    let sourceExchangeRate: number;
+
+    if (isSameCurrency) {
+      if (
+        body.sourceAmount !== undefined &&
+        Math.abs(body.sourceAmount - body.amount) > 1e-6
+      ) {
+        throw new AppError(
+          400,
+          ERROR_CODES.INVALID_PAYMENT_AMOUNT,
+          'Cuando ambas cuentas usan la misma moneda, el importe de origen debe coincidir con el monto a pagar',
+        );
+      }
+
+      sourceAmount = body.amount;
+      sourceExchangeRate = cardExchangeRate;
+    } else {
+      sourceExchangeRate = await resolveRateOrLookup(
+        body.sourceExchangeRateToBase,
+        source.currency_code,
+      );
+
+      if (body.sourceAmount !== undefined) {
+        if (!isPositiveFiniteNumber(body.sourceAmount)) {
+          throw new AppError(
+            400,
+            ERROR_CODES.INVALID_PAYMENT_AMOUNT,
+            'El importe debitado de la cuenta de origen debe ser mayor que cero',
+          );
+        }
+        sourceAmount = body.sourceAmount;
+      } else {
+        sourceAmount = Number(
+          ((body.amount * cardExchangeRate) / sourceExchangeRate).toFixed(6),
+        );
+      }
+    }
 
     // 6. Delegate payment allocation and advance handling to PostgreSQL.
     const transactionId = await payCreditCardInDb(client, {
       cardAccountId: card.id,
       sourceAccountId: source.id,
       amount: body.amount,
-      exchangeRateToBase: exchangeRate,
+      exchangeRateToBase: cardExchangeRate,
       occurredAt,
       userId: scope.userId,
       notes: body.notes ?? null,
+      sourceAmount,
+      sourceExchangeRateToBase: sourceExchangeRate,
     });
 
     if (!transactionId) {
@@ -243,6 +340,12 @@ export async function payCreditCard(
         currencyCode: transaction.currency_code,
         exchangeRateToBase: transaction.exchange_rate_to_base,
         amountBase: transaction.amount_base,
+        sourceAmount: transaction.amount,
+        sourceCurrencyCode: transaction.currency_code,
+        sourceExchangeRateToBase: transaction.exchange_rate_to_base,
+        cardAmount: transaction.transfer_amount,
+        cardCurrencyCode: transaction.transfer_currency_code,
+        cardExchangeRateToBase: transaction.transfer_exchange_rate_to_base,
         occurredAt: transaction.occurred_at.toISOString(),
         notes: transaction.notes,
         allocations,

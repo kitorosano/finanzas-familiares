@@ -159,6 +159,15 @@ export function cleanPayCreditCardPayload(
   if (input.exchangeRateToBase !== undefined && input.exchangeRateToBase > 0) {
     out.exchangeRateToBase = input.exchangeRateToBase;
   }
+  if (input.sourceAmount !== undefined && input.sourceAmount > 0) {
+    out.sourceAmount = input.sourceAmount;
+  }
+  if (
+    input.sourceExchangeRateToBase !== undefined &&
+    input.sourceExchangeRateToBase > 0
+  ) {
+    out.sourceExchangeRateToBase = input.sourceExchangeRateToBase;
+  }
   const occurredAt = normalizeOccurredAt(input.occurredAt);
   if (occurredAt) out.occurredAt = occurredAt;
   const notes = cleanOptionalNullableText(input.notes, 'create');

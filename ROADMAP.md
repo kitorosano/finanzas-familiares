@@ -10,7 +10,7 @@ El backend ya cuenta con los módulos principales para gestionar las finanzas de
 
 - [x] Revisión integral de seguridad, autenticación, autorización y aislamiento por hogar.
 - [x] Revisión de consistencia financiera y concurrencia.
-- [x] Revisión de migraciones y procedimiento de despliegue (`scripts/apply-migrations.sh`, 29/29 aplicadas).
+- [x] Revisión de migraciones y procedimiento de despliegue (`scripts/apply-migrations.sh`, 30/30 aplicadas).
 - [x] Verificación final de `npm run typecheck` y `npm run build`.
 - [x] Documentación de endpoints, payloads y errores ([docs/api-v1.md](./docs/api-v1.md) y [docs/backend-v1-scope.md](./docs/backend-v1-scope.md)).
 - [x] Preparación de versión v1 y despliegue estable (`v1.0.0`).
@@ -208,6 +208,7 @@ Alcance único de esta etapa:
 
 - [x] **Edición financiera de compras con tarjeta de crédito:** permitir modificar monto, fecha, tipo de cambio (moneda extranjera) y cantidad de cuotas de una compra ya registrada, recalculando cuotas y resúmenes atómicamente en PostgreSQL, protegiendo resúmenes con pagos imputados y limpiando resúmenes vacíos.
 - [x] **Créditos/ingresos en tarjetas de crédito aplicados al resumen:** los ingresos confirmados en una tarjeta (devoluciones, bonificaciones, cashback) descuentan automáticamente del resumen del cierre correspondiente a su fecha (aislado por tarjeta y moneda), y cualquier excedente (sobregiro) queda como saldo a favor aplicado automáticamente a los meses posteriores (`migrations/029_credit_card_income_credits.sql`).
+- [x] **Pagos de tarjeta multimoneda (mismo banco y titular) y fix de scroll en iOS:** restringido el pago a cuentas `bank` del mismo banco y titular, habilitados pagos cruzados (`UYU ↔ USD`) con cotización editable y preview exacto del débito (`migrations/030_cross_currency_credit_card_payments.sql`), y corregido el bloqueo de scroll en iOS tras cerrar `StatementsDrawer`.
 
 ## 11. Etapa 11 — Próximas versiones / Backlog
 

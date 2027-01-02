@@ -132,6 +132,14 @@ export const CREDIT_CARD_PAYMENT_SCHEMA = {
         type: 'number',
         exclusiveMinimum: CREDIT_CARD_AMOUNT_EXCLUSIVE_MINIMUM,
       },
+      sourceAmount: {
+        type: 'number',
+        exclusiveMinimum: CREDIT_CARD_AMOUNT_EXCLUSIVE_MINIMUM,
+      },
+      sourceExchangeRateToBase: {
+        type: 'number',
+        exclusiveMinimum: CREDIT_CARD_AMOUNT_EXCLUSIVE_MINIMUM,
+      },
       occurredAt: {
         type: 'string',
         format: 'date-time',

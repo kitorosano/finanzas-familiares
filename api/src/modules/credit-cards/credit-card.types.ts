@@ -13,8 +13,19 @@ export interface PayCreditCardBody {
   sourceAccountId: string;
   amount: number;
   exchangeRateToBase?: number;
+  sourceAmount?: number;
+  sourceExchangeRateToBase?: number;
   occurredAt?: string;
   notes?: string | null;
+}
+
+export interface CreditCardAccountLockRow {
+  id: string;
+  account_type: string;
+  currency_code: CurrencyCode;
+  is_active: boolean;
+  institution: string | null;
+  holder_user_id: string | null;
 }
 
 export interface CreditCardPaymentAllocation {

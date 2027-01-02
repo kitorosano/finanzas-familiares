@@ -3,6 +3,20 @@
 Todos los cambios relevantes de **Finanzas Familiares** se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [2.6.0] - 2027-01-02
+
+Versión menor que habilita **pagos de tarjeta multimoneda desde cuentas de débito del mismo banco y titular** (migración `030`) y corrige el bloqueo de scroll en iOS al cerrar modales apilados.
+
+### Agregado
+
+- **Base de datos (migración `030`):** actualizadas `pay_credit_card` (9 parámetros con `p_source_amount` y `p_source_exchange_rate_to_base`), `validate_credit_card_statement_payment`, `apply_credit_card_advances_to_statement` y la vista `credit_card_account_positions` para aceptar pagos multimoneda exigiendo cuenta origen `bank` del mismo banco (`institution`) y titular (`holder_user_id`), imputando siempre en la moneda de la tarjeta.
+- **API (`POST /credit-cards/:cardAccountId/payments`):** validación estricta de cuenta bancaria del mismo banco/titular, búsqueda automática de cotización cuando ambas cuentas son de la misma moneda extranjera, y soporte de `sourceAmount` / `sourceExchangeRateToBase` en pagos cruzados (`UYU ↔ USD`). Documentado en `docs/api-v1.md`.
+- **Web (`PayCreditCardModal`):** filtro estricto por banco (`bank`), misma institución y titular (en cualquier moneda). Oculta cotización cuando es misma moneda; en moneda cruzada muestra cotización editable precargada, preview exacto del monto a debitar y opción **`Editar débito`**.
+
+### Corregido
+
+- **iOS scroll lock (`DrawerModal`):** contador de modales abiertos a nivel de módulo (`openDrawerCount`), `onClose` en `useRef` (evita reiniciar el lock al re-renderizar), bloqueo/restauración coordinada en `body` + `html` y `overscroll-y-contain` con `-webkit-overflow-scrolling: touch`.
+
 ## [2.5.0] - 2027-01-02
 
 Versión menor que integra los **ingresos/créditos en tarjetas de crédito** al motor de resúmenes y adelantos (migración `029`), con arrastre automático de sobregiros a meses posteriores.

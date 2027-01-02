@@ -370,7 +370,12 @@ Acepta dos variantes mutuamente excluyentes (`oneOf`):
 | `GET` | `/credit-cards/:cardAccountId` | `cardAccountId` (UUID) | — | `200 { "data": {...} }` |
 | `GET` | `/credit-cards/:cardAccountId/statements` | `status`, `dueFrom`, `dueTo`, `limit`, `offset` | — | `200` (listado paginado) |
 | `GET` | `/credit-cards/:cardAccountId/statements/:statementId` | `cardAccountId`, `statementId` | — | `200` (estado, cuotas y pagos/créditos; cada ítem de `payments` incluye `transactionType`: `transfer` \| `income`) |
-| `POST` | `/credit-cards/:cardAccountId/payments` | `cardAccountId` (UUID) | **`sourceAccountId`**, **`amount`** (> 0), `exchangeRateToBase`, `occurredAt`, `notes` | `201` |
+| `POST` | `/credit-cards/:cardAccountId/payments` | `cardAccountId` (UUID) | **`sourceAccountId`**, **`amount`** (> 0), `exchangeRateToBase`, `sourceAmount`, `sourceExchangeRateToBase`, `occurredAt`, `notes` | `201` |
+
+### Pagos de tarjeta desde cuentas de débito del mismo banco/titular y multimoneda (`migration 030`)
+- La cuenta de origen (`sourceAccountId`) debe ser **activa**, de tipo **`bank`**, del **mismo banco (`institution` normalizada)** y del **mismo titular (`holder_user_id`)** que la tarjeta de crédito.
+- **Misma moneda (`USD → USD` / `UYU → UYU`):** `exchangeRateToBase` es opcional; si se omite en moneda extranjera, la API busca la última cotización vigente en `exchange_rates` para `occurredAt`.
+- **Distinta moneda (`USD ↔ UYU`, etc.):** acepta `sourceAmount` y `sourceExchangeRateToBase` (si se omite `sourceAmount`, se calcula a partir de `amount * cardExchangeRate / sourceExchangeRate`). La imputación a estados de cuenta (`credit_card_statement_payments`) y el saldo a favor (`unapplied_advances`) siempre se contabilizan en la moneda de la tarjeta (`transfer_amount`).
 
 ### Créditos e ingresos en tarjetas de crédito (`migration 029`)
 - Todo movimiento **`income`** en estado **`posted`** registrado sobre una cuenta `credit_card` (en la misma moneda de la tarjeta) se imputa automáticamente como crédito en `credit_card_statement_payments` vía `public.sync_credit_card_income_credit`:

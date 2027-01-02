@@ -19,6 +19,36 @@ const SIZE_CLASSES: Record<NonNullable<DrawerModalProps['size']>, string> = {
   lg: 'sm:max-w-2xl',
 };
 
+let openDrawerCount = 0;
+let savedBodyOverflow = '';
+let savedHtmlOverflow = '';
+
+function lockPageScroll() {
+  if (openDrawerCount === 0) {
+    savedBodyOverflow =
+      document.body.style.overflow === 'hidden'
+        ? ''
+        : document.body.style.overflow;
+    savedHtmlOverflow =
+      document.documentElement.style.overflow === 'hidden'
+        ? ''
+        : document.documentElement.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
+  }
+  openDrawerCount += 1;
+}
+
+function unlockPageScroll() {
+  openDrawerCount = Math.max(0, openDrawerCount - 1);
+  if (openDrawerCount === 0) {
+    document.body.style.overflow = savedBodyOverflow;
+    document.documentElement.style.overflow = savedHtmlOverflow;
+    savedBodyOverflow = '';
+    savedHtmlOverflow = '';
+  }
+}
+
 export function DrawerModal({
   open,
   onClose,
@@ -31,23 +61,24 @@ export function DrawerModal({
 }: DrawerModalProps) {
   const touchStartYRef = useRef<number | null>(null);
   const swipedRef = useRef(false);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') onCloseRef.current();
     };
 
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    lockPageScroll();
     window.addEventListener('keydown', handleKeyDown);
 
     return () => {
-      document.body.style.overflow = previousOverflow;
+      unlockPageScroll();
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
@@ -165,7 +196,10 @@ export function DrawerModal({
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 pt-4 pb-safe-modal sm:px-5 sm:py-5">
+        <div
+          className="flex-1 overflow-y-auto overscroll-y-contain px-4 pt-4 pb-safe-modal sm:px-5 sm:py-5"
+          style={{ WebkitOverflowScrolling: 'touch' }}
+        >
           {children}
         </div>
       </div>

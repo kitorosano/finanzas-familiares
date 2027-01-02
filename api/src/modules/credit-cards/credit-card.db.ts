@@ -2,12 +2,12 @@ import type { PoolClient } from 'pg';
 
 import { db } from '../../db/pool.js';
 import type { HouseholdBaseCurrencyRow } from '../../types/household.js';
-import type { AccountValidationRow } from '../accounts/account.types.js';
 import type { TransactionRow } from '../transactions/transaction.types.js';
 
 import type {
   AllocationSummaryRow,
   CreatedTransactionIdRow,
+  CreditCardAccountLockRow,
   CreditCardInstallmentsProjectionDbRow,
   CreditCardPaymentAllocation,
   CreditCardPositionRow,
@@ -25,7 +25,9 @@ const CREDIT_CARD_QUERIES = {
       id::text AS id,
       account_type,
       currency_code,
-      is_active
+      is_active,
+      institution,
+      holder_user_id::text AS holder_user_id
     FROM accounts
     WHERE id = $1
       AND household_id = $2
@@ -37,7 +39,9 @@ const CREDIT_CARD_QUERIES = {
       id::text AS id,
       account_type,
       currency_code,
-      is_active
+      is_active,
+      institution,
+      holder_user_id::text AS holder_user_id
     FROM accounts
     WHERE id = $1
       AND household_id = $2
@@ -56,7 +60,9 @@ const CREDIT_CARD_QUERIES = {
       $4::numeric,
       $5::timestamptz,
       $6::uuid,
-      $7::text
+      $7::text,
+      $8::numeric,
+      $9::numeric
     ) AS transaction_id
   `,
   getPaymentTransaction: `
@@ -504,8 +510,8 @@ export async function lockCardAccount(
   client: PoolClient,
   cardAccountId: string,
   householdId: string,
-): Promise<AccountValidationRow | undefined> {
-  const result = await client.query<AccountValidationRow>(
+): Promise<CreditCardAccountLockRow | undefined> {
+  const result = await client.query<CreditCardAccountLockRow>(
     CREDIT_CARD_QUERIES.lockCardAccount,
     [cardAccountId, householdId],
   );
@@ -517,8 +523,8 @@ export async function lockSourceAccount(
   client: PoolClient,
   sourceAccountId: string,
   householdId: string,
-): Promise<AccountValidationRow | undefined> {
-  const result = await client.query<AccountValidationRow>(
+): Promise<CreditCardAccountLockRow | undefined> {
+  const result = await client.query<CreditCardAccountLockRow>(
     CREDIT_CARD_QUERIES.lockSourceAccount,
     [sourceAccountId, householdId],
   );
@@ -548,6 +554,8 @@ export async function payCreditCard(
     occurredAt: string;
     userId: string;
     notes: string | null;
+    sourceAmount: number;
+    sourceExchangeRateToBase: number;
   },
 ): Promise<string | undefined> {
   const result = await client.query<CreatedTransactionIdRow>(
@@ -560,6 +568,8 @@ export async function payCreditCard(
       values.occurredAt,
       values.userId,
       values.notes,
+      values.sourceAmount,
+      values.sourceExchangeRateToBase,
     ],
   );
 

@@ -581,6 +581,8 @@ export interface PayCreditCardInput {
   sourceAccountId: string;
   amount: number;
   exchangeRateToBase?: number;
+  sourceAmount?: number;
+  sourceExchangeRateToBase?: number;
   occurredAt?: string;
   notes?: string | null;
 }

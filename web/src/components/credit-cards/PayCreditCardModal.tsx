@@ -23,6 +23,10 @@ export interface PayCreditCardModalProps {
   onPaid: () => void;
 }
 
+function normalizeInstitution(value: string | null | undefined): string {
+  return (value ?? '').trim().toLowerCase();
+}
+
 export function PayCreditCardModal({
   open,
   onClose,
@@ -35,6 +39,8 @@ export function PayCreditCardModal({
   const [sourceAccountId, setSourceAccountId] = useState('');
   const [amount, setAmount] = useState('');
   const [exchangeRate, setExchangeRate] = useState('');
+  const [sourceAmountOverride, setSourceAmountOverride] = useState('');
+  const [editingDebit, setEditingDebit] = useState(false);
   const [occurredAt, setOccurredAt] = useState(() => formatDateInput());
   const [notes, setNotes] = useState('');
   const [loadingRate, setLoadingRate] = useState(false);
@@ -43,16 +49,60 @@ export function PayCreditCardModal({
 
   const eligibleSources = useMemo(() => {
     if (!card) return [];
-    return accounts.filter(
-      (a) =>
-        a.isActive &&
-        a.accountType !== 'credit_card' &&
-        a.id !== card.id &&
-        a.currencyCode === card.currencyCode,
-    );
+    const cardInst = normalizeInstitution(card.institution);
+    return accounts
+      .filter(
+        (a) =>
+          a.isActive &&
+          a.accountType === 'bank' &&
+          a.id !== card.id &&
+          cardInst !== '' &&
+          normalizeInstitution(a.institution) === cardInst &&
+          a.holderUserId === card.holderUserId,
+      )
+      .sort((a, b) => {
+        const aSame = a.currencyCode === card.currencyCode ? 0 : 1;
+        const bSame = b.currencyCode === card.currencyCode ? 0 : 1;
+        if (aSame !== bSame) return aSame - bSame;
+        return a.name.localeCompare(b.name);
+      });
   }, [accounts, card]);
 
-  const isForeign = card ? card.currencyCode !== baseCurrencyCode : false;
+  const selectedSource = useMemo(
+    () => eligibleSources.find((a) => a.id === sourceAccountId) ?? null,
+    [eligibleSources, sourceAccountId],
+  );
+
+  const isCrossCurrency = Boolean(
+    selectedSource && card && selectedSource.currencyCode !== card.currencyCode,
+  );
+
+  const pairInfo = useMemo<{
+    fromCurrency: CurrencyCode;
+    toCurrency: CurrencyCode;
+    mode: 'card_to_source' | 'source_to_card';
+  } | null>(() => {
+    if (!card || !selectedSource || !isCrossCurrency) return null;
+    if (selectedSource.currencyCode === baseCurrencyCode) {
+      return {
+        fromCurrency: card.currencyCode,
+        toCurrency: baseCurrencyCode,
+        mode: 'card_to_source',
+      };
+    }
+    if (card.currencyCode === baseCurrencyCode) {
+      return {
+        fromCurrency: selectedSource.currencyCode,
+        toCurrency: baseCurrencyCode,
+        mode: 'source_to_card',
+      };
+    }
+    return {
+      fromCurrency: card.currencyCode,
+      toCurrency: selectedSource.currencyCode,
+      mode: 'card_to_source',
+    };
+  }, [card, selectedSource, isCrossCurrency, baseCurrencyCode]);
 
   useEffect(() => {
     if (!open || !card) return;
@@ -69,17 +119,55 @@ export function PayCreditCardModal({
     setOccurredAt(formatDateInput());
     setNotes('');
     setExchangeRate('');
+    setSourceAmountOverride('');
+    setEditingDebit(false);
+  }, [open, card, eligibleSources, defaultAmount]);
 
-    if (card.currencyCode !== baseCurrencyCode) {
-      setLoadingRate(true);
-      void api
-        .getLatestExchangeRate(card.currencyCode, baseCurrencyCode)
-        .then((rate) => {
-          if (rate) setExchangeRate(String(Number(rate)));
-        })
-        .finally(() => setLoadingRate(false));
+  useEffect(() => {
+    if (!open || !pairInfo) {
+      setExchangeRate('');
+      setSourceAmountOverride('');
+      setEditingDebit(false);
+      return;
     }
-  }, [open, card, eligibleSources, baseCurrencyCode, defaultAmount]);
+
+    let cancelled = false;
+    setSourceAmountOverride('');
+    setEditingDebit(false);
+    setLoadingRate(true);
+    void api
+      .getLatestExchangeRate(pairInfo.fromCurrency, pairInfo.toCurrency)
+      .then((rate) => {
+        if (!cancelled && rate) {
+          setExchangeRate(String(Number(rate)));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingRate(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [open, pairInfo]);
+
+  const parsedCardAmount = parsePositiveNumber(amount);
+  const parsedRate = parsePositiveNumber(exchangeRate);
+
+  const calculatedSourceAmount = useMemo(() => {
+    if (!isCrossCurrency || !pairInfo || !parsedCardAmount || !parsedRate) {
+      return null;
+    }
+    const raw =
+      pairInfo.mode === 'card_to_source'
+        ? parsedCardAmount * parsedRate
+        : parsedCardAmount / parsedRate;
+    return Number(raw.toFixed(2));
+  }, [isCrossCurrency, pairInfo, parsedCardAmount, parsedRate]);
+
+  const effectiveSourceAmount = editingDebit
+    ? parsePositiveNumber(sourceAmountOverride)
+    : calculatedSourceAmount;
 
   if (!card) return null;
 
@@ -87,34 +175,55 @@ export function PayCreditCardModal({
     e.preventDefault();
     setError(null);
 
-    if (!sourceAccountId) {
-      setError('Seleccioná una cuenta de origen en la misma moneda.');
+    if (!selectedSource) {
+      setError('Seleccioná una cuenta de débito bancaria del mismo banco y titular.');
       return;
     }
-    const parsedAmount = parsePositiveNumber(amount);
-    if (!parsedAmount) {
+    if (!parsedCardAmount) {
       setError('Ingresá un importe válido mayor que cero.');
       return;
     }
-    let parsedRate: number | undefined;
-    if (isForeign) {
-      const r = parsePositiveNumber(exchangeRate);
-      if (!r) {
-        setError(`Ingresá la cotización de ${card.currencyCode} a ${baseCurrencyCode}.`);
+
+    const payload: Parameters<typeof api.payCreditCard>[1] = {
+      sourceAccountId: selectedSource.id,
+      amount: parsedCardAmount,
+      occurredAt,
+      notes: notes.trim() || null,
+    };
+
+    if (isCrossCurrency && pairInfo) {
+      if (!parsedRate) {
+        setError(
+          `Ingresá la cotización de ${pairInfo.fromCurrency} a ${pairInfo.toCurrency}.`,
+        );
         return;
       }
-      parsedRate = r;
+      if (!effectiveSourceAmount) {
+        setError(
+          `Ingresá un monto válido a debitar en ${selectedSource.currencyCode}.`,
+        );
+        return;
+      }
+
+      payload.sourceAmount = effectiveSourceAmount;
+      if (
+        card.currencyCode !== baseCurrencyCode &&
+        selectedSource.currencyCode === baseCurrencyCode
+      ) {
+        payload.exchangeRateToBase = parsedRate;
+        payload.sourceExchangeRateToBase = 1;
+      } else if (
+        card.currencyCode === baseCurrencyCode &&
+        selectedSource.currencyCode !== baseCurrencyCode
+      ) {
+        payload.exchangeRateToBase = 1;
+        payload.sourceExchangeRateToBase = parsedRate;
+      }
     }
 
     setSubmitting(true);
     try {
-      await api.payCreditCard(card.id, {
-        sourceAccountId,
-        amount: parsedAmount,
-        exchangeRateToBase: parsedRate,
-        occurredAt,
-        notes: notes.trim() || null,
-      });
+      await api.payCreditCard(card.id, payload);
       onPaid();
       onClose();
     } catch (err) {
@@ -152,9 +261,7 @@ export function PayCreditCardModal({
         </div>
 
         {eligibleSources.length === 0 ? (
-          <ErrorAlert
-            message={`No tenés cuentas activas en ${card.currencyCode} para pagar esta tarjeta.`}
-          />
+          <ErrorAlert message="No tenés cuentas de débito bancarias activas del mismo banco y titular para pagar esta tarjeta." />
         ) : (
           <FormField htmlFor="cc-pay-source" label="Cuenta de origen">
             <select
@@ -202,27 +309,78 @@ export function PayCreditCardModal({
           </FormField>
         </div>
 
-        {isForeign && (
-          <FormField
-            htmlFor="cc-pay-rate"
-            label={`Cotización (1 ${card.currencyCode} → ${baseCurrencyCode})`}
-          >
-            <div className="relative">
-              <input
-                id="cc-pay-rate"
-                type="text"
-                inputMode="decimal"
-                value={exchangeRate}
-                onChange={(e) => setExchangeRate(e.target.value)}
-                placeholder="40.00"
-                className={inputClass}
-                required
-              />
-              {loadingRate && (
-                <Loader2 className="absolute right-3 top-2.5 h-4 w-4 animate-spin text-gray-400" />
+        {isCrossCurrency && pairInfo && selectedSource && (
+          <div className="space-y-2.5 rounded-xl border border-blue-200 bg-blue-50/70 p-3 dark:border-blue-800/60 dark:bg-blue-900/20">
+            <FormField
+              htmlFor="cc-pay-rate"
+              label={`Cotización (1 ${pairInfo.fromCurrency} → ${pairInfo.toCurrency})`}
+            >
+              <div className="relative">
+                <input
+                  id="cc-pay-rate"
+                  type="text"
+                  inputMode="decimal"
+                  value={exchangeRate}
+                  onChange={(e) => {
+                    setExchangeRate(e.target.value);
+                    if (editingDebit) {
+                      setEditingDebit(false);
+                      setSourceAmountOverride('');
+                    }
+                  }}
+                  placeholder="40.00"
+                  className={inputClass}
+                  required
+                />
+                {loadingRate && (
+                  <Loader2 className="absolute right-3 top-2.5 h-4 w-4 animate-spin text-gray-400" />
+                )}
+              </div>
+            </FormField>
+
+            <div className="flex items-center justify-between gap-2 text-xs text-blue-900 dark:text-blue-100">
+              <span>
+                {effectiveSourceAmount
+                  ? `Se debitarán ${formatMoney(effectiveSourceAmount, selectedSource.currencyCode)} de ${selectedSource.name}`
+                  : `Ingresá la cotización para calcular el débito en ${selectedSource.currencyCode}.`}
+              </span>
+              {calculatedSourceAmount !== null && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (editingDebit) {
+                      setEditingDebit(false);
+                      setSourceAmountOverride('');
+                    } else {
+                      setEditingDebit(true);
+                      setSourceAmountOverride(String(calculatedSourceAmount));
+                    }
+                  }}
+                  className="shrink-0 font-medium text-blue-700 hover:underline dark:text-blue-300"
+                >
+                  {editingDebit ? 'Usar cálculo' : 'Editar débito'}
+                </button>
               )}
             </div>
-          </FormField>
+
+            {editingDebit && (
+              <FormField
+                htmlFor="cc-pay-source-amount"
+                label={`Monto exacto a debitar (${selectedSource.currencyCode})`}
+              >
+                <input
+                  id="cc-pay-source-amount"
+                  type="text"
+                  inputMode="decimal"
+                  value={sourceAmountOverride}
+                  onChange={(e) => setSourceAmountOverride(e.target.value)}
+                  placeholder="0.00"
+                  className={inputClass}
+                  required
+                />
+              </FormField>
+            )}
+          </div>
         )}
 
         <FormField htmlFor="cc-pay-notes" label="Notas (opcional)">
