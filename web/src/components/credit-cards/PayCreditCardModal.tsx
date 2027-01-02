@@ -20,6 +20,7 @@ export interface PayCreditCardModalProps {
   accounts: Account[];
   baseCurrencyCode: CurrencyCode;
   defaultAmount?: string;
+  subtitle?: string;
   onPaid: () => void;
 }
 
@@ -34,6 +35,7 @@ export function PayCreditCardModal({
   accounts,
   baseCurrencyCode,
   defaultAmount,
+  subtitle,
   onPaid,
 }: PayCreditCardModalProps) {
   const [sourceAccountId, setSourceAccountId] = useState('');
@@ -243,6 +245,12 @@ export function PayCreditCardModal({
       size="sm"
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+        {subtitle && (
+          <div className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-800 dark:bg-blue-900/30 dark:text-blue-200">
+            {subtitle}
+          </div>
+        )}
+
         {error && <ErrorAlert message={error} />}
 
         <div className="grid grid-cols-2 gap-2 rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs dark:border-gray-700 dark:bg-gray-700/40">

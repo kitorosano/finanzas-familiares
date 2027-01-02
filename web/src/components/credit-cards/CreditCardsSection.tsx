@@ -1,14 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Banknote,
+  CalendarCheck,
   CreditCard as CreditCardIcon,
   Eye,
   EyeOff,
+  Loader2,
   Pencil,
   Receipt,
 } from 'lucide-react';
 import { api } from '../../lib/api';
-import { cn, formatMoney, formatPercent } from '../../lib/format';
+import { cn, formatDate, formatMoney, formatPercent } from '../../lib/format';
 import type {
   Account,
   CreditCard,
@@ -46,10 +48,17 @@ export function CreditCardsSection({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const [statementsCard, setStatementsCard] = useState<CreditCard | null>(null);
-  const [payCard, setPayCard] = useState<CreditCard | null>(null);
+  const [statementsCardId, setStatementsCardId] = useState<string | null>(null);
+  const [payCardId, setPayCardId] = useState<string | null>(null);
   const [payDefaultAmount, setPayDefaultAmount] = useState<string | undefined>(undefined);
+  const [paySubtitle, setPaySubtitle] = useState<string | undefined>(undefined);
+  const [paymentSuccessTick, setPaymentSuccessTick] = useState(0);
+  const [loadingCurrentStatementCardId, setLoadingCurrentStatementCardId] = useState<string | null>(null);
+  const [actionNotice, setActionNotice] = useState<string | null>(null);
   const [editingAccount, setEditingAccount] = useState<Account | null>(null);
+
+  const statementsCard = cards.find((c) => c.id === statementsCardId) ?? null;
+  const payCard = cards.find((c) => c.id === payCardId) ?? null;
 
   const loadCards = useCallback(async () => {
     setLoading(true);
@@ -70,10 +79,50 @@ export function CreditCardsSection({
     void loadCards();
   }, [loadCards, refreshKey]);
 
-  const handleOpenPay = (card: CreditCard, amount?: string) => {
+  const handleOpenPay = (
+    card: CreditCard,
+    amount?: string,
+    subtitle?: string,
+  ) => {
+    setActionNotice(null);
     setPayDefaultAmount(amount);
-    setPayCard(card);
+    setPaySubtitle(subtitle);
+    setPayCardId(card.id);
   };
+
+  const handleOpenPayCurrentStatement = useCallback(async (card: CreditCard) => {
+    setActionNotice(null);
+    setError(null);
+    setLoadingCurrentStatementCardId(card.id);
+    try {
+      const res = await api.listCreditCardStatements(card.id, { limit: 50 });
+      const unpaid = res.data
+        .filter((st) => Number(st.outstandingAmount) > 0)
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+      const currentStmt = unpaid[0];
+      if (!currentStmt) {
+        setActionNotice(`${card.name}: no hay cierres pendientes de pago.`);
+        return;
+      }
+      setPayDefaultAmount(String(Number(currentStmt.outstandingAmount)));
+      setPaySubtitle(`Cierre actual · Vence ${formatDate(currentStmt.dueDate)}`);
+      setPayCardId(card.id);
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo obtener el cierre actual de la tarjeta.',
+      );
+    } finally {
+      setLoadingCurrentStatementCardId(null);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!actionNotice) return;
+    const timer = window.setTimeout(() => setActionNotice(null), 4000);
+    return () => window.clearTimeout(timer);
+  }, [actionNotice]);
 
   return (
     <div className="space-y-4">
@@ -95,6 +144,15 @@ export function CreditCardsSection({
           )}
         </IconButton>
       </div>
+
+      {actionNotice && (
+        <div
+          role="status"
+          className="rounded-xl border border-blue-200 bg-blue-50 px-3.5 py-2 text-xs font-medium text-blue-800 dark:border-blue-800/60 dark:bg-blue-900/20 dark:text-blue-200"
+        >
+          {actionNotice}
+        </div>
+      )}
 
       {error && (
         <ErrorAlert
@@ -151,8 +209,22 @@ export function CreditCardsSection({
                         label: 'Resúmenes',
                         icon: Receipt,
                         tone: 'primary',
-                        onClick: () => setStatementsCard(card),
+                        onClick: () => setStatementsCardId(card.id),
                       },
+                      ...(card.isActive
+                        ? [
+                            {
+                              id: 'pay-current-statement',
+                              label: 'Pagar cierre',
+                              icon: CalendarCheck,
+                              tone: 'success' as const,
+                              disabled: loadingCurrentStatementCardId === card.id,
+                              onClick: () => {
+                                void handleOpenPayCurrentStatement(card);
+                              },
+                            },
+                          ]
+                        : []),
                     ]}
                   >
                     <div
@@ -209,11 +281,28 @@ export function CreditCardsSection({
                             label="Ver estados de cuenta"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setStatementsCard(card);
+                              setStatementsCardId(card.id);
                             }}
                           >
                             <Receipt className="h-3.5 w-3.5" />
                           </IconButton>
+                          {card.isActive && (
+                            <IconButton
+                              label="Pagar cierre actual"
+                              variant="success"
+                              disabled={loadingCurrentStatementCardId === card.id}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                void handleOpenPayCurrentStatement(card);
+                              }}
+                            >
+                              {loadingCurrentStatementCardId === card.id ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <CalendarCheck className="h-3.5 w-3.5" />
+                              )}
+                            </IconButton>
+                          )}
                           {card.isActive && (
                             <IconButton
                               label="Registrar pago"
@@ -308,25 +397,33 @@ export function CreditCardsSection({
 
       <StatementsDrawer
         open={statementsCard !== null}
-        onClose={() => setStatementsCard(null)}
+        onClose={() => setStatementsCardId(null)}
         card={statementsCard}
         refreshKey={refreshKey}
-        onPayStatement={(card, outstanding) => {
-          handleOpenPay(card, String(Number(outstanding)));
+        paymentSuccessTick={paymentSuccessTick}
+        onPayStatement={(card, outstanding, dueDate) => {
+          handleOpenPay(
+            card,
+            String(Number(outstanding)),
+            dueDate ? `Vence ${formatDate(dueDate)}` : undefined,
+          );
         }}
       />
 
       <PayCreditCardModal
         open={payCard !== null}
         onClose={() => {
-          setPayCard(null);
+          setPayCardId(null);
           setPayDefaultAmount(undefined);
+          setPaySubtitle(undefined);
         }}
         card={payCard}
         accounts={accounts}
         baseCurrencyCode={baseCurrencyCode}
         defaultAmount={payDefaultAmount}
+        subtitle={paySubtitle}
         onPaid={() => {
+          setPaymentSuccessTick((t) => t + 1);
           void loadCards();
           onChanged();
         }}

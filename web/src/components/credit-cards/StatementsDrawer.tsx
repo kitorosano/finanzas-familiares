@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Banknote,
+  CheckCircle2,
   ChevronRight,
   Loader2,
   Receipt,
@@ -25,8 +26,13 @@ export interface StatementsDrawerProps {
   open: boolean;
   onClose: () => void;
   card: CreditCard | null;
-  onPayStatement: (card: CreditCard, outstandingAmount: string) => void;
+  onPayStatement: (
+    card: CreditCard,
+    outstandingAmount: string,
+    dueDate?: string,
+  ) => void;
   refreshKey: number;
+  paymentSuccessTick?: number;
 }
 
 const STATUS_FILTERS: Array<{
@@ -45,6 +51,7 @@ export function StatementsDrawer({
   card,
   onPayStatement,
   refreshKey,
+  paymentSuccessTick = 0,
 }: StatementsDrawerProps) {
   const [statusFilter, setStatusFilter] = useState<'all' | StatementPaymentStatus>('all');
   const [statements, setStatements] = useState<CreditCardStatement[]>([]);
@@ -54,6 +61,8 @@ export function StatementsDrawer({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [detail, setDetail] = useState<CreditCardStatementDetail | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [paymentSuccessBanner, setPaymentSuccessBanner] = useState(false);
+  const lastSuccessTickRef = useRef(paymentSuccessTick);
 
   const loadStatements = useCallback(async () => {
     if (!card) return;
@@ -74,20 +83,10 @@ export function StatementsDrawer({
     }
   }, [card, statusFilter]);
 
-  useEffect(() => {
-    if (!open) {
-      setSelectedId(null);
-      setDetail(null);
-      return;
-    }
-    void loadStatements();
-  }, [open, loadStatements, refreshKey]);
-
-  const openDetail = useCallback(
-    async (statementId: string) => {
+  const loadDetail = useCallback(
+    async (statementId: string, silent = false) => {
       if (!card) return;
-      setSelectedId(statementId);
-      setDetailLoading(true);
+      if (!silent) setDetailLoading(true);
       setError(null);
       try {
         const res = await api.getCreditCardStatementDetail(card.id, statementId);
@@ -99,10 +98,49 @@ export function StatementsDrawer({
             : 'No se pudo cargar el detalle del estado.',
         );
       } finally {
-        setDetailLoading(false);
+        if (!silent) setDetailLoading(false);
       }
     },
     [card],
+  );
+
+  useEffect(() => {
+    if (!open) {
+      setSelectedId(null);
+      setDetail(null);
+      setPaymentSuccessBanner(false);
+      lastSuccessTickRef.current = paymentSuccessTick;
+      return;
+    }
+    void loadStatements();
+  }, [open, loadStatements, refreshKey, paymentSuccessTick]);
+
+  useEffect(() => {
+    if (!open || !selectedId) return;
+    const isSilent = detail?.statement.id === selectedId;
+    void loadDetail(selectedId, isSilent);
+    // Intentionally avoid listing `detail` so refreshing detail doesn't loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, selectedId, loadDetail, refreshKey, paymentSuccessTick]);
+
+  useEffect(() => {
+    if (!open) return;
+    if (paymentSuccessTick > 0 && paymentSuccessTick !== lastSuccessTickRef.current) {
+      lastSuccessTickRef.current = paymentSuccessTick;
+      setPaymentSuccessBanner(true);
+      const timer = window.setTimeout(() => {
+        setPaymentSuccessBanner(false);
+      }, 4500);
+      return () => window.clearTimeout(timer);
+    }
+  }, [open, paymentSuccessTick]);
+
+  const openDetail = useCallback(
+    (statementId: string) => {
+      setSelectedId(statementId);
+      setDetail(null);
+    },
+    [],
   );
 
   if (!card) return null;
@@ -114,6 +152,16 @@ export function StatementsDrawer({
       title={selectedId ? 'Detalle de estado' : `Estados · ${card.name}`}
       size="lg"
     >
+      {paymentSuccessBanner && (
+        <div
+          role="status"
+          className="mb-3 flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-800 dark:border-emerald-800/60 dark:bg-emerald-900/20 dark:text-emerald-200"
+        >
+          <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <span>Pago registrado correctamente. El resumen fue actualizado.</span>
+        </div>
+      )}
+
       {error && <ErrorAlert message={error} className="mb-3" />}
 
       {selectedId ? (
@@ -163,7 +211,11 @@ export function StatementsDrawer({
                       <button
                         type="button"
                         onClick={() =>
-                          onPayStatement(card, detail.statement.outstandingAmount)
+                          onPayStatement(
+                            card,
+                            detail.statement.outstandingAmount,
+                            detail.statement.dueDate,
+                          )
                         }
                         className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-blue-700"
                       >

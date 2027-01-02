@@ -3,6 +3,16 @@
 Todos los cambios relevantes de **Finanzas Familiares** se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [2.6.1] - 2027-01-02
+
+### Agregado
+
+- **Web (`CreditCardsSection` / `PayCreditCardModal`):** acción **`Pagar cierre`** en el swipe derecho de tarjetas (a la derecha de **`Resúmenes`**) y botón **`Pagar cierre actual`** en desktop (`md:`), precargando el importe del cierre impago más próximo con subtítulo de vencimiento.
+
+### Corregido
+
+- **Web (`StatementsDrawer`):** tras registrar un pago desde el detalle del estado de cuenta, ahora recarga automáticamente el detalle y el listado (actualizando estado, saldo y **Pagos y créditos**) y muestra confirmación visual de pago registrado.
+
 ## [2.6.0] - 2027-01-02
 
 Versión menor que habilita **pagos de tarjeta multimoneda desde cuentas de débito del mismo banco y titular** (migración `030`) y corrige el bloqueo de scroll en iOS al cerrar modales apilados.
