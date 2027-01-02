@@ -195,7 +195,9 @@ export function StatementsDrawer({
                           </div>
                           <div className="text-[11px] text-gray-500 dark:text-gray-400">
                             Cuota {inst.installmentNumber}/{inst.purchaseInstallmentsCount}
-                            {inst.categoryName ? ` · ${inst.categoryName}` : ''}
+                            {inst.purchaseOccurredAt
+                              ? ` · ${formatDate(inst.purchaseOccurredAt)}`
+                              : ''}
                           </div>
                         </div>
                         <span className="shrink-0 font-semibold text-gray-900 tabular-nums dark:text-white">
