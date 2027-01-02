@@ -546,6 +546,7 @@ export interface CreditCardStatementPayment {
   amount: string;
   notes: string | null;
   createdAt: string;
+  transactionType?: TransactionType;
   paymentDescription: string | null;
   paymentOccurredAt: string;
   transferAmount: string;

@@ -369,8 +369,16 @@ Acepta dos variantes mutuamente excluyentes (`oneOf`):
 | `GET` | `/credit-cards/installments-projection` | `months` (int `3..12`, default `6`) | — | `200 { "data": {...} }` (proyección mensual de cuotas impagas por tarjeta) |
 | `GET` | `/credit-cards/:cardAccountId` | `cardAccountId` (UUID) | — | `200 { "data": {...} }` |
 | `GET` | `/credit-cards/:cardAccountId/statements` | `status`, `dueFrom`, `dueTo`, `limit`, `offset` | — | `200` (listado paginado) |
-| `GET` | `/credit-cards/:cardAccountId/statements/:statementId` | `cardAccountId`, `statementId` | — | `200` (estado, cuotas y pagos) |
+| `GET` | `/credit-cards/:cardAccountId/statements/:statementId` | `cardAccountId`, `statementId` | — | `200` (estado, cuotas y pagos/créditos; cada ítem de `payments` incluye `transactionType`: `transfer` \| `income`) |
 | `POST` | `/credit-cards/:cardAccountId/payments` | `cardAccountId` (UUID) | **`sourceAccountId`**, **`amount`** (> 0), `exchangeRateToBase`, `occurredAt`, `notes` | `201` |
+
+### Créditos e ingresos en tarjetas de crédito (`migration 029`)
+- Todo movimiento **`income`** en estado **`posted`** registrado sobre una cuenta `credit_card` (en la misma moneda de la tarjeta) se imputa automáticamente como crédito en `credit_card_statement_payments` vía `public.sync_credit_card_income_credit`:
+  - **Prioridad de imputación:** primero al estado de cuenta cuyo vencimiento corresponde al ciclo de cierre de `occurredAt` (`due_date >= cycle_due_date`, según `households.time_zone` y ciclo de la tarjeta).
+  - **Sobregiro / excedente:** el remanente queda contabilizado en `unapplied_advances` y se aplica automáticamente a los estados de cuenta posteriores (existentes o que se generen/crezcan en el futuro).
+  - **Aislamiento:** estricto por `account_id` y `currency_code` (ej. `Itaú Crédito USD` ≠ `Itaú Crédito UYU`).
+  - **Edición y anulación:** al ejecutar `PATCH /transactions/:transactionId` o `POST /transactions/:transactionId/void` sobre un `income` de tarjeta, las imputaciones previas se limpian y se recalculan atómicamente, re-aplicando cualquier otro saldo a favor disponible a los resúmenes liberados.
+- El detalle `GET /credit-cards/:cardAccountId/statements/:statementId` expone `transactionType` (`"transfer"` o `"income"`) en cada registro de `payments` y usa `COALESCE(transfer_amount, amount)` como `transferAmount`.
 
 ### `GET /credit-cards/installments-projection`
 - **Query (`additionalProperties: false`):** `months` (entero `3..12`, default `6`).

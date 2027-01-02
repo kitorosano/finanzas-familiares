@@ -3,6 +3,23 @@
 Todos los cambios relevantes de **Finanzas Familiares** se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [2.5.0] - 2027-01-02
+
+Versión menor que integra los **ingresos/créditos en tarjetas de crédito** al motor de resúmenes y adelantos (migración `029`), con arrastre automático de sobregiros a meses posteriores.
+
+### Agregado
+
+- **Base de datos (migración `029`):**
+  - Helper `public.compute_credit_card_cycle_due_date` (mismo cálculo de ciclo/zona horaria que migración `015`).
+  - Función `public.sync_credit_card_income_credit(p_transaction_id)` que imputa todo `income` confirmado (`posted`) en una tarjeta al resumen del cierre correspondiente a su fecha (`due_date >= cycle_due_date`), aislado por `account_id` y `currency_code`, y arrastra el excedente (sobregiro) a los meses posteriores.
+  - Actualización de `validate_credit_card_statement_payment`, `protect_allocated_card_payment`, `apply_credit_card_advances_to_statement` y la vista `credit_card_account_positions` para incluir ingresos en tarjeta dentro de créditos y `unapplied_advances`.
+  - **Backfill** automático de todos los ingresos confirmados ya existentes en cuentas de tarjeta de crédito.
+- **API (`transactions` / `credit-cards`):**
+  - Sincronización automática al crear, editar o anular (`void`) ingresos sobre cuentas de tarjeta de crédito (liberando y re-aplicando otros saldos a favor cuando corresponde).
+  - `GET /credit-cards/:cardAccountId/statements/:statementId` expone `transactionType` (`transfer` \| `income`) en `payments` y usa `COALESCE(transfer_amount, amount)` como `transferAmount`.
+- **Web (`StatementsDrawer`):** sección renombrada a **Pagos y créditos**, mostrando los ingresos imputados con su descripción y el badge **`Crédito`**.
+- **Documentación:** actualizados `docs/api-v1.md`, `README.md` y `ROADMAP.md` (`29/29` migraciones).
+
 ## [2.4.1] - 2027-01-02
 
 ### Corregido

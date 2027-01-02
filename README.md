@@ -65,8 +65,7 @@ El proyecto busca centralizar la información financiera del hogar en una única
 
 - Listado y detalle.
 - Estados de cuenta.
-- Pagos de tarjeta.
-- Adelantos y funcionalidades relacionadas.
+- Pagos de tarjeta, **ingresos/créditos en tarjeta aplicados automáticamente al resumen del cierre correspondiente (con arrastre de sobregiro a meses posteriores)**, adelantos y funcionalidades relacionadas.
 - Proyección mensual de cuotas futuras (`GET /credit-cards/installments-projection`, 3 a 12 meses) con desglose por tarjeta.
 
 ### Presupuestos

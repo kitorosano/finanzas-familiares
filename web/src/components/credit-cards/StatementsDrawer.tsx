@@ -16,6 +16,7 @@ import type {
   StatementPaymentStatus,
 } from '../../types/models';
 import { DrawerModal } from '../DrawerModal';
+import { Badge } from '../ui/Badge';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { FilterChips } from '../ui/FilterChips';
@@ -211,33 +212,49 @@ export function StatementsDrawer({
 
               <div>
                 <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                  Pagos ({detail.payments.length})
+                  Pagos y créditos ({detail.payments.length})
                 </h3>
                 {detail.payments.length === 0 ? (
                   <p className="text-xs text-gray-400 dark:text-gray-500">
-                    Sin pagos aplicados aún.
+                    Sin pagos ni créditos aplicados aún.
                   </p>
                 ) : (
                   <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 dark:divide-gray-700/70 dark:border-gray-700">
-                    {detail.payments.map((p) => (
-                      <li
-                        key={p.id}
-                        className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs"
-                      >
-                        <div className="min-w-0">
-                          <div className="truncate font-medium text-gray-900 dark:text-white">
-                            {p.sourceAccountName}
+                    {detail.payments.map((p) => {
+                      const isCredit = p.transactionType === 'income';
+                      const subtitleNote =
+                        isCredit && p.notes === p.paymentDescription
+                          ? null
+                          : p.notes;
+                      return (
+                        <li
+                          key={p.id}
+                          className="flex items-center justify-between gap-2 px-3 py-2.5 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate font-medium text-gray-900 dark:text-white">
+                                {isCredit
+                                  ? p.paymentDescription || p.notes || 'Crédito en tarjeta'
+                                  : p.sourceAccountName}
+                              </span>
+                              {isCredit && (
+                                <Badge variant="success" className="shrink-0 text-[10px]">
+                                  Crédito
+                                </Badge>
+                              )}
+                            </div>
+                            <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                              {formatDate(p.paymentOccurredAt)}
+                              {subtitleNote ? ` · ${subtitleNote}` : ''}
+                            </div>
                           </div>
-                          <div className="text-[11px] text-gray-500 dark:text-gray-400">
-                            {formatDate(p.paymentOccurredAt)}
-                            {p.notes ? ` · ${p.notes}` : ''}
-                          </div>
-                        </div>
-                        <span className="shrink-0 font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
-                          {formatMoney(p.amount, card.currencyCode)}
-                        </span>
-                      </li>
-                    ))}
+                          <span className="shrink-0 font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+                            {formatMoney(p.amount, card.currencyCode)}
+                          </span>
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
               </div>

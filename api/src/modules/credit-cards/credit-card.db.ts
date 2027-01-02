@@ -330,9 +330,10 @@ const CREDIT_CARD_QUERIES = {
       p.notes,
       p.created_at AS "createdAt",
 
+      t.transaction_type AS "transactionType",
       t.description AS "paymentDescription",
       t.occurred_at AS "paymentOccurredAt",
-      t.transfer_amount::text AS "transferAmount",
+      COALESCE(t.transfer_amount, t.amount)::text AS "transferAmount",
 
       t.account_id::text AS "sourceAccountId",
       source.name AS "sourceAccountName"

@@ -19,6 +19,7 @@ import {
 import type { FastifyRequest } from 'fastify';
 import {
   acquireTransactionIdempotencyLock,
+  clearCreditCardIncomeAllocations,
   createCreditCardPurchase,
   deleteCreditCardInstallmentsByPurchase,
   deleteEmptyCreditCardStatements,
@@ -34,6 +35,8 @@ import {
   insertTransactionIdempotencyKey,
   listTransactions as listTransactionsFromDb,
   lockCreditCardStatementsForPurchase,
+  reapplyCreditCardAdvancesToStatements,
+  syncCreditCardIncomeCredit,
   updateCreditCardPurchase,
   updateTransaction as updateTransactionInDb,
   updateTransactionMetadata,
@@ -390,6 +393,12 @@ export async function createTransactionWithClient(
         'Credit card purchase function did not return an identifier',
       );
     }
+  } else if (
+    body.transactionType === 'income' &&
+    sourceAccount.account_type === 'credit_card' &&
+    status === 'posted'
+  ) {
+    await syncCreditCardIncomeCredit(client, transaction.id);
   }
 
   if (validatedTagIds.length > 0) {
@@ -927,14 +936,13 @@ export async function updateTransaction(
     const isOrdinaryCreditCardIncome =
       current.transaction_type === 'income' &&
       current.account_type === 'credit_card' &&
-      !current.has_credit_card_purchase &&
-      !current.has_card_payment_allocations;
+      !current.has_credit_card_purchase;
 
     // Las compras y los pagos de tarjetas tienen dependencias
     // financieras que no deben modificarse mediante un PATCH genérico.
     if (
       current.has_credit_card_purchase ||
-      current.has_card_payment_allocations ||
+      (current.has_card_payment_allocations && !isOrdinaryCreditCardIncome) ||
       (current.account_type === 'credit_card' && !isOrdinaryCreditCardIncome) ||
       current.transfer_account_type === 'credit_card'
     ) {
@@ -1189,6 +1197,14 @@ export async function updateTransaction(
       notes: current.notes,
     };
 
+    const freedStatementIds = isOrdinaryCreditCardIncome
+      ? await clearCreditCardIncomeAllocations(
+          client,
+          scope.householdId,
+          transactionId,
+        )
+      : [];
+
     const updated = await updateTransactionInDb(
       client,
       scope.householdId,
@@ -1213,6 +1229,22 @@ export async function updateTransaction(
 
     if (!updated) {
       throw new Error('Transaction update did not return a row');
+    }
+
+    if (
+      current.transaction_type === 'income' &&
+      sourceAccount.account_type === 'credit_card' &&
+      status === 'posted'
+    ) {
+      await syncCreditCardIncomeCredit(client, transactionId);
+    }
+
+    if (freedStatementIds.length > 0) {
+      await reapplyCreditCardAdvancesToStatements(
+        client,
+        scope.householdId,
+        freedStatementIds,
+      );
     }
 
     if (validatedTagIds !== undefined) {
@@ -1305,11 +1337,10 @@ export async function voidTransaction(
     const isOrdinaryCreditCardIncome =
       current.transaction_type === 'income' &&
       current.account_type === 'credit_card' &&
-      !current.has_credit_card_purchase &&
-      !current.has_card_payment_allocations;
+      !current.has_credit_card_purchase;
 
     const requiresSpecializedOperation =
-      current.has_card_payment_allocations ||
+      (current.has_card_payment_allocations && !isOrdinaryCreditCardIncome) ||
       current.has_savings_goal_contribution ||
       current.transfer_account_type === 'credit_card' ||
       (!current.has_credit_card_purchase &&
@@ -1423,6 +1454,31 @@ export async function voidTransaction(
         affectedStatementIds,
         deletedEmptyStatementIds,
       };
+    } else if (isOrdinaryCreditCardIncome) {
+      const freedStatementIds = await clearCreditCardIncomeAllocations(
+        client,
+        scope.householdId,
+        transactionId,
+      );
+
+      const voidResult = await voidTransactionInDb(
+        client,
+        scope.householdId,
+        transactionId,
+        scope.userId,
+      );
+
+      if (!voidResult) {
+        throw new Error('Transaction void did not return a row');
+      }
+
+      if (freedStatementIds.length > 0) {
+        await reapplyCreditCardAdvancesToStatements(
+          client,
+          scope.householdId,
+          freedStatementIds,
+        );
+      }
     } else {
       const voidResult = await voidTransactionInDb(
         client,

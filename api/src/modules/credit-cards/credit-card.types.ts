@@ -149,6 +149,7 @@ export interface CreditCardStatementPayment {
   notes: string | null;
   createdAt: Date;
 
+  transactionType: 'transfer' | 'income';
   paymentDescription: string | null;
   paymentOccurredAt: Date;
   transferAmount: string;

@@ -533,6 +533,34 @@ const TRANSACTION_QUERIES = {
     RETURNING id::text AS id
   `,
 
+  clearCreditCardIncomeAllocations: `
+    DELETE FROM credit_card_statement_payments
+
+    WHERE household_id = $1
+      AND transaction_id = $2
+
+    RETURNING statement_id::text AS statement_id
+  `,
+
+  syncCreditCardIncomeCredit: `
+    SELECT public.sync_credit_card_income_credit($1::uuid)::text AS applied_amount
+  `,
+
+  listStatementsOrderedByIds: `
+    SELECT id::text AS id
+
+    FROM credit_card_statements
+
+    WHERE household_id = $1
+      AND id = ANY($2::uuid[])
+
+    ORDER BY due_date, closing_date, id
+  `,
+
+  applyCreditCardAdvancesToStatement: `
+    SELECT public.apply_credit_card_advances_to_statement($1::uuid)
+  `,
+
   acquireIdempotencyLock: `
     SELECT pg_advisory_xact_lock(
       hashtextextended($1::text || ':' || $2::text, 0)
@@ -965,4 +993,50 @@ export async function getTransactionRowById(
   );
 
   return result.rows[0];
+}
+
+export async function clearCreditCardIncomeAllocations(
+  client: PoolClient,
+  householdId: string,
+  transactionId: string,
+): Promise<string[]> {
+  const result = await client.query<{ statement_id: string }>(
+    TRANSACTION_QUERIES.clearCreditCardIncomeAllocations,
+    [householdId, transactionId],
+  );
+
+  return [...new Set(result.rows.map((row) => row.statement_id))];
+}
+
+export async function syncCreditCardIncomeCredit(
+  client: PoolClient,
+  transactionId: string,
+): Promise<string> {
+  const result = await client.query<{ applied_amount: string }>(
+    TRANSACTION_QUERIES.syncCreditCardIncomeCredit,
+    [transactionId],
+  );
+
+  return result.rows[0]?.applied_amount ?? '0';
+}
+
+export async function reapplyCreditCardAdvancesToStatements(
+  client: PoolClient,
+  householdId: string,
+  statementIds: string[],
+): Promise<void> {
+  if (statementIds.length === 0) {
+    return;
+  }
+
+  const ordered = await client.query<{ id: string }>(
+    TRANSACTION_QUERIES.listStatementsOrderedByIds,
+    [householdId, statementIds],
+  );
+
+  for (const row of ordered.rows) {
+    await client.query(TRANSACTION_QUERIES.applyCreditCardAdvancesToStatement, [
+      row.id,
+    ]);
+  }
 }
