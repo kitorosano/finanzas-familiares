@@ -287,10 +287,6 @@ export function CategoriesSection({
                             },
                           ]
                     }
-                    className={cn(
-                      !cat.isSystem && 'hover:bg-gray-50/80 dark:hover:bg-gray-700/40',
-                      !cat.isActive && 'opacity-55',
-                    )}
                   >
                     <div
                       role={isInteractive ? 'button' : undefined}
@@ -307,6 +303,8 @@ export function CategoriesSection({
                       }}
                       className={cn(
                         'flex items-center justify-between gap-2 px-4 py-2.5 transition-colors',
+                        !cat.isSystem && 'md:hover:bg-gray-50 md:dark:hover:bg-gray-700/40',
+                        !cat.isActive && 'opacity-55',
                         isInteractive &&
                           'cursor-pointer focus:outline-none focus-visible:bg-blue-50/50 dark:focus-visible:bg-blue-900/20',
                       )}

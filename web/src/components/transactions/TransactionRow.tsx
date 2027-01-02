@@ -62,10 +62,6 @@ export function TransactionRow({
                 },
               ]
         }
-        className={cn(
-          'hover:bg-gray-50/80 dark:hover:bg-gray-700/40',
-          isVoid && 'opacity-60',
-        )}
       >
         <div
           role={!isVoid ? 'button' : undefined}
@@ -81,7 +77,8 @@ export function TransactionRow({
             }
           }}
           className={cn(
-            'flex items-center gap-2.5 px-3 py-2.5 transition-colors sm:gap-3 sm:px-4 sm:py-3',
+            'flex items-center gap-2.5 px-3 py-2.5 transition-colors sm:gap-3 sm:px-4 sm:py-3 md:hover:bg-gray-50 md:dark:hover:bg-gray-700/40',
+            isVoid && 'opacity-60',
             !isVoid &&
               'cursor-pointer focus:outline-none focus-visible:bg-blue-50/50 dark:focus-visible:bg-blue-900/20',
           )}

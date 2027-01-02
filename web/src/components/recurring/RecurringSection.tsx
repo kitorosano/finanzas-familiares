@@ -51,6 +51,7 @@ export function RecurringSection({
   const [formOpen, setFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<RecurringTransaction | null>(null);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const lastTriggerRef = useRef(createTrigger ?? 0);
 
   useEffect(() => {
@@ -106,6 +107,26 @@ export function RecurringSection({
       );
     } finally {
       setExecuting(false);
+    }
+  };
+
+  const handleToggleActive = async (item: RecurringTransaction) => {
+    setTogglingId(item.id);
+    setError(null);
+    try {
+      await api.updateRecurringTransaction(item.id, {
+        isActive: !item.isActive,
+      });
+      void loadItems();
+      onChanged();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo actualizar el estado del recurrente.',
+      );
+    } finally {
+      setTogglingId(null);
     }
   };
 
@@ -204,6 +225,16 @@ export function RecurringSection({
                   }
                   rightActions={[
                     {
+                      id: 'toggle',
+                      label: item.isActive ? 'Pausar' : 'Activar',
+                      icon: item.isActive ? EyeOff : Eye,
+                      tone: item.isActive ? 'warning' : 'success',
+                      disabled: togglingId === item.id,
+                      onClick: () => {
+                        void handleToggleActive(item);
+                      },
+                    },
+                    {
                       id: 'history',
                       label: 'Historial',
                       icon: History,
@@ -211,10 +242,6 @@ export function RecurringSection({
                       onClick: () => setHistoryOpen(true),
                     },
                   ]}
-                  className={cn(
-                    'hover:bg-gray-50/80 dark:hover:bg-gray-700/40',
-                    !item.isActive && 'opacity-60',
-                  )}
                 >
                   <div
                     role="button"
@@ -230,7 +257,10 @@ export function RecurringSection({
                         setFormOpen(true);
                       }
                     }}
-                    className="block w-full cursor-pointer p-4 text-left transition-colors focus:outline-none focus-visible:bg-blue-50/50 dark:focus-visible:bg-blue-900/20"
+                    className={cn(
+                      'block w-full cursor-pointer p-4 text-left transition-colors focus:outline-none focus-visible:bg-blue-50/50 dark:focus-visible:bg-blue-900/20 md:hover:bg-gray-50 md:dark:hover:bg-gray-700/40',
+                      !item.isActive && 'opacity-60',
+                    )}
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
@@ -287,6 +317,20 @@ export function RecurringSection({
                             }}
                           >
                             <History className="h-3.5 w-3.5" />
+                          </IconButton>
+                          <IconButton
+                            label={item.isActive ? 'Pausar recurrente' : 'Activar recurrente'}
+                            loading={togglingId === item.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleToggleActive(item);
+                            }}
+                          >
+                            {item.isActive ? (
+                              <EyeOff className="h-3.5 w-3.5" />
+                            ) : (
+                              <Eye className="h-3.5 w-3.5" />
+                            )}
                           </IconButton>
                           <IconButton
                             label="Editar recurrente"

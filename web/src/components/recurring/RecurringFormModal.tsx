@@ -15,7 +15,7 @@ import type {
 } from '../../types/models';
 import { DrawerModal } from '../DrawerModal';
 import { ErrorAlert } from '../ui/ErrorAlert';
-import { FormField, ToggleRow, inputClass } from '../ui/FormFields';
+import { FormField, inputClass } from '../ui/FormFields';
 import { ModalFooter } from '../ui/ModalFooter';
 import { SegmentedControl } from '../ui/SegmentedControl';
 
@@ -55,7 +55,6 @@ export function RecurringFormModal({
   const [intervalValue, setIntervalValue] = useState('1');
   const [startDate, setStartDate] = useState(() => formatDateInput());
   const [endDate, setEndDate] = useState('');
-  const [isActive, setIsActive] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -92,7 +91,6 @@ export function RecurringFormModal({
       setEndDate(
         initialItem.endDate ? formatDateInput(initialItem.endDate) : '',
       );
-      setIsActive(initialItem.isActive);
     } else {
       setTransactionType('expense');
       setDescription('');
@@ -103,7 +101,6 @@ export function RecurringFormModal({
       setIntervalValue('1');
       setStartDate(formatDateInput());
       setEndDate('');
-      setIsActive(true);
     }
   }, [open, initialItem]);
 
@@ -161,7 +158,6 @@ export function RecurringFormModal({
           intervalValue: parsedInterval,
           startDate,
           endDate: endDate.trim() || null,
-          isActive,
         });
       } else {
         await api.createRecurringTransaction({
@@ -326,14 +322,6 @@ export function RecurringFormModal({
             />
           </FormField>
         </div>
-
-        {isEditing && (
-          <ToggleRow
-            label="Recurrente activo"
-            checked={isActive}
-            onChange={setIsActive}
-          />
-        )}
 
         <ModalFooter
           onCancel={onClose}

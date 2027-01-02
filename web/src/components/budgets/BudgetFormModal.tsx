@@ -10,7 +10,7 @@ import {
 import type { Budget, Category, CurrencyCode } from '../../types/models';
 import { DrawerModal } from '../DrawerModal';
 import { ErrorAlert } from '../ui/ErrorAlert';
-import { FormField, ToggleRow, inputClass } from '../ui/FormFields';
+import { FormField, inputClass } from '../ui/FormFields';
 import { ModalFooter } from '../ui/ModalFooter';
 
 export interface BudgetFormModalProps {
@@ -39,7 +39,6 @@ export function BudgetFormModal({
   const [currencyCode, setCurrencyCode] = useState<CurrencyCode>(baseCurrencyCode);
   const [exchangeRate, setExchangeRate] = useState('');
   const [notes, setNotes] = useState('');
-  const [isActive, setIsActive] = useState(true);
   const [loadingRate, setLoadingRate] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +71,6 @@ export function BudgetFormModal({
           : '',
       );
       setNotes(initialBudget.notes ?? '');
-      setIsActive(initialBudget.isActive);
     } else {
       const range = currentMonthRange();
       setName('');
@@ -83,7 +81,6 @@ export function BudgetFormModal({
       setCurrencyCode(baseCurrencyCode);
       setExchangeRate('');
       setNotes('');
-      setIsActive(true);
     }
   }, [open, initialBudget, baseCurrencyCode, expenseCategories]);
 
@@ -144,7 +141,6 @@ export function BudgetFormModal({
           currencyCode,
           exchangeRateToBase: parsedRate,
           notes: notes.trim() || null,
-          isActive,
         });
       } else {
         await api.createBudget({
@@ -290,14 +286,6 @@ export function BudgetFormModal({
             className={inputClass}
           />
         </FormField>
-
-        {isEditing && (
-          <ToggleRow
-            label="Presupuesto activo"
-            checked={isActive}
-            onChange={setIsActive}
-          />
-        )}
 
         <ModalFooter
           onCancel={onClose}

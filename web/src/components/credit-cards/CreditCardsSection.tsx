@@ -154,10 +154,6 @@ export function CreditCardsSection({
                         onClick: () => setStatementsCard(card),
                       },
                     ]}
-                    className={cn(
-                      'hover:bg-gray-50/80 dark:hover:bg-gray-700/40',
-                      !card.isActive && 'opacity-60',
-                    )}
                   >
                     <div
                       role="button"
@@ -169,7 +165,10 @@ export function CreditCardsSection({
                           openEditCard();
                         }
                       }}
-                      className="cursor-pointer p-4 focus:outline-none focus-visible:bg-blue-50/50 dark:focus-visible:bg-blue-900/20"
+                      className={cn(
+                        'cursor-pointer p-4 transition-colors focus:outline-none focus-visible:bg-blue-50/50 dark:focus-visible:bg-blue-900/20 md:hover:bg-gray-50 md:dark:hover:bg-gray-700/40',
+                        !card.isActive && 'opacity-60',
+                      )}
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">

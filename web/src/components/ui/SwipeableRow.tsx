@@ -67,8 +67,10 @@ export function SwipeableRow({
   const rowId = useId();
   const [offset, setOffset] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [activeSide, setActiveSide] = useState<'left' | 'right' | null>(null);
 
   const offsetRef = useRef(0);
+  const hideTimerRef = useRef<number | null>(null);
   const gestureRef = useRef<{
     startX: number;
     startY: number;
@@ -85,10 +87,40 @@ export function SwipeableRow({
   const hasActions = leftWidth > 0 || rightWidth > 0;
   const swipeEnabled = !disabled && hasActions;
 
-  const setOffsetValue = useCallback((next: number) => {
-    offsetRef.current = next;
-    setOffset(next);
+  const clearHideTimer = useCallback(() => {
+    if (hideTimerRef.current !== null) {
+      window.clearTimeout(hideTimerRef.current);
+      hideTimerRef.current = null;
+    }
   }, []);
+
+  useEffect(() => clearHideTimer, [clearHideTimer]);
+
+  const setOffsetValue = useCallback(
+    (next: number, immediateHide = false) => {
+      offsetRef.current = next;
+      setOffset(next);
+      if (next > 0) {
+        clearHideTimer();
+        setActiveSide('left');
+      } else if (next < 0) {
+        clearHideTimer();
+        setActiveSide('right');
+      } else if (immediateHide) {
+        clearHideTimer();
+        setActiveSide(null);
+      } else {
+        clearHideTimer();
+        hideTimerRef.current = window.setTimeout(() => {
+          hideTimerRef.current = null;
+          if (offsetRef.current === 0) {
+            setActiveSide(null);
+          }
+        }, 240);
+      }
+    },
+    [clearHideTimer],
+  );
 
   const close = useCallback(() => {
     if (offsetRef.current !== 0) {
@@ -98,7 +130,7 @@ export function SwipeableRow({
 
   useEffect(() => {
     if (!swipeEnabled && offsetRef.current !== 0) {
-      setOffsetValue(0);
+      setOffsetValue(0, true);
     }
   }, [swipeEnabled, setOffsetValue]);
 
@@ -269,52 +301,63 @@ export function SwipeableRow({
   };
 
   const renderTray = (actions: SwipeAction[], side: 'left' | 'right') => {
-    if (actions.length === 0) return null;
-    const width = actions.length * ACTION_WIDTH;
-    const isVisible = side === 'left' ? offset > 0 : offset < 0;
+    if (actions.length === 0 || activeSide !== side) return null;
+    const fullWidth = actions.length * ACTION_WIDTH;
+    const revealedWidth =
+      side === 'left' ? Math.max(0, offset) : Math.max(0, -offset);
+    const isVisible = revealedWidth > 0;
 
     return (
       <div
         aria-hidden={!isVisible}
         className={cn(
-          'absolute inset-y-0 flex md:hidden',
+          'absolute inset-y-0 overflow-hidden md:hidden',
           side === 'left' ? 'left-0' : 'right-0',
+          !dragging && 'transition-[width] duration-200 ease-out',
           !isVisible && 'pointer-events-none',
         )}
-        style={{ width }}
+        style={{ width: revealedWidth }}
       >
-        {actions.map((action) => {
-          const Icon = action.icon;
-          const tone = action.tone ?? 'neutral';
-          return (
-            <button
-              key={action.id}
-              type="button"
-              disabled={action.disabled}
-              tabIndex={isVisible ? 0 : -1}
-              onClick={(e) => {
-                e.stopPropagation();
-                close();
-                action.onClick();
-              }}
-              aria-label={action.label}
-              className={cn(
-                'flex h-full shrink-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors disabled:opacity-50',
-                TONE_CLASSES[tone],
-              )}
-              style={{ width: ACTION_WIDTH }}
-            >
-              <Icon className="h-4 w-4 shrink-0" />
-              <span className="max-w-full truncate">{action.label}</span>
-            </button>
-          );
-        })}
+        <div
+          className={cn(
+            'absolute inset-y-0 flex',
+            side === 'left' ? 'left-0' : 'right-0',
+          )}
+          style={{ width: fullWidth }}
+        >
+          {actions.map((action) => {
+            const Icon = action.icon;
+            const tone = action.tone ?? 'neutral';
+            return (
+              <button
+                key={action.id}
+                type="button"
+                disabled={action.disabled}
+                tabIndex={isVisible ? 0 : -1}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  close();
+                  action.onClick();
+                }}
+                aria-label={action.label}
+                className={cn(
+                  'flex h-full shrink-0 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium transition-colors disabled:opacity-50',
+                  TONE_CLASSES[tone],
+                )}
+                style={{ width: ACTION_WIDTH }}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span className="max-w-full truncate">{action.label}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     );
   };
 
   return (
-    <div className="relative overflow-hidden">
+    <div className="relative overflow-hidden" style={{ isolation: 'isolate' }}>
       {!disabled && renderTray(leftActions, 'left')}
       {!disabled && renderTray(rightActions, 'right')}
 
@@ -324,11 +367,19 @@ export function SwipeableRow({
         onTouchEnd={finishGesture}
         onTouchCancel={finishGesture}
         onClickCapture={handleClickCapture}
-        style={
-          offset !== 0
+        onTransitionEnd={(event) => {
+          if (event.target === event.currentTarget && offsetRef.current === 0) {
+            clearHideTimer();
+            setActiveSide(null);
+          }
+        }}
+        style={{
+          ...(offset !== 0
             ? { transform: `translate3d(${offset}px, 0, 0)` }
-            : undefined
-        }
+            : undefined),
+          WebkitBackfaceVisibility: 'hidden',
+          backfaceVisibility: 'hidden',
+        }}
         className={cn(
           'relative z-10 bg-white touch-pan-y dark:bg-gray-800',
           !dragging && 'transition-transform duration-200 ease-out',

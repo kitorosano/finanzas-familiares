@@ -157,7 +157,6 @@ export function SavingsGoalsSection({
                         onClick: () => setHistoryGoal(g),
                       },
                     ]}
-                    className="hover:bg-gray-50/80 dark:hover:bg-gray-700/40"
                   >
                     <div
                       role="button"
@@ -173,7 +172,7 @@ export function SavingsGoalsSection({
                           setFormOpen(true);
                         }
                       }}
-                      className="cursor-pointer p-4 focus:outline-none focus-visible:bg-blue-50/50 dark:focus-visible:bg-blue-900/20"
+                      className="cursor-pointer p-4 transition-colors focus:outline-none focus-visible:bg-blue-50/50 dark:focus-visible:bg-blue-900/20 md:hover:bg-gray-50 md:dark:hover:bg-gray-700/40"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">

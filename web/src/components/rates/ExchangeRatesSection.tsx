@@ -262,7 +262,6 @@ export function ExchangeRatesSection({
                               onClick: () => setConfirmDeleteId(item.id),
                             },
                           ]}
-                          className="hover:bg-gray-50/80 dark:hover:bg-gray-700/40"
                         >
                           <div
                             role={!isConfirming ? 'button' : undefined}
@@ -281,7 +280,7 @@ export function ExchangeRatesSection({
                                 setModalOpen(true);
                               }
                             }}
-                            className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors focus:outline-none focus-visible:bg-blue-50/50 dark:focus-visible:bg-blue-900/20"
+                            className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left transition-colors focus:outline-none focus-visible:bg-blue-50/50 dark:focus-visible:bg-blue-900/20 md:hover:bg-gray-50 md:dark:hover:bg-gray-700/40"
                           >
                             <div className="min-w-0">
                               <div className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-white">
