@@ -212,6 +212,7 @@ Alcance único de esta etapa:
 
 ## 11. Etapa 11 — Próximas versiones / Backlog
 
+- [ ] **Comisiones en transferencias:** evaluar y permitir registrar un movimiento de gasto asociado por la comisión aplicada cuando una transferencia requiera costo.
 - [ ] **Pagos de tarjeta de crédito desde WhatsApp:** permitir registrar pagos de estados de cuenta de tarjetas de crédito desde el flujo conversacional de WhatsApp.
 - [ ] **Detección de posibles transacciones duplicadas:** alerta preventiva al registrar y/o revisión de movimientos potencialmente repetidos (evaluar como fix liviano o feature completo según alcance).
 - [ ] **Soporte multi-hogar por usuario:** permitir que una misma cuenta pertenezca a más de un hogar, aceptar invitaciones sin crear un usuario nuevo y cambiar entre hogares desde `Hogar`.

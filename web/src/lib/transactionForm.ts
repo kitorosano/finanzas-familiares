@@ -205,7 +205,9 @@ export function buildTransactionPayload(params: {
         form.txType !== 'transfer' ||
         (form.transferAccountId ===
           (initialTransaction.transferAccountId ?? '') &&
-          parsePositiveNumber(form.transferAmount) ===
+          (isSameCurrencyTransfer
+            ? numericAmount
+            : parsePositiveNumber(form.transferAmount)) ===
             Number(initialTransaction.transferAmount));
       const onlyTagsChanged =
         form.accountId === initialTransaction.accountId &&
@@ -235,7 +237,9 @@ export function buildTransactionPayload(params: {
       ) {
         return { error: 'Seleccioná una cuenta de destino diferente.' };
       }
-      const numericTransferAmount = parsePositiveNumber(form.transferAmount);
+      const numericTransferAmount = isSameCurrencyTransfer
+        ? numericAmount
+        : parsePositiveNumber(form.transferAmount);
       if (!numericTransferAmount) {
         return { error: 'Ingresá un monto de destino válido.' };
       }
@@ -292,9 +296,9 @@ export function buildTransactionPayload(params: {
     if (!form.transferAccountId || form.transferAccountId === form.accountId) {
       return { error: 'Seleccioná una cuenta de destino diferente.' };
     }
-    const numericTransferAmount = parsePositiveNumber(
-      form.transferAmount || (isSameCurrencyTransfer ? form.amount : ''),
-    );
+    const numericTransferAmount = isSameCurrencyTransfer
+      ? numericAmount
+      : parsePositiveNumber(form.transferAmount);
     if (!numericTransferAmount) {
       return { error: 'Ingresá un monto de destino válido.' };
     }

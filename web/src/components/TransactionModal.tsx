@@ -172,6 +172,12 @@ export function TransactionModal({
       selectedDestAccount &&
       selectedAccount.currencyCode === selectedDestAccount.currencyCode,
   );
+  const showTransferAmount = Boolean(
+    form.txType === 'transfer' &&
+      selectedAccount &&
+      selectedDestAccount &&
+      !isSameCurrencyTransfer,
+  );
   const showInstallments = Boolean(
     !isEditing &&
       form.txType === 'expense' &&
@@ -294,8 +300,8 @@ export function TransactionModal({
       amount: value,
       transferAmount:
         prev.txType === 'transfer' &&
-        !prev.transferAmountTouched &&
-        (!selectedDestAccount || isSameCurrencyTransfer)
+        (isSameCurrencyTransfer ||
+          (!prev.transferAmountTouched && !selectedDestAccount))
           ? value
           : prev.transferAmount,
     }));
@@ -473,27 +479,29 @@ export function TransactionModal({
               </select>
             </FormField>
 
-            <FormField
-              htmlFor="tx-transfer-amount"
-              label={`Monto destino${selectedDestAccount ? ` (${selectedDestAccount.currencyCode})` : ''}`}
-            >
-              <input
-                id="tx-transfer-amount"
-                type="text"
-                inputMode="decimal"
-                required
-                placeholder="0.00"
-                value={form.transferAmount}
-                onChange={(e) =>
-                  setForm((prev) => ({
-                    ...prev,
-                    transferAmountTouched: true,
-                    transferAmount: e.target.value,
-                  }))
-                }
-                className={cn(inputClass, 'py-2.5 tabular-nums')}
-              />
-            </FormField>
+            {showTransferAmount && (
+              <FormField
+                htmlFor="tx-transfer-amount"
+                label={`Monto destino${selectedDestAccount ? ` (${selectedDestAccount.currencyCode})` : ''}`}
+              >
+                <input
+                  id="tx-transfer-amount"
+                  type="text"
+                  inputMode="decimal"
+                  required
+                  placeholder="0.00"
+                  value={form.transferAmount}
+                  onChange={(e) =>
+                    setForm((prev) => ({
+                      ...prev,
+                      transferAmountTouched: true,
+                      transferAmount: e.target.value,
+                    }))
+                  }
+                  className={cn(inputClass, 'py-2.5 tabular-nums')}
+                />
+              </FormField>
+            )}
           </>
         ) : (
           <FormField htmlFor="tx-category" label="Categoría">

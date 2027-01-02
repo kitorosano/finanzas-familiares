@@ -3,6 +3,13 @@
 Todos los cambios relevantes de **Finanzas Familiares** se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [2.6.2] - 2027-01-02
+
+### Cambiado
+
+- **Web (`TransactionModal` / `transactionForm`):** ocultado el campo **`Monto destino`** al crear o editar transferencias entre cuentas de la misma moneda, igualando automáticamente `transferAmount` al monto ingresado.
+- **Roadmap:** agregado **Comisiones en transferencias** al backlog de **Etapa 11**.
+
 ## [2.6.1] - 2027-01-02
 
 ### Agregado
