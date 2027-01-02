@@ -3,6 +3,12 @@
 Todos los cambios relevantes de **Finanzas Familiares** se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [2.6.3] - 2027-01-02
+
+### Corregido
+
+- **Web (`StatementsDrawer`):** eliminado el subtexto duplicado `"pendiente"` en el listado mensual de estados de cuenta y reorganizada la fila por estado (`Pagado` muestra el total en verde, `Parcial` muestra pendiente + `de Total` y `Pagado X`, `Pendiente` muestra el saldo sin texto repetido).
+
 ## [2.6.2] - 2027-01-02
 
 ### Cambiado

@@ -336,6 +336,8 @@ export function StatementsDrawer({
             <ul className="divide-y divide-gray-100 rounded-xl border border-gray-200 dark:divide-gray-700/70 dark:border-gray-700">
               {statements.map((st) => {
                 const statusMeta = PAYMENT_STATUS_META[st.paymentStatus];
+                const isPaid = st.paymentStatus === 'paid';
+                const isPartial = st.paymentStatus === 'partially_paid';
                 return (
                   <li key={st.id}>
                     <button
@@ -358,17 +360,34 @@ export function StatementsDrawer({
                           </span>
                         </div>
                         <div className="mt-0.5 text-[11px] text-gray-500 tabular-nums dark:text-gray-400">
-                          {st.installmentCount} cuota(s) · Total{' '}
-                          {formatMoney(st.totalDue, card.currencyCode)}
+                          {st.installmentCount}{' '}
+                          {st.installmentCount === 1 ? 'cuota' : 'cuotas'}
+                          {isPartial
+                            ? ` · Pagado ${formatMoney(st.amountPaid, card.currencyCode)}`
+                            : ''}
                         </div>
                       </div>
 
                       <div className="flex shrink-0 items-center gap-2">
                         <div className="text-right">
-                          <div className="text-sm font-semibold text-gray-900 tabular-nums dark:text-white">
-                            {formatMoney(st.outstandingAmount, card.currencyCode)}
+                          <div
+                            className={cn(
+                              'text-sm font-semibold tabular-nums',
+                              isPaid
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-gray-900 dark:text-white',
+                            )}
+                          >
+                            {formatMoney(
+                              isPaid ? st.totalDue : st.outstandingAmount,
+                              card.currencyCode,
+                            )}
                           </div>
-                          <div className="text-[10px] text-gray-400">pendiente</div>
+                          {isPartial && (
+                            <div className="text-[10px] text-gray-400 tabular-nums">
+                              de {formatMoney(st.totalDue, card.currencyCode)}
+                            </div>
+                          )}
                         </div>
                         <ChevronRight className="h-4 w-4 text-gray-400" />
                       </div>
