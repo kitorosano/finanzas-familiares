@@ -571,10 +571,10 @@ export function TransactionModal({
               <FormField htmlFor="tx-installments" label="Cuotas">
                 <input
                   id="tx-installments"
-                  type="number"
-                  min={1}
-                  max={240}
-                  step={1}
+                  type="text"
+                  inputMode="numeric"
+                  pattern="[0-9]*"
+                  maxLength={3}
                   disabled={isCreditCardPurchaseEdit}
                   value={
                     isCreditCardPurchaseEdit
@@ -583,9 +583,12 @@ export function TransactionModal({
                   }
                   onChange={(e) => {
                     if (isCreditCardPurchaseEdit) return;
+                    const digitsOnly = e.target.value
+                      .replace(/\D/g, '')
+                      .slice(0, 3);
                     setForm((prev) => ({
                       ...prev,
-                      installmentsCount: e.target.value,
+                      installmentsCount: digitsOnly,
                     }));
                   }}
                   className={cn(

@@ -208,7 +208,8 @@ La API determina `missingFields` en un orden determinista según `transactionTyp
         │
 8. Responder por WhatsApp Cloud API:
    - `status === 'collecting'`            ──► preguntar únicamente `nextQuestionField` (botones/listas cuando haya <= 10 opciones)
-   - `status === 'awaiting_confirmation'` ──► enviar resumen completo + botones [Confirmar] [Cancelar]
+   - `status === 'awaiting_confirmation'` ──► enviar resumen completo + botones [Confirmar] [Corregir] [Cancelar]
+                                              (en creación: `CORRECT_DRAFT` abre lista `CORR_FIELD:*`; en edición: `EDIT_ANOTHER_FIELD` vuelve a `EDIT_FIELD:*`)
 ```
 
 ---

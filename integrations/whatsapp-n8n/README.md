@@ -95,12 +95,16 @@ Debe responder `ok123` con HTTP `200`.
 - **Edición de movimientos guardados (últimos 5 editables):**
   - `editar` / `editar movimiento` / `editar ultimo` / `editar ultimos` / `corregir` *(fuera de un borrador de creación activo)*
   - Muestra lista interactiva con los últimos 5 movimientos editables (excluye anulados y pagos de tarjeta); también acepta responder `1`..`5`.
-  - Permite editar campo por campo con resumen `Antes → Después`, botón **Cambiar otro** y confirmación vía `PATCH /transactions/:id`.
+  - Permite editar campo por campo con resumen `Antes → Después`, botón **Corregir** y confirmación vía `PATCH /transactions/:id`.
   - En compras con tarjeta de crédito solo habilita `Categoría`, `Descripción` y `Notas` (monto/cuenta/cuotas requieren anular en la web).
 - **Control del borrador en curso:**
   - `confirmar` / `sí` (o botón **Confirmar**)
+  - `corregir` (o botón **Corregir**): abre lista interactiva `CORR_FIELD:*` para corregir cualquier campo antes de confirmar (tanto en creación como en edición).
   - `cancelar` (o botón **Cancelar**)
-  - Corregir un campo sin cancelar (en borrador de creación): `era 600`, `era Prex`, `cambiar categoría`, `cambiar categoría a transporte`, `cambiar cuenta a BBVA`, `cambiar destino a BROU`, `cambiar detalle a ...`, `cambiar cuotas a 3`
+  - Corregir un campo en texto sin cancelar (en borrador de creación): `era 600`, `era Prex`, `cambiar categoría`, `cambiar categoría a transporte`, `cambiar cuenta a BBVA`, `cambiar destino a BROU`, `cambiar detalle a ...`, `cambiar cuotas a 3`
+- **Desambiguación y formato de listas:**
+  - Las listas de cuentas muestran formato compacto `Cuenta - Titular` (máx. 24 chars, sin descripción).
+  - En transferencias se excluyen tarjetas de crédito y se soporta `transferir/pasar/mover/enviar/mandar`, `"mi <cuenta>"`, `"de <titular>"` y alias (`mp` → Mercado Pago, `efectivo/cash/plata` → Dinero, `fondo` → Fondo Inversión), con desempate automático por moneda base (`UYU`) si no se indica moneda extranjera.
 - **Consultas rápidas (solo lectura, sin alterar borradores):**
   - `resumen` (flujo de caja del mes, patrimonio neto y próximos vencimientos)
   - `saldo` / `saldo <cuenta>` / `saldo vicky` / `saldo todas`

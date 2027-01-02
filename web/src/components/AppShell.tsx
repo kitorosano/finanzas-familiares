@@ -160,12 +160,12 @@ export function AppShell({
                 <Download className="h-4 w-4" />
               </button>
             )}
-            {user?.email && (
+            {(user?.displayName || user?.email) && (
               <span
                 title={user.email}
                 className="max-w-[150px] truncate text-xs font-medium text-gray-500 dark:text-gray-400 sm:max-w-[220px]"
               >
-                {user.email}
+                {user.displayName || user.email}
               </span>
             )}
           </div>

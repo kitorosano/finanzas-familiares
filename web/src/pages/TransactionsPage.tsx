@@ -42,11 +42,17 @@ export interface TransactionsPageProps {
   onChanged: () => void;
 }
 
-type DatePreset = 'all' | 'today' | '7d' | 'this_month' | 'prev_month' | 'custom';
+type DatePreset =
+  | 'all'
+  | 'up_to_today'
+  | '7d'
+  | 'this_month'
+  | 'prev_month'
+  | 'custom';
 
 const DATE_PRESET_OPTIONS: Array<{ id: Exclude<DatePreset, 'custom'>; label: string }> = [
   { id: 'all', label: 'Todas' },
-  { id: 'today', label: 'Hoy' },
+  { id: 'up_to_today', label: 'Hasta hoy' },
   { id: '7d', label: '7 días' },
   { id: 'this_month', label: 'Este mes' },
   { id: 'prev_month', label: 'Mes ant.' },
@@ -57,9 +63,8 @@ function getPresetRange(
 ): { from: string; to: string } {
   const now = new Date();
   if (preset === 'all') return { from: '', to: '' };
-  if (preset === 'today') {
-    const today = formatDateInput(now);
-    return { from: today, to: today };
+  if (preset === 'up_to_today') {
+    return { from: '', to: formatDateInput(now) };
   }
   if (preset === '7d') {
     const start = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
@@ -70,6 +75,13 @@ function getPresetRange(
   }
   const prev = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   return monthRange(prev.getFullYear(), prev.getMonth());
+}
+
+function getDefaultFilters(): AdvancedFilters {
+  return {
+    ...EMPTY_FILTERS,
+    occurredTo: formatDateInput(new Date()),
+  };
 }
 
 function detectDatePreset(from: string, to: string): DatePreset {
@@ -90,9 +102,12 @@ export default function TransactionsPage({
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('all');
   const [searchInput, setSearchInput] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [filters, setFilters] = useState<AdvancedFilters>(EMPTY_FILTERS);
-  const [draftFilters, setDraftFilters] =
-    useState<AdvancedFilters>(EMPTY_FILTERS);
+  const [filters, setFilters] = useState<AdvancedFilters>(() =>
+    getDefaultFilters(),
+  );
+  const [draftFilters, setDraftFilters] = useState<AdvancedFilters>(() =>
+    getDefaultFilters(),
+  );
   const [filterOpen, setFilterOpen] = useState(false);
 
   const [accounts, setAccounts] = useState<Account[]>([]);
@@ -146,11 +161,13 @@ export default function TransactionsPage({
     if (filters.accountId) count += 1;
     if (filters.categoryId) count += 1;
     if (filters.tagId) count += 1;
-    if (filters.occurredFrom) count += 1;
-    if (filters.occurredTo) count += 1;
+    if (activePreset === 'custom') {
+      if (filters.occurredFrom) count += 1;
+      if (filters.occurredTo) count += 1;
+    }
     if (filters.includeVoid) count += 1;
     return count;
-  }, [filters]);
+  }, [filters, activePreset]);
 
   const activeAccount = useMemo(
     () =>
@@ -484,6 +501,7 @@ export default function TransactionsPage({
             message="No hay movimientos para mostrar"
             action={
               (typeFilter !== 'all' ||
+                activePreset !== 'all' ||
                 activeFilterCount > 0 ||
                 debouncedSearch !== '') && (
                 <button
