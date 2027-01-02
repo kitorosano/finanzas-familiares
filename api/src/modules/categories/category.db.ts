@@ -2,6 +2,7 @@ import type { PoolClient } from 'pg';
 
 import { db } from '../../db/pool.js';
 
+import { DEFAULT_HOUSEHOLD_CATEGORIES } from './category.constants.js';
 import type {
   CategoryExistsRow,
   CategoryForUpdateRow,
@@ -331,6 +332,27 @@ const CATEGORY_QUERIES = {
       AND is_system = FALSE
     RETURNING id::text AS id
   `,
+
+  seedDefaults: `
+    INSERT INTO categories (
+      household_id,
+      name,
+      category_type,
+      is_system,
+      is_active,
+      sort_order
+    )
+    SELECT
+      $1::uuid,
+      d.name,
+      d.category_type,
+      FALSE,
+      TRUE,
+      d.sort_order
+    FROM UNNEST($2::varchar[], $3::varchar[], $4::integer[])
+      AS d(name, category_type, sort_order)
+    ON CONFLICT DO NOTHING
+  `,
 } as const;
 
 export async function listCategories(
@@ -497,4 +519,24 @@ export async function deleteCategory(
   );
 
   return result.rows.length > 0;
+}
+
+export async function seedDefaultHouseholdCategories(
+  client: PoolClient,
+  householdId: string,
+): Promise<void> {
+  const names = DEFAULT_HOUSEHOLD_CATEGORIES.map((category) => category.name);
+  const categoryTypes = DEFAULT_HOUSEHOLD_CATEGORIES.map(
+    (category) => category.categoryType,
+  );
+  const sortOrders = DEFAULT_HOUSEHOLD_CATEGORIES.map(
+    (category) => category.sortOrder,
+  );
+
+  await client.query(CATEGORY_QUERIES.seedDefaults, [
+    householdId,
+    names,
+    categoryTypes,
+    sortOrders,
+  ]);
 }

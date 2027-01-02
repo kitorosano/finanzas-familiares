@@ -11,6 +11,7 @@ import {
   api,
   setAuthClearedHandler,
   type AuthHousehold,
+  type AuthResponse,
   type AuthUser,
 } from '../lib/api';
 
@@ -19,6 +20,7 @@ export interface AuthContextValue {
   household: AuthHousehold | null;
   loading: boolean;
   login: (email: string, password: string, householdId?: string) => Promise<void>;
+  establishSession: (res: AuthResponse) => void;
   logout: () => Promise<void>;
   refreshMe: () => Promise<void>;
   updateUserContext: (patch: Partial<AuthUser>) => void;
@@ -76,6 +78,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [],
   );
 
+  const establishSession = useCallback((res: AuthResponse) => {
+    setUser(res.user);
+    setHousehold(res.household);
+  }, []);
+
   const logout = useCallback(async () => {
     try {
       await api.logout();
@@ -105,6 +112,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       household,
       loading,
       login,
+      establishSession,
       logout,
       refreshMe,
       updateUserContext,
@@ -115,6 +123,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       household,
       loading,
       login,
+      establishSession,
       logout,
       refreshMe,
       updateUserContext,

@@ -13,7 +13,7 @@ Documentación oficial de endpoints, contratos de entrada, autenticación y cód
   - `date`: `YYYY-MM-DD`
   - `date-time`: ISO-8601 con zona horaria (ej. `2026-12-09T20:00:00Z`)
 - **Monedas soportadas (`currencyCode`):** `UYU`, `USD`, `ARS`, `BRL`.
-- **Autenticación:** Header `Authorization: Bearer <accessToken>` obligatorio en todos los endpoints excepto `/health`, `/ready`, `POST /auth/login` y `POST /auth/refresh`.
+- **Autenticación:** Header `Authorization: Bearer <accessToken>` obligatorio en todos los endpoints excepto `/health`, `/ready`, `GET /auth/config`, `POST /auth/register`, `POST /auth/login`, `POST /auth/refresh`, `GET /invitations/:token` y `POST /invitations/:token/accept`.
 - **Aislamiento por hogar:** El hogar activo (`householdId`) y el usuario (`userId`) se resuelven siempre desde la sesión autenticada en servidor; nunca se aceptan por body o query en recursos de negocio.
 - **Formato estándar de errores:**
   ```json
@@ -38,6 +38,40 @@ Documentación oficial de endpoints, contratos de entrada, autenticación y cód
 
 - **Cookie de refresh:** `finanzas_refresh` (`HttpOnly`, `SameSite=Strict`, `Path=/auth`, `Secure` en producción).
 - **Rotación:** Cada `POST /auth/refresh` rota el refresh token. La reutilización de un token ya usado revoca la sesión (`REFRESH_TOKEN_REUSE_DETECTED`).
+
+### `GET /auth/config`
+- **Auth:** No.
+- **Respuesta `200`:**
+  ```json
+  {
+    "publicRegistrationEnabled": false
+  }
+  ```
+  Refleja la variable de entorno `ALLOW_PUBLIC_REGISTRATION` (default `false`). Cuando se abra el registro público en producción, configurar `ALLOW_PUBLIC_REGISTRATION=true`.
+
+### `POST /auth/register`
+- **Auth:** No.
+- **Rate limit:** 5 requests / 15 minutos.
+- **Guardia:** Si `ALLOW_PUBLIC_REGISTRATION !== 'true'`, devuelve `403 PUBLIC_REGISTRATION_DISABLED`.
+- **Body (`additionalProperties: false`):**
+  ```json
+  {
+    "displayName": "Nombre",
+    "email": "usuario@ejemplo.com",
+    "password": "********",
+    "householdName": "Mi Hogar",
+    "baseCurrencyCode": "UYU",
+    "timeZone": "America/Montevideo"
+  }
+  ```
+  - `displayName`: `1..120` caracteres.
+  - `email`: formato email, máx. `255` caracteres (único case-insensitive; `409 EMAIL_ALREADY_EXISTS` si ya existe).
+  - `password`: `8..128` caracteres (no solo espacios).
+  - `householdName`: `1..100` caracteres.
+  - `baseCurrencyCode`: `UYU` | `USD` | `ARS` | `BRL` (opcional, default `UYU`).
+  - `timeZone`: zona horaria IANA válida (opcional, default `America/Montevideo`).
+- **Comportamiento:** En una única transacción crea `users`, `households`, `household_members` (`owner`), siembra las 14 categorías base del hogar (`11` de gasto + `3` de ingreso), registra auditoría y crea sesión.
+- **Respuesta `201`:** Setea cookie `finanzas_refresh` y devuelve el mismo `AuthResponse` que `/auth/login`.
 
 ### `POST /auth/login`
 - **Rate limit:** 5 requests / 15 minutos.
@@ -147,6 +181,53 @@ Documentación oficial de endpoints, contratos de entrada, autenticación y cód
   - `whatsappAlertsEnabled` (`boolean`)
 - **Comportamiento:** Actualiza la configuración del hogar y registra auditoría (`entityName: "households"`).
 - **Respuesta `200`:** `{ "data": { ...mismo objeto completo del hogar con members... } }`.
+
+### `GET /household/invitations`
+- **Auth:** Bearer JWT (`owner` o `admin`; de lo contrario `403 HOUSEHOLD_ACCESS_DENIED`).
+- **Respuesta `200`:** `{ "data": HouseholdInvitation[] }` (últimas 50, con `status` calculado: `active` | `used` | `expired` | `revoked` y `createdByName`).
+
+### `POST /household/invitations`
+- **Auth:** Bearer JWT (`owner` o `admin`).
+- **Body (`additionalProperties: false`):**
+  ```json
+  {
+    "role": "member",
+    "invitedEmail": "persona@ejemplo.com",
+    "expiresInDays": 7,
+    "maxUses": 1
+  }
+  ```
+  - `role`: `admin` | `member` (opcional, default `member`).
+  - `invitedEmail`: `string | null` (opcional; si se envía vacío se trata como `null`).
+  - `expiresInDays`: entero `1..30` (opcional, default `7`).
+  - `maxUses`: entero `1..20` (opcional, default `1`).
+- **Seguridad:** Solo se persiste `token_hash` (SHA-256 hex). El `inviteToken` en texto plano se devuelve únicamente al crear la invitación.
+- **Respuesta `201`:** `{ "data": { "invitation": { ... }, "inviteToken": "...", "invitePath": "/unirse/<token>" } }`.
+
+### `DELETE /household/invitations/:invitationId`
+- **Auth:** Bearer JWT (`owner` o `admin`).
+- **Comportamiento:** Revoca la invitación (`revoked_at = NOW()`) si pertenece al hogar y no estaba revocada (`404 INVITATION_NOT_FOUND` en caso contrario). Registra auditoría (`action: "void"`).
+- **Respuesta `200`:** `{ "data": { ...invitation con status: "revoked"... } }`.
+
+---
+
+## 3.2 Invitaciones públicas (`/invitations`)
+
+> Estos endpoints funcionan incluso con `ALLOW_PUBLIC_REGISTRATION=false`.
+
+### `GET /invitations/:token`
+- **Auth:** No.
+- **Rate limit:** 30 requests / 15 minutos.
+- **Errores:** `404 INVITATION_NOT_FOUND`, `410 INVITATION_REVOKED`, `410 INVITATION_EXPIRED`, `410 INVITATION_ALREADY_USED`.
+- **Respuesta `200`:** `{ "data": { "householdName": "...", "role": "member", "invitedEmail": null, "expiresAt": "..." } }`.
+
+### `POST /invitations/:token/accept`
+- **Auth:** No.
+- **Rate limit:** 5 requests / 15 minutos.
+- **Body (`additionalProperties: false`):** `{ "displayName": "...", "email": "...", "password": "..." }`.
+- **Errores:** `404 INVITATION_NOT_FOUND`, `410 INVITATION_REVOKED` / `INVITATION_EXPIRED` / `INVITATION_ALREADY_USED`, `400 INVITATION_EMAIL_MISMATCH` (si `invitedEmail` está definido y no coincide), `409 EMAIL_ALREADY_EXISTS` (multi-hogar planificado en próxima versión), `400 INVALID_DISPLAY_NAME` / `INVALID_PASSWORD`.
+- **Comportamiento:** Bloquea la invitación (`FOR UPDATE`), valida vigencia y usos, crea usuario + membresía con el rol de la invitación, incrementa `uses_count`, audita y crea sesión.
+- **Respuesta `201`:** Setea cookie `finanzas_refresh` y devuelve `AuthResponse`.
 
 ---
 
@@ -511,7 +592,7 @@ Acepta dos variantes mutuamente excluyentes (`oneOf`):
 Fuente: `api/src/errors/error-codes.ts`.
 
 - **HTTP / Genéricos:** `VALIDATION_ERROR` (400), `REQUEST_ERROR` (4xx), `UNSUPPORTED_MEDIA_TYPE` (415), `RATE_LIMIT_EXCEEDED` (429), `INTERNAL_SERVER_ERROR` (500).
-- **Autenticación y hogar:** `INVALID_CREDENTIALS`, `INVALID_CURRENT_PASSWORD`, `PASSWORD_UNCHANGED`, `UNAUTHORIZED`, `INVALID_TOKEN`, `SESSION_EXPIRED`, `USER_INACTIVE`, `REFRESH_TOKEN_MISSING`, `INVALID_REFRESH_TOKEN`, `REFRESH_TOKEN_REUSE_DETECTED`, `HOUSEHOLD_ACCESS_DENIED`, `HOUSEHOLD_NOT_FOUND`, `NO_HOUSEHOLD_MEMBERSHIP`, `HOUSEHOLD_SELECTION_REQUIRED`, `INVALID_HOUSEHOLD_NAME`, `INVALID_HOUSEHOLD_TIME_ZONE`, `INVALID_HOUSEHOLD_CURRENCY`, `INVALID_HOUSEHOLD_ALERT_SETTINGS`.
+- **Autenticación y hogar:** `INVALID_CREDENTIALS`, `INVALID_CURRENT_PASSWORD`, `PASSWORD_UNCHANGED`, `PUBLIC_REGISTRATION_DISABLED`, `EMAIL_ALREADY_EXISTS`, `INVALID_DISPLAY_NAME`, `INVALID_PASSWORD`, `UNAUTHORIZED`, `INVALID_TOKEN`, `SESSION_EXPIRED`, `USER_INACTIVE`, `REFRESH_TOKEN_MISSING`, `INVALID_REFRESH_TOKEN`, `REFRESH_TOKEN_REUSE_DETECTED`, `HOUSEHOLD_ACCESS_DENIED`, `HOUSEHOLD_NOT_FOUND`, `NO_HOUSEHOLD_MEMBERSHIP`, `HOUSEHOLD_SELECTION_REQUIRED`, `INVALID_HOUSEHOLD_NAME`, `INVALID_HOUSEHOLD_TIME_ZONE`, `INVALID_HOUSEHOLD_CURRENCY`, `INVALID_HOUSEHOLD_ALERT_SETTINGS`, `INVITATION_NOT_FOUND`, `INVITATION_EXPIRED`, `INVITATION_REVOKED`, `INVITATION_ALREADY_USED`, `INVITATION_EMAIL_MISMATCH`, `INVALID_INVITATION_ROLE`, `INVALID_INVITATION_EXPIRY`, `INVITATION_ROLE_FORBIDDEN`.
 - **Cuentas:** `ACCOUNT_NOT_FOUND`, `ACCOUNT_INACTIVE`, `ACCOUNT_HOLDER_NOT_FOUND`, `INVALID_ACCOUNT_NAME`, `INVALID_ACCOUNT_CURRENCY`, `INVALID_ACCOUNT_CREDIT_CARD_CONFIGURATION`.
 - **Categorías:** `CATEGORY_NOT_FOUND`, `CATEGORY_TYPE_MISMATCH`, `CATEGORY_ALREADY_EXISTS`, `CATEGORY_PARENT_NOT_FOUND`, `CATEGORY_PARENT_INACTIVE`, `CATEGORY_PARENT_TYPE_MISMATCH`, `INVALID_CATEGORY_NAME`, `CATEGORY_SYSTEM_READ_ONLY`, `CATEGORY_PARENT_CYCLE`, `CATEGORY_HAS_ACTIVE_DESCENDANTS`.
 - **Etiquetas:** `TAG_NOT_FOUND`, `TAG_ALREADY_EXISTS`, `INVALID_TAG_NAME`, `INVALID_TAG_IDS`.

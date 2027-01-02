@@ -38,4 +38,5 @@ export const env = Object.freeze({
 
   accessTokenTtlSeconds: positiveIntegerEnv('ACCESS_TOKEN_TTL_SECONDS'),
   refreshTokenTtlSeconds: positiveIntegerEnv('REFRESH_TOKEN_TTL_SECONDS'),
+  allowPublicRegistration: process.env.ALLOW_PUBLIC_REGISTRATION === 'true',
 });

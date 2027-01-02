@@ -33,6 +33,7 @@ import { Card, CardHeader } from '../ui/Card';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { inputClass } from '../ui/FormFields';
 import { IconButton } from '../ui/IconButton';
+import { SwipeableRow } from '../ui/SwipeableRow';
 import { CategoryFormModal } from './CategoryFormModal';
 
 export interface CategoriesSectionProps {
@@ -57,6 +58,7 @@ export function CategoriesSection({
     null,
   );
   const [deletingCatId, setDeletingCatId] = useState<string | null>(null);
+  const [togglingCatId, setTogglingCatId] = useState<string | null>(null);
 
   const [newTagName, setNewTagName] = useState('');
   const [newTagColor, setNewTagColor] = useState<TagColor>('blue');
@@ -162,6 +164,23 @@ export function CategoriesSection({
     }
   };
 
+  const handleToggleCategoryActive = async (cat: Category) => {
+    setTogglingCatId(cat.id);
+    setError(null);
+    try {
+      await api.updateCategory(cat.id, { isActive: !cat.isActive });
+      onChanged();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo actualizar el estado de la categoría.',
+      );
+    } finally {
+      setTogglingCatId(null);
+    }
+  };
+
   const handleCreateTag = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const trimmed = newTagName.trim();
@@ -238,77 +257,149 @@ export function CategoriesSection({
           </div>
         ) : (
           <ul className="divide-y divide-gray-100 dark:divide-gray-700/70">
-            {items.map((cat) => (
-              <li
-                key={cat.id}
-                className={cn(
-                  'flex items-center justify-between gap-2 px-4 py-2.5',
-                  !cat.isActive && 'opacity-55',
-                )}
-              >
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5">
-                    <span className="truncate text-sm font-medium text-gray-900 dark:text-white">
-                      {cat.name}
-                    </span>
-                    {!cat.isActive && <Badge variant="neutral">Inactiva</Badge>}
-                  </div>
-                  {cat.parentName && (
-                    <div className="text-[11px] text-gray-500 dark:text-gray-400">
-                      {cat.parentName}
-                    </div>
-                  )}
-                </div>
-
-                {cat.isSystem ? (
-                  <span
-                    title="Categoría del sistema (solo lectura)"
-                    aria-label="Categoría del sistema"
-                    className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-400 dark:text-gray-500"
+            {items.map((cat) => {
+              const isConfirming = confirmDeleteCatId === cat.id;
+              const isInteractive = !cat.isSystem && !isConfirming;
+              return (
+                <li key={cat.id}>
+                  <SwipeableRow
+                    disabled={cat.isSystem || isConfirming}
+                    rightActions={
+                      cat.isSystem
+                        ? undefined
+                        : [
+                            {
+                              id: 'toggle',
+                              label: cat.isActive ? 'Desactivar' : 'Activar',
+                              icon: cat.isActive ? EyeOff : Eye,
+                              tone: cat.isActive ? 'warning' : 'success',
+                              disabled: togglingCatId === cat.id,
+                              onClick: () => {
+                                void handleToggleCategoryActive(cat);
+                              },
+                            },
+                            {
+                              id: 'delete',
+                              label: 'Eliminar',
+                              icon: Trash2,
+                              tone: 'danger',
+                              onClick: () => setConfirmDeleteCatId(cat.id),
+                            },
+                          ]
+                    }
+                    className={cn(
+                      !cat.isSystem && 'hover:bg-gray-50/80 dark:hover:bg-gray-700/40',
+                      !cat.isActive && 'opacity-55',
+                    )}
                   >
-                    <Lock className="h-3.5 w-3.5" />
-                  </span>
-                ) : confirmDeleteCatId === cat.id ? (
-                  <div className="flex shrink-0 items-center gap-1">
-                    <span className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
-                      ¿Borrar?
-                    </span>
-                    <IconButton
-                      label="Confirmar borrado"
-                      variant="danger"
-                      loading={deletingCatId === cat.id}
+                    <div
+                      role={isInteractive ? 'button' : undefined}
+                      tabIndex={isInteractive ? 0 : undefined}
                       onClick={() => {
-                        void handleDeleteCategory(cat.id);
+                        if (isInteractive) openEdit(cat);
                       }}
+                      onKeyDown={(e) => {
+                        if (!isInteractive) return;
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          openEdit(cat);
+                        }
+                      }}
+                      className={cn(
+                        'flex items-center justify-between gap-2 px-4 py-2.5 transition-colors',
+                        isInteractive &&
+                          'cursor-pointer focus:outline-none focus-visible:bg-blue-50/50 dark:focus-visible:bg-blue-900/20',
+                      )}
                     >
-                      <Check className="h-3.5 w-3.5" />
-                    </IconButton>
-                    <IconButton
-                      label="Cancelar"
-                      onClick={() => setConfirmDeleteCatId(null)}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </IconButton>
-                  </div>
-                ) : (
-                  <div className="flex shrink-0 items-center gap-0.5">
-                    <IconButton
-                      label="Editar categoría"
-                      onClick={() => openEdit(cat)}
-                    >
-                      <Pencil className="h-3.5 w-3.5" />
-                    </IconButton>
-                    <IconButton
-                      label="Eliminar categoría"
-                      variant="danger"
-                      onClick={() => setConfirmDeleteCatId(cat.id)}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </IconButton>
-                  </div>
-                )}
-              </li>
-            ))}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate text-sm font-medium text-gray-900 dark:text-white">
+                            {cat.name}
+                          </span>
+                          {!cat.isActive && <Badge variant="neutral">Inactiva</Badge>}
+                        </div>
+                        {cat.parentName && (
+                          <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                            {cat.parentName}
+                          </div>
+                        )}
+                      </div>
+
+                      {cat.isSystem ? (
+                        <span
+                          title="Categoría del sistema (solo lectura)"
+                          aria-label="Categoría del sistema"
+                          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-gray-400 dark:text-gray-500"
+                        >
+                          <Lock className="h-3.5 w-3.5" />
+                        </span>
+                      ) : isConfirming ? (
+                        <div
+                          className="flex shrink-0 items-center gap-1"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <span className="text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                            ¿Borrar?
+                          </span>
+                          <IconButton
+                            label="Confirmar borrado"
+                            variant="danger"
+                            loading={deletingCatId === cat.id}
+                            onClick={() => {
+                              void handleDeleteCategory(cat.id);
+                            }}
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                          </IconButton>
+                          <IconButton
+                            label="Cancelar"
+                            onClick={() => setConfirmDeleteCatId(null)}
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </IconButton>
+                        </div>
+                      ) : (
+                        <div className="hidden shrink-0 items-center gap-0.5 md:flex">
+                          <IconButton
+                            label="Editar categoría"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openEdit(cat);
+                            }}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </IconButton>
+                          <IconButton
+                            label={cat.isActive ? 'Desactivar categoría' : 'Activar categoría'}
+                            loading={togglingCatId === cat.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleToggleCategoryActive(cat);
+                            }}
+                          >
+                            {cat.isActive ? (
+                              <EyeOff className="h-3.5 w-3.5" />
+                            ) : (
+                              <Eye className="h-3.5 w-3.5" />
+                            )}
+                          </IconButton>
+                          <IconButton
+                            label="Eliminar categoría"
+                            variant="danger"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setConfirmDeleteCatId(cat.id);
+                            }}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </IconButton>
+                        </div>
+                      )}
+                    </div>
+                  </SwipeableRow>
+                </li>
+              );
+            })}
           </ul>
         )}
       </Card>

@@ -29,8 +29,10 @@ import {
 } from './lib/api';
 import { buildPath, parseRoute } from './lib/navigation';
 import DashboardPage from './pages/DashboardPage';
+import JoinHouseholdPage from './pages/JoinHouseholdPage';
 import LoginPage from './pages/LoginPage';
 import MorePage from './pages/MorePage';
+import OnboardingPage from './pages/OnboardingPage';
 
 const DEFAULT_FAB_ACTION: FabActionConfig = {
   contextKey: 'default',
@@ -257,8 +259,47 @@ function AuthenticatedApp() {
   );
 }
 
+function safeDecodeToken(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 function AppGate() {
   const { user, loading } = useAuth();
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [onboardingActive, setOnboardingActive] = useState(false);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setPathname(window.location.pathname);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  const navigatePublic = useCallback((path: string, replace = false) => {
+    if (path !== window.location.pathname) {
+      if (replace) {
+        window.history.replaceState(null, '', path);
+      } else {
+        window.history.pushState(null, '', path);
+      }
+    }
+    setPathname(path);
+  }, []);
+
+  const cleanPath = pathname.replace(/\/+$/, '') || '/';
+
+  // Lock onboardingActive to true once an unauthenticated user lands on /registro
+  // so Step 2 calling establishSession() does not unmount Steps 3 & 4.
+  useEffect(() => {
+    if (!loading && !user && cleanPath === '/registro') {
+      setOnboardingActive(true);
+    }
+  }, [loading, user, cleanPath]);
 
   if (loading) {
     return (
@@ -271,8 +312,43 @@ function AppGate() {
     );
   }
 
+  const joinMatch = /^\/unirse\/([^/]+)\/?$/.exec(pathname);
+  if (joinMatch) {
+    return (
+      <JoinHouseholdPage
+        token={safeDecodeToken(joinMatch[1])}
+        onJoined={() => navigatePublic('/', true)}
+        onGoToLogin={() => navigatePublic('/', true)}
+        onGoHome={() => navigatePublic('/', true)}
+      />
+    );
+  }
+
+  if (onboardingActive || (!user && cleanPath === '/registro')) {
+    return (
+      <OnboardingPage
+        onFinish={(targetPath) => {
+          window.history.replaceState(null, '', targetPath);
+          setPathname(targetPath);
+          setOnboardingActive(false);
+        }}
+        onBackToLogin={() => {
+          setOnboardingActive(false);
+          navigatePublic('/', true);
+        }}
+      />
+    );
+  }
+
   if (!user) {
-    return <LoginPage />;
+    return (
+      <LoginPage
+        onOpenRegister={() => {
+          setOnboardingActive(true);
+          navigatePublic('/registro');
+        }}
+      />
+    );
   }
 
   return <AuthenticatedApp />;

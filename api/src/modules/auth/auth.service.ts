@@ -4,6 +4,7 @@ import type { FastifyInstance } from 'fastify';
 
 import type { PoolClient } from 'pg';
 
+import { env } from '../../config/env.js';
 import { db } from '../../db/pool.js';
 import { withTransaction } from '../../db/transaction.js';
 import { AppError } from '../../errors/app-error.js';
@@ -11,16 +12,29 @@ import { ERROR_CODES } from '../../errors/error-codes.js';
 import { setAuditActor } from '../audit/audit-context.js';
 import { writeAuditLog } from '../audit/audit.db.js';
 import type { HouseholdScope } from '../authorization/authorization.types.js';
+import { seedDefaultHouseholdCategories } from '../categories/category.db.js';
+import {
+  isActiveCurrency,
+  isSupportedPgTimeZone,
+} from '../households/household.db.js';
+import {
+  normalizeAndValidateTimeZone,
+  normalizeHouseholdName,
+} from '../households/household.utils.js';
 import {
   consumeRefreshToken,
   createRefreshToken as insertRefreshToken,
   createSession as insertSession,
   findRefreshSessionForUpdate,
   findUserByEmail,
+  findUserByEmailWithClient,
   findUserPasswordById,
   findUserPasswordForUpdate,
   findUserProfileForUpdate,
+  insertHousehold,
+  insertHouseholdMember,
   insertReplacementRefreshToken,
+  insertUser,
   linkReplacementRefreshToken,
   listUserHouseholds,
   revokeOtherUserRefreshTokens,
@@ -34,7 +48,13 @@ import {
   updateUserDisplayName,
   updateUserPasswordHash,
 } from './auth.db.js';
-import { ARGON2_OPTIONS, REFRESH_TTL_MS } from './auth.constants.js';
+import {
+  ARGON2_OPTIONS,
+  AUTH_NEW_PASSWORD_MIN_LENGTH,
+  AUTH_PASSWORD_MAX_LENGTH,
+  AUTH_REGISTER_DISPLAY_NAME_MAX_LENGTH,
+  REFRESH_TTL_MS,
+} from './auth.constants.js';
 import {
   createAccessToken,
   createAuthResponse,
@@ -49,12 +69,13 @@ import type {
   AuthUser,
   ChangePasswordBody,
   HouseholdRow,
+  RegisterBody,
   SessionMetadata,
   SessionResult,
   UpdateProfileBody,
 } from './auth.types.js';
 
-async function createSession(
+export async function createSessionWithClient(
   client: PoolClient,
   app: FastifyInstance,
   user: AuthUser,
@@ -104,6 +125,167 @@ async function createSession(
       role: household.role,
     }),
   };
+}
+
+export async function registerUser(
+  app: FastifyInstance,
+  body: RegisterBody,
+  metadata: SessionMetadata,
+): Promise<SessionResult> {
+  if (!env.allowPublicRegistration) {
+    throw new AppError(
+      403,
+      ERROR_CODES.PUBLIC_REGISTRATION_DISABLED,
+      'El registro público está deshabilitado actualmente. Solicitá una invitación a un hogar.',
+    );
+  }
+
+  const displayName = body.displayName.trim();
+  if (
+    displayName.length === 0 ||
+    displayName.length > AUTH_REGISTER_DISPLAY_NAME_MAX_LENGTH
+  ) {
+    throw new AppError(
+      400,
+      ERROR_CODES.INVALID_DISPLAY_NAME,
+      'El nombre debe tener entre 1 y 120 caracteres',
+    );
+  }
+
+  if (
+    body.password.trim().length === 0 ||
+    body.password.length < AUTH_NEW_PASSWORD_MIN_LENGTH ||
+    body.password.length > AUTH_PASSWORD_MAX_LENGTH
+  ) {
+    throw new AppError(
+      400,
+      ERROR_CODES.INVALID_PASSWORD,
+      'La contraseña debe tener entre 8 y 128 caracteres',
+    );
+  }
+
+  const normalizedEmail = body.email.trim().toLowerCase();
+  const householdName = normalizeHouseholdName(body.householdName);
+  const baseCurrencyCode = body.baseCurrencyCode ?? 'UYU';
+  const timeZone = normalizeAndValidateTimeZone(
+    body.timeZone ?? 'America/Montevideo',
+  );
+
+  const passwordHash = await argon2.hash(body.password, ARGON2_OPTIONS);
+
+  try {
+    return await withTransaction(async (client) => {
+      const existingUser = await findUserByEmailWithClient(
+        client,
+        normalizedEmail,
+      );
+
+      if (existingUser) {
+        throw new AppError(
+          409,
+          ERROR_CODES.EMAIL_ALREADY_EXISTS,
+          'Ya existe una cuenta registrada con ese correo electrónico',
+        );
+      }
+
+      const currencyValid = await isActiveCurrency(client, baseCurrencyCode);
+      if (!currencyValid) {
+        throw new AppError(
+          400,
+          ERROR_CODES.INVALID_HOUSEHOLD_CURRENCY,
+          `La moneda "${baseCurrencyCode}" no está disponible`,
+        );
+      }
+
+      const tzSupported = await isSupportedPgTimeZone(client, timeZone);
+      if (!tzSupported) {
+        throw new AppError(
+          400,
+          ERROR_CODES.INVALID_HOUSEHOLD_TIME_ZONE,
+          `La zona horaria "${timeZone}" no es compatible con el servidor`,
+        );
+      }
+
+      const user = await insertUser(
+        client,
+        normalizedEmail,
+        displayName,
+        passwordHash,
+      );
+
+      if (!user) {
+        throw new Error('Could not create user');
+      }
+
+      const household = await insertHousehold(
+        client,
+        householdName,
+        baseCurrencyCode,
+        timeZone,
+      );
+
+      if (!household) {
+        throw new Error('Could not create household');
+      }
+
+      await insertHouseholdMember(
+        client,
+        household.household_id,
+        user.id,
+        'owner',
+      );
+
+      await seedDefaultHouseholdCategories(client, household.household_id);
+
+      await setAuditActor(client, user.id);
+      await writeAuditLog(
+        client,
+        {
+          householdId: household.household_id,
+          userId: user.id,
+        },
+        {
+          action: 'create',
+          entityName: 'households',
+          entityId: household.household_id,
+          newValues: {
+            name: household.household_name,
+            baseCurrencyCode: household.base_currency_code,
+            timeZone,
+            registeredVia: 'public_signup',
+          },
+        },
+      );
+
+      return createSessionWithClient(
+        client,
+        app,
+        {
+          id: user.id,
+          email: user.email,
+          displayName: user.display_name,
+        },
+        {
+          household_id: household.household_id,
+          household_name: household.household_name,
+          base_currency_code: household.base_currency_code,
+          role: 'owner',
+        },
+        metadata,
+      );
+    });
+  } catch (error) {
+    const pgError = error as { code?: string; constraint?: string };
+    if (pgError?.code === '23505' && pgError?.constraint === 'users_email_unique') {
+      throw new AppError(
+        409,
+        ERROR_CODES.EMAIL_ALREADY_EXISTS,
+        'Ya existe una cuenta registrada con ese correo electrónico',
+      );
+    }
+
+    throw error;
+  }
 }
 
 export async function loginUser(
@@ -174,7 +356,7 @@ export async function loginUser(
     await client.query('BEGIN');
     transactionOpen = true;
 
-    const result = await createSession(
+    const result = await createSessionWithClient(
       client,
       app,
       {

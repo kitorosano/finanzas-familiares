@@ -5,6 +5,7 @@ import {
   ChevronRight,
   Eye,
   EyeOff,
+  Pencil,
   Target,
 } from 'lucide-react';
 import { api } from '../../lib/api';
@@ -22,6 +23,7 @@ import { Card } from '../ui/Card';
 import { EmptyState } from '../ui/EmptyState';
 import { ErrorAlert } from '../ui/ErrorAlert';
 import { IconButton } from '../ui/IconButton';
+import { SwipeableRow } from '../ui/SwipeableRow';
 import { BudgetFormModal } from './BudgetFormModal';
 
 export interface BudgetsSectionProps {
@@ -52,6 +54,7 @@ export function BudgetsSection({
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<Budget | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const lastTriggerRef = useRef(createTrigger ?? 0);
 
   useEffect(() => {
@@ -102,6 +105,24 @@ export function BudgetsSection({
       const d = new Date(prev.year, prev.month + delta, 1);
       return { year: d.getFullYear(), month: d.getMonth() };
     });
+  };
+
+  const handleToggleActive = async (budget: Budget) => {
+    setTogglingId(budget.id);
+    setError(null);
+    try {
+      await api.updateBudget(budget.id, { isActive: !budget.isActive });
+      void loadBudgets();
+      onChanged();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : 'No se pudo actualizar el estado del presupuesto.',
+      );
+    } finally {
+      setTogglingId(null);
+    }
   };
 
   return (
@@ -188,69 +209,121 @@ export function BudgetsSection({
                     : 'bg-emerald-500';
 
               return (
-                <li
-                  key={b.id}
-                  className={cn(!b.isActive && 'opacity-60')}
-                >
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.currentTarget.blur();
-                      setEditing(b);
-                      setModalOpen(true);
-                    }}
-                    className="block w-full p-4 text-left transition-colors hover:bg-gray-50/80 focus:outline-none focus-visible:bg-blue-50/50 dark:hover:bg-gray-700/40"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="truncate text-sm font-semibold text-gray-900 dark:text-white">
-                          {b.name || b.categoryName}
-                        </span>
-                        {b.name && <Badge variant="neutral">{b.categoryName}</Badge>}
-                        {!b.isActive && <Badge variant="neutral">Inactivo</Badge>}
-                      </div>
-                      <div className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
-                        {formatDate(b.periodStart)} — {formatDate(b.periodEnd)}
-                      </div>
-                    </div>
-
-                    {b.conversionStatus === 'missing_rate' ? (
-                      <div className="mt-2 inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
-                        <AlertTriangle className="h-3 w-3" />
-                        <span>Falta cotización para {b.currencyCode}</span>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
-                          <div
-                            className={cn(
-                              'h-full rounded-full transition-all',
-                              barColor,
-                            )}
-                            style={{
-                              width: `${hasPct ? Math.min(Math.max(pct, 0), 100) : 0}%`,
-                            }}
-                          />
-                        </div>
-                        <div className="mt-1.5 flex items-center justify-between text-xs tabular-nums">
-                          <span className="text-gray-600 dark:text-gray-300">
-                            {formatMoney(b.spentAmountBase, baseCurrencyCode)} /{' '}
-                            {formatMoney(b.amountBase ?? b.amount, b.amountBase ? baseCurrencyCode : b.currencyCode)}
-                          </span>
-                          <span className="font-semibold text-gray-900 dark:text-white">
-                            {hasPct ? formatPercent(pct, 0) : '—'}
-                          </span>
-                        </div>
-                        {b.remainingAmountBase !== null && (
-                          <div className="mt-0.5 text-[11px] text-gray-500 tabular-nums dark:text-gray-400">
-                            {Number(b.remainingAmountBase) >= 0
-                              ? `Disponible: ${formatMoney(b.remainingAmountBase, baseCurrencyCode)}`
-                              : `Excedido por: ${formatMoney(Math.abs(Number(b.remainingAmountBase)), baseCurrencyCode)}`}
-                          </div>
-                        )}
-                      </>
+                <li key={b.id}>
+                  <SwipeableRow
+                    rightActions={[
+                      {
+                        id: 'toggle',
+                        label: b.isActive ? 'Desactivar' : 'Activar',
+                        icon: b.isActive ? EyeOff : Eye,
+                        tone: b.isActive ? 'warning' : 'success',
+                        disabled: togglingId === b.id,
+                        onClick: () => {
+                          void handleToggleActive(b);
+                        },
+                      },
+                    ]}
+                    className={cn(
+                      'hover:bg-gray-50/80 dark:hover:bg-gray-700/40',
+                      !b.isActive && 'opacity-60',
                     )}
-                  </button>
+                  >
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => {
+                        setEditing(b);
+                        setModalOpen(true);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          setEditing(b);
+                          setModalOpen(true);
+                        }
+                      }}
+                      className="block w-full cursor-pointer p-4 text-left transition-colors focus:outline-none focus-visible:bg-blue-50/50 dark:focus-visible:bg-blue-900/20"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="truncate text-sm font-semibold text-gray-900 dark:text-white">
+                              {b.name || b.categoryName}
+                            </span>
+                            {b.name && <Badge variant="neutral">{b.categoryName}</Badge>}
+                            {!b.isActive && <Badge variant="neutral">Inactivo</Badge>}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">
+                            {formatDate(b.periodStart)} — {formatDate(b.periodEnd)}
+                          </div>
+                        </div>
+
+                        <div className="hidden shrink-0 items-center gap-0.5 md:flex">
+                          <IconButton
+                            label="Editar presupuesto"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setEditing(b);
+                              setModalOpen(true);
+                            }}
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </IconButton>
+                          <IconButton
+                            label={b.isActive ? 'Desactivar presupuesto' : 'Activar presupuesto'}
+                            loading={togglingId === b.id}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              void handleToggleActive(b);
+                            }}
+                          >
+                            {b.isActive ? (
+                              <EyeOff className="h-3.5 w-3.5" />
+                            ) : (
+                              <Eye className="h-3.5 w-3.5" />
+                            )}
+                          </IconButton>
+                        </div>
+                      </div>
+
+                      {b.conversionStatus === 'missing_rate' ? (
+                        <div className="mt-2 inline-flex items-center gap-1 rounded-lg bg-amber-50 px-2 py-1 text-[11px] text-amber-700 dark:bg-amber-900/30 dark:text-amber-300">
+                          <AlertTriangle className="h-3 w-3" />
+                          <span>Falta cotización para {b.currencyCode}</span>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-gray-100 dark:bg-gray-700">
+                            <div
+                              className={cn(
+                                'h-full rounded-full transition-all',
+                                barColor,
+                              )}
+                              style={{
+                                width: `${hasPct ? Math.min(Math.max(pct, 0), 100) : 0}%`,
+                              }}
+                            />
+                          </div>
+                          <div className="mt-1.5 flex items-center justify-between text-xs tabular-nums">
+                            <span className="text-gray-600 dark:text-gray-300">
+                              {formatMoney(b.spentAmountBase, baseCurrencyCode)} /{' '}
+                              {formatMoney(b.amountBase ?? b.amount, b.amountBase ? baseCurrencyCode : b.currencyCode)}
+                            </span>
+                            <span className="font-semibold text-gray-900 dark:text-white">
+                              {hasPct ? formatPercent(pct, 0) : '—'}
+                            </span>
+                          </div>
+                          {b.remainingAmountBase !== null && (
+                            <div className="mt-0.5 text-[11px] text-gray-500 tabular-nums dark:text-gray-400">
+                              {Number(b.remainingAmountBase) >= 0
+                                ? `Disponible: ${formatMoney(b.remainingAmountBase, baseCurrencyCode)}`
+                                : `Excedido por: ${formatMoney(Math.abs(Number(b.remainingAmountBase)), baseCurrencyCode)}`}
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
+                  </SwipeableRow>
                 </li>
               );
             })}

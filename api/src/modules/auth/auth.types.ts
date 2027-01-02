@@ -32,6 +32,19 @@ export interface LoginBody {
   householdId?: string;
 }
 
+export interface RegisterBody {
+  displayName: string;
+  email: string;
+  password: string;
+  householdName: string;
+  baseCurrencyCode?: CurrencyCode;
+  timeZone?: string;
+}
+
+export interface AuthConfigResponse {
+  publicRegistrationEnabled: boolean;
+}
+
 export interface ChangePasswordBody {
   currentPassword: string;
   newPassword: string;

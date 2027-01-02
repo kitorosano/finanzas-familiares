@@ -10,7 +10,7 @@ El backend ya cuenta con los módulos principales para gestionar las finanzas de
 
 - [x] Revisión integral de seguridad, autenticación, autorización y aislamiento por hogar.
 - [x] Revisión de consistencia financiera y concurrencia.
-- [x] Revisión de migraciones y procedimiento de despliegue (`scripts/apply-migrations.sh`, 25/25 aplicadas).
+- [x] Revisión de migraciones y procedimiento de despliegue (`scripts/apply-migrations.sh`, 27/27 aplicadas).
 - [x] Verificación final de `npm run typecheck` y `npm run build`.
 - [x] Documentación de endpoints, payloads y errores ([docs/api-v1.md](./docs/api-v1.md) y [docs/backend-v1-scope.md](./docs/backend-v1-scope.md)).
 - [x] Preparación de versión v1 y despliegue estable (`v1.0.0`).
@@ -203,6 +203,7 @@ Las importaciones bancarias, reportes avanzados y automatizaciones adicionales p
 
 Funcionalidades planificadas para futuras iteraciones:
 
-- [ ] **Acciones por gesto swipe en listados:** incorporar acciones al deslizar (izquierda/derecha) en casi todos los listados de registros (editar, borrar, aportar, ver ejecuciones o historial, etc.), manteniendo siempre la regla de UX *"presionar para editar, arrastrar para otras acciones"*.
-- [ ] **Onboarding de usuario y hogar:** flujo completo de enrolamiento inicial guiado para dar de alta un nuevo usuario y configurar su hogar (moneda base, zona horaria, cuentas iniciales y preferencias).
-- [ ] **Invitaciones al hogar:** permitir invitar a un usuario a un hogar desde la pantalla `Hogar` (vía enlace compartible o código QR).
+- [x] **Acciones por gesto swipe en listados:** acciones al deslizar (izquierda/derecha) en mobile en los 7 listados principales (movimientos, presupuestos, objetivos, recurrentes, categorías, cotizaciones y tarjetas), manteniendo *tap para editar* y botones inline en desktop.
+- [x] **Onboarding de usuario y hogar:** flujo guiado de 4 pasos (`/registro`) con seed automático de 14 categorías base, cuentas iniciales y preferencias. Controlado por `ALLOW_PUBLIC_REGISTRATION` (default `false`; cambiar a `ALLOW_PUBLIC_REGISTRATION=true` al abrir al público).
+- [x] **Invitaciones al hogar:** generación, listado, revocación y aceptación de invitaciones por enlace compartible o código QR desde `Hogar` (`/unirse/:token`), con almacenamiento exclusivo del hash SHA-256.
+- [ ] **Soporte multi-hogar por usuario:** permitir que una misma cuenta pertenezca a más de un hogar y aceptar invitaciones sin crear un usuario nuevo.

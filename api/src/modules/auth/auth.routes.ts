@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify';
 
+import { env } from '../../config/env.js';
 import { AppError } from '../../errors/app-error.js';
 import { ERROR_CODES } from '../../errors/error-codes.js';
 
@@ -14,12 +15,14 @@ import {
 import {
   AUTH_CHANGE_PASSWORD_SCHEMA,
   AUTH_LOGIN_SCHEMA,
+  AUTH_REGISTER_SCHEMA,
   AUTH_UPDATE_PROFILE_SCHEMA,
 } from './auth.schema.js';
 import {
   changeUserPassword,
   loginUser,
   refreshSession,
+  registerUser,
   revokeSession,
   updateUserProfile,
 } from './auth.service.js';
@@ -28,10 +31,41 @@ import { clearRefreshCookie } from './auth.utils.js';
 import type {
   ChangePasswordBody,
   LoginBody,
+  RegisterBody,
   UpdateProfileBody,
 } from './auth.types.js';
 
 export const authRoutes: FastifyPluginAsync = async (app) => {
+  app.get('/config', async () => ({
+    publicRegistrationEnabled: env.allowPublicRegistration,
+  }));
+
+  app.post<{ Body: RegisterBody }>(
+    '/register',
+    {
+      config: {
+        rateLimit: {
+          max: 5,
+          timeWindow: 15 * 60 * 1000,
+        },
+      },
+      schema: AUTH_REGISTER_SCHEMA,
+    },
+    async (request, reply) => {
+      const result = await registerUser(app, request.body, {
+        ipAddress: request.ip || null,
+        userAgent: request.headers['user-agent']?.slice(0, 512) ?? null,
+      });
+
+      reply.setCookie(
+        REFRESH_COOKIE_NAME,
+        result.refreshToken,
+        REFRESH_COOKIE_OPTIONS,
+      );
+
+      return reply.code(201).send(result.authResponse);
+    },
+  );
   app.post<{ Body: LoginBody }>(
     '/login',
     {

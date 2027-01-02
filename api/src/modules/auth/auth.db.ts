@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 
 import { db } from '../../db/pool.js';
+import type { CurrencyCode } from '../../types/money.js';
 
 import type {
   CreatedIdRow,
@@ -41,6 +42,41 @@ const AUTH_QUERIES = {
     FROM users
     WHERE lower(btrim(email)) = $1
     LIMIT 1
+  `,
+  insertUser: `
+    INSERT INTO users (
+      email,
+      display_name,
+      password_hash,
+      is_active
+    )
+    VALUES ($1, $2, $3, TRUE)
+    RETURNING
+      id::text AS id,
+      email,
+      display_name,
+      is_active
+  `,
+  insertHousehold: `
+    INSERT INTO households (
+      name,
+      base_currency_code,
+      time_zone
+    )
+    VALUES ($1, $2, $3)
+    RETURNING
+      id::text AS household_id,
+      name AS household_name,
+      base_currency_code
+  `,
+  insertHouseholdMember: `
+    INSERT INTO household_members (
+      household_id,
+      user_id,
+      role
+    )
+    VALUES ($1, $2, $3)
+    RETURNING id::text AS id
   `,
   listUserHouseholds: `
     SELECT
@@ -256,6 +292,64 @@ export async function findUserByEmail(
   email: string,
 ): Promise<UserRow | undefined> {
   const result = await db.query<UserRow>(AUTH_QUERIES.findUserByEmail, [email]);
+  return result.rows[0];
+}
+
+export async function findUserByEmailWithClient(
+  client: PoolClient,
+  email: string,
+): Promise<UserRow | undefined> {
+  const result = await client.query<UserRow>(AUTH_QUERIES.findUserByEmail, [
+    email,
+  ]);
+  return result.rows[0];
+}
+
+export async function insertUser(
+  client: PoolClient,
+  email: string,
+  displayName: string,
+  passwordHash: string,
+): Promise<UserProfileRow | undefined> {
+  const result = await client.query<UserProfileRow>(AUTH_QUERIES.insertUser, [
+    email,
+    displayName,
+    passwordHash,
+  ]);
+  return result.rows[0];
+}
+
+export async function insertHousehold(
+  client: PoolClient,
+  name: string,
+  baseCurrencyCode: CurrencyCode,
+  timeZone: string,
+): Promise<
+  | {
+      household_id: string;
+      household_name: string;
+      base_currency_code: CurrencyCode;
+    }
+  | undefined
+> {
+  const result = await client.query<{
+    household_id: string;
+    household_name: string;
+    base_currency_code: CurrencyCode;
+  }>(AUTH_QUERIES.insertHousehold, [name, baseCurrencyCode, timeZone]);
+  return result.rows[0];
+}
+
+export async function insertHouseholdMember(
+  client: PoolClient,
+  householdId: string,
+  userId: string,
+  role: 'owner' | 'admin' | 'member',
+): Promise<CreatedIdRow | undefined> {
+  const result = await client.query<CreatedIdRow>(
+    AUTH_QUERIES.insertHouseholdMember,
+    [householdId, userId, role],
+  );
   return result.rows[0];
 }
 

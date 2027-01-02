@@ -3,6 +3,27 @@
 Todos los cambios relevantes de **Finanzas Familiares** se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y el proyecto adhiere a [Semantic Versioning](https://semver.org/lang/es/).
 
+## [2.2.0] - 2027-01-02
+
+Versión menor que completa la **Etapa 9** del roadmap: gestos *swipe* en mobile, invitaciones al hogar con enlace y código QR, y wizard de onboarding de usuario y hogar (migración `027`).
+
+### Agregado
+
+- **Panel Web / PWA (9A — Gestos *swipe*):**
+  - Componente nativo reutilizable `SwipeableRow` (sin librerías externas) con lock de eje horizontal vs scroll vertical, cierre automático de filas hermanas y al hacer scroll, deshabilitado en desktop (`md:`).
+  - Integrado en los **7 listados** (**Movimientos**, **Presupuestos**, **Objetivos**, **Recurrentes**, **Categorías**, **Cotizaciones**, **Tarjetas**): en mobile **tap** edita y **swipe** abre acciones secundarias; en desktop (`md:`) se mantienen los botones inline visibles.
+- **Invitaciones al hogar (9B — Migración `027` + API + Web):**
+  - Tabla `household_invitations` (`migrations/027_household_invitations.sql`) que almacena únicamente `token_hash` (SHA-256), con control de rol (`admin`/`member`), correo opcional, usos máximos, expiración y revocación.
+  - Endpoints autenticados `GET /household/invitations`, `POST /household/invitations` y `DELETE /household/invitations/:invitationId` (`owner`/`admin`).
+  - Endpoints públicos con rate-limit `GET /invitations/:token` y `POST /invitations/:token/accept` (habilitados incluso con `ALLOW_PUBLIC_REGISTRATION=false`).
+  - Sección **Invitaciones al hogar** en **Más → Hogar** con modal para generar enlace compartible + **código QR SVG** (renderizado seguro vía `data:image/svg+xml`), copiar/compartir y revocar con confirmación inline.
+  - Pantalla pública `/unirse/:token` (`JoinHouseholdPage`) para aceptar invitaciones y crear la cuenta.
+- **Onboarding de usuario y hogar (9C — API + Web):**
+  - Endpoints públicos `GET /auth/config` y `POST /auth/register` controlados por `ALLOW_PUBLIC_REGISTRATION` (default `false`; pasar a `true` al abrir registro público).
+  - Registro atómico en una transacción SQL: crea usuario (Argon2id), hogar, membresía `owner` y siembra las **14 categorías iniciales** del hogar (`seedDefaultHouseholdCategories`).
+  - Wizard guiado `/registro` (`OnboardingPage`) de 4 pasos (cuenta → hogar → cuentas iniciales saltable → preferencias saltable) que mantiene el flujo activo tras autenticar en el paso 2; enlace visible en `LoginPage` solo cuando `publicRegistrationEnabled` es `true`.
+- **Documentación:** actualizados `docs/api-v1.md`, `README.md` y `ROADMAP.md` (Etapa 9 completada, `27/27` migraciones, nota de `ALLOW_PUBLIC_REGISTRATION=true` para lanzamiento público y soporte multi-hogar movido al backlog).
+
 ## [2.1.0] - 2027-01-02
 
 Versión menor enfocada en corrección de movimientos (incluyendo compras con tarjeta), protección de aportes a objetivos y mejoras de UX en Web y WhatsApp/n8n.

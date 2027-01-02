@@ -162,7 +162,10 @@ export async function request<T>(
     !skipRefreshRetry &&
     !path.startsWith('/auth/login') &&
     !path.startsWith('/auth/refresh') &&
-    !path.startsWith('/auth/logout')
+    !path.startsWith('/auth/logout') &&
+    !path.startsWith('/auth/config') &&
+    !path.startsWith('/auth/register') &&
+    !path.startsWith('/invitations/')
   ) {
     const refreshed = await runRefresh();
     if (refreshed) {

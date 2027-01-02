@@ -21,6 +21,8 @@ El proyecto busca centralizar la información financiera del hogar en una única
 ### Autenticación y acceso
 
 - Login y gestión de sesiones.
+- Configuración pública (`GET /auth/config`) y registro guiado de usuario + hogar (`POST /auth/register`, con seed automático de las 14 categorías base). Deshabilitado por defecto mediante `ALLOW_PUBLIC_REGISTRATION=false`; cambiar a `ALLOW_PUBLIC_REGISTRATION=true` al abrir el registro público.
+- Invitaciones al hogar por enlace compartible y código QR (`GET/POST/DELETE /household/invitations` y rutas públicas `GET /invitations/:token`, `POST /invitations/:token/accept`, activas incluso con registro público cerrado).
 - Refresh, cierre de sesión y edición de nombre a mostrar (`PATCH /auth/me`).
 - Cambio de contraseña (`POST /auth/change-password`) con revocación de otras sesiones activas.
 - Endpoint de usuario autenticado.
@@ -121,7 +123,7 @@ El proyecto busca centralizar la información financiera del hogar en una única
 
 ### Infraestructura y calidad
 
-- Migraciones SQL versionadas (`scripts/apply-migrations.sh`, 26/26 aplicadas).
+- Migraciones SQL versionadas (`scripts/apply-migrations.sh`, 27/27 aplicadas).
 - Scripts operativos de backup/restauración (`scripts/backup-db.sh`, `scripts/restore-db.sh`) y limpieza transaccional de movimientos de prueba con backup previo (`scripts/reset-transactions.sh`).
 - Health check y readiness check.
 - Validación de schemas en rutas.
@@ -133,7 +135,8 @@ El proyecto busca centralizar la información financiera del hogar en una única
 
 PWA mobile-first en `web/` (React 19, Vite, TypeScript, Tailwind CSS, Flowbite, `lucide-react`), servida con Nginx y Traefik en `https://finanzas.kebu.dev`:
 
-- Inicio de sesión con renovación automática de sesión por cookie `HttpOnly` (`SameSite=Strict`, `Secure`, `Path=/`).
+- Inicio de sesión con renovación automática de sesión por cookie `HttpOnly` (`SameSite=Strict`, `Secure`, `Path=/`), **onboarding guiado de 4 pasos** (`/registro`, visible cuando `ALLOW_PUBLIC_REGISTRATION=true`) e ingreso mediante **invitaciones por enlace o QR** (`/unirse/:token`).
+- Acciones por **gesto swipe** en mobile en los 7 listados principales (movimientos, presupuestos, objetivos, recurrentes, categorías, cotizaciones y tarjetas), manteniendo *tap para editar* y botones inline en desktop.
 - Navegación sincronizada con la URL (`/`, `/historicos`, `/movimientos`, `/cuentas`, `/liquidez`, `/mas/*`) que conserva la pantalla al recargar, **barra inferior personalizable de 2 a 5 accesos** (`Inicio` y `Más` fijos + hasta 3 espacios configurables con opción `Vacío` e intercambio automático), **FAB contextual animado** (abre el alta de la sección activa en Cuentas, Presupuestos, Objetivos, Recurrentes, Categorías y Cotizaciones) y pull-to-refresh nativo en Android/iOS Safari + gesto propio en iOS PWA instalada (`standalone`).
 - Dashboard mensual en **Inicio** con banner de alertas, patrimonio neto, flujo de caja, ejecución de presupuestos, próximos vencimientos de tarjetas, **gráfica donut de gastos por categoría**, **comparativa ingresos vs gastos y composición de patrimonio**, y vista previa de objetivos activos.
 - Pantalla dedicada **Históricos** (`/historicos`) con evolución histórica (`6 meses` / `1 año`): ingresos/gastos/ahorro, patrimonio neto y comparativa de gastos por categoría mes actual vs anterior.

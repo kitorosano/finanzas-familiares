@@ -74,6 +74,62 @@ export interface AuthMeResponse {
   sessionId: string;
 }
 
+export interface AuthConfig {
+  publicRegistrationEnabled: boolean;
+}
+
+export interface RegisterInput {
+  displayName: string;
+  email: string;
+  password: string;
+  householdName: string;
+  baseCurrencyCode: CurrencyCode;
+  timeZone?: string;
+}
+
+export type InvitationRole = 'admin' | 'member';
+
+export type InvitationStatus = 'active' | 'expired' | 'revoked' | 'used';
+
+export interface HouseholdInvitation {
+  id: string;
+  role: InvitationRole;
+  invitedEmail: string | null;
+  maxUses: number;
+  usesCount: number;
+  expiresAt: string;
+  revokedAt: string | null;
+  createdByName: string | null;
+  createdAt: string;
+  status: InvitationStatus;
+}
+
+export interface CreateInvitationInput {
+  role?: InvitationRole;
+  invitedEmail?: string | null;
+  expiresInDays?: number;
+  maxUses?: number;
+}
+
+export interface CreateInvitationResult {
+  invitation: HouseholdInvitation;
+  inviteToken: string;
+  invitePath: string;
+}
+
+export interface PublicInvitationInfo {
+  householdName: string;
+  role: InvitationRole;
+  invitedEmail: string | null;
+  expiresAt: string;
+}
+
+export interface AcceptInvitationInput {
+  displayName: string;
+  email: string;
+  password: string;
+}
+
 export interface Account {
   id: string;
   name: string;

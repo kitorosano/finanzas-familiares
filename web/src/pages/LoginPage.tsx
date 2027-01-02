@@ -1,15 +1,36 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { AlertCircle, Eye, EyeOff, Loader2, Lock, LogIn, Mail } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { ApiError } from '../lib/api';
+import { ApiError, api } from '../lib/api';
 
-export default function LoginPage() {
+export interface LoginPageProps {
+  onOpenRegister?: () => void;
+}
+
+export default function LoginPage({ onOpenRegister }: LoginPageProps) {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [publicRegistrationEnabled, setPublicRegistrationEnabled] =
+    useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .authConfig()
+      .catch(() => ({ publicRegistrationEnabled: false }))
+      .then((cfg) => {
+        if (!cancelled) {
+          setPublicRegistrationEnabled(Boolean(cfg.publicRegistrationEnabled));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -144,6 +165,18 @@ export default function LoginPage() {
             <span>{submitting ? 'Ingresando...' : 'Ingresar'}</span>
           </button>
         </form>
+
+        {publicRegistrationEnabled && onOpenRegister && (
+          <div className="mt-4 text-center">
+            <button
+              type="button"
+              onClick={onOpenRegister}
+              className="text-sm font-medium text-blue-600 hover:underline dark:text-blue-400"
+            >
+              ¿Sos nuevo? Crear cuenta y hogar
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

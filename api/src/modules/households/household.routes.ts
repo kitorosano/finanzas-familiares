@@ -10,6 +10,16 @@ import {
   updateHouseholdSettings,
 } from './household.service.js';
 import type { UpdateHouseholdBody } from './household.types.js';
+import {
+  CREATE_INVITATION_SCHEMA,
+  INVITATION_ID_PARAMS_SCHEMA,
+} from './invitation.schema.js';
+import {
+  createInvitation,
+  listInvitations,
+  revokeInvitation,
+} from './invitation.service.js';
+import type { CreateInvitationBody } from './invitation.types.js';
 
 export const householdRoutes: FastifyPluginAsync = async (app) => {
   app.get(
@@ -41,6 +51,61 @@ export const householdRoutes: FastifyPluginAsync = async (app) => {
           scope,
           auth.household.role,
           request.body,
+        ),
+      };
+    },
+  );
+
+  app.get(
+    '/invitations',
+    {
+      preHandler: [app.authenticate],
+    },
+    async (request) => {
+      const auth = requireAuthContext(request);
+      const scope = getHouseholdScope(request);
+
+      return {
+        data: await listInvitations(scope, auth.household.role),
+      };
+    },
+  );
+
+  app.post<{ Body: CreateInvitationBody }>(
+    '/invitations',
+    {
+      preHandler: [app.authenticate],
+      schema: CREATE_INVITATION_SCHEMA,
+    },
+    async (request, reply) => {
+      const auth = requireAuthContext(request);
+      const scope = getHouseholdScope(request);
+
+      const data = await createInvitation(
+        scope,
+        auth.household.role,
+        request.body,
+      );
+
+      return reply.code(201).send({ data });
+    },
+  );
+
+  app.delete<{ Params: { invitationId: string } }>(
+    '/invitations/:invitationId',
+    {
+      preHandler: [app.authenticate],
+      schema: INVITATION_ID_PARAMS_SCHEMA,
+    },
+    async (request) => {
+      const auth = requireAuthContext(request);
+      const scope = getHouseholdScope(request);
+
+      return {
+        data: await revokeInvitation(
+          scope,
+          auth.household.role,
+          request.params.invitationId,
         ),
       };
     },

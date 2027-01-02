@@ -1,7 +1,9 @@
 import type {
+  AcceptInvitationInput,
   Account,
   AccountType,
   AuditLogResponse,
+  AuthConfig,
   AuthMeResponse,
   AuthResponse,
   AuthUser,
@@ -15,6 +17,8 @@ import type {
   CreateBudgetInput,
   CreateCategoryInput,
   CreateExchangeRateInput,
+  CreateInvitationInput,
+  CreateInvitationResult,
   CreateRecurringTransactionInput,
   CreateSavingsGoalContributionInput,
   CreateSavingsGoalContributionResult,
@@ -33,6 +37,7 @@ import type {
   DashboardTrendsWindow,
   ExchangeRate,
   HouseholdDetail,
+  HouseholdInvitation,
   InstallmentsProjection,
   ListAuditParams,
   ListBudgetsParams,
@@ -45,9 +50,11 @@ import type {
   ListTransactionsParams,
   PaginatedResponse,
   PayCreditCardInput,
+  PublicInvitationInfo,
   RecurringTransaction,
   RecurringTransactionExecutionHistory,
   RecurringTransactionExecutionResult,
+  RegisterInput,
   SavingsGoal,
   SavingsGoalContribution,
   Tag,
@@ -90,6 +97,32 @@ import {
 } from './payloads';
 
 export const api = {
+  async authConfig(): Promise<AuthConfig> {
+    return request<AuthConfig>('/auth/config', {
+      skipAuth: true,
+      skipRefreshRetry: true,
+    });
+  },
+
+  async register(input: RegisterInput): Promise<AuthResponse> {
+    const payload = cleanObject({
+      displayName: input.displayName.trim(),
+      email: input.email.trim(),
+      password: input.password,
+      householdName: input.householdName.trim(),
+      baseCurrencyCode: input.baseCurrencyCode,
+      timeZone: input.timeZone,
+    });
+    const data = await request<AuthResponse>('/auth/register', {
+      method: 'POST',
+      body: payload,
+      skipAuth: true,
+      skipRefreshRetry: true,
+    });
+    setAccessToken(data.accessToken);
+    return data;
+  },
+
   async login(
     email: string,
     password: string,
@@ -157,6 +190,79 @@ export const api = {
       body: cleanHouseholdUpdatePayload(input),
     });
     return res.data;
+  },
+
+  async listInvitations(): Promise<HouseholdInvitation[]> {
+    const res = await request<{ data: HouseholdInvitation[] }>(
+      '/household/invitations',
+    );
+    return res.data;
+  },
+
+  async createInvitation(
+    input: CreateInvitationInput,
+  ): Promise<CreateInvitationResult> {
+    const payload: Record<string, unknown> = {};
+    if (input.role !== undefined) payload.role = input.role;
+    if (input.invitedEmail !== undefined) {
+      const trimmed = input.invitedEmail?.trim();
+      payload.invitedEmail = trimmed ? trimmed : null;
+    }
+    if (input.expiresInDays !== undefined) {
+      payload.expiresInDays = input.expiresInDays;
+    }
+    if (input.maxUses !== undefined) payload.maxUses = input.maxUses;
+
+    const res = await request<{ data: CreateInvitationResult }>(
+      '/household/invitations',
+      {
+        method: 'POST',
+        body: payload,
+      },
+    );
+    return res.data;
+  },
+
+  async revokeInvitation(invitationId: string): Promise<HouseholdInvitation> {
+    const res = await request<{ data: HouseholdInvitation }>(
+      `/household/invitations/${invitationId}`,
+      {
+        method: 'DELETE',
+      },
+    );
+    return res.data;
+  },
+
+  async getPublicInvitation(token: string): Promise<PublicInvitationInfo> {
+    const res = await request<{ data: PublicInvitationInfo }>(
+      `/invitations/${encodeURIComponent(token)}`,
+      {
+        skipAuth: true,
+        skipRefreshRetry: true,
+      },
+    );
+    return res.data;
+  },
+
+  async acceptInvitation(
+    token: string,
+    input: AcceptInvitationInput,
+  ): Promise<AuthResponse> {
+    const data = await request<AuthResponse>(
+      `/invitations/${encodeURIComponent(token)}/accept`,
+      {
+        method: 'POST',
+        body: {
+          displayName: input.displayName.trim(),
+          email: input.email.trim(),
+          password: input.password,
+        },
+        skipAuth: true,
+        skipRefreshRetry: true,
+      },
+    );
+    setAccessToken(data.accessToken);
+    return data;
   },
 
   async getDashboardSummary(from: string, to: string): Promise<DashboardSummary> {
